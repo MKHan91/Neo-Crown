@@ -332,7 +332,7 @@ function fieldSpace() {      // Space: 옆 사람과 대화하거나, 가까운 
 function battleSpace() {      // Space: 자기·주변 스킬 확정, 아니면 닿는 적 가운데 가장 약한 쪽을 공격
   if (!B.on || B.phase !== 'player' || W.auto || battleBusy() || B.q.length) return;
   const u = B.sel; if (!u || u.done) return;
-  if (B.mode === 'skill') { if (B.sk.tgt !== 'enemy') bCast(u, B.sk, null); else if (B.skT && B.skT.length) bCast(u, B.sk, B.skT.slice().sort((a, b) => a.hp - b.hp)[0]); return; }
+  if (B.mode === 'skill') { if (/self|around/.test(B.sk.tgt)) bCast(u, B.sk, null); else if (B.skT && B.skT.length) bCast(u, B.sk, B.skT.slice().sort((a, b) => a.hp - b.hp)[0]); return; }
   const hl = B.hl; if (!hl) return;
   const t = (hl.now.length ? hl.now : hl.move).slice().sort((a, b) => a.hp - b.hp)[0]; if (t) battleTapUnit(t);
 }

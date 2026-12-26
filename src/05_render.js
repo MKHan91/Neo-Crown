@@ -81,6 +81,7 @@ function softBar(c, x, y, w, hgt, k, col, back, ghost) {
   if (ghost > k) { c.fillStyle = '#ffffff'; c.fillRect(x, y, w * Math.min(1, ghost), hgt); }      // 방금 깎인 만큼이 하얗게 남았다가 줄어든다
   if (k > 0) { c.fillStyle = col; c.fillRect(x, y, Math.max(.6, w * Math.min(1, k)), hgt); c.fillStyle = 'rgba(255,255,255,.32)'; c.fillRect(x, y, Math.max(.6, w * Math.min(1, k)), hgt * .4); }
 }
+function softDots(c, u, x, top) { let bx = x + 1.4; for (const k in u.buffs) if (ST[k]) { sEll(c, bx, top - 2.2, 1.5, 1.5); c.fillStyle = ST[k].col; c.fill(); c.strokeStyle = 'rgba(27,21,38,.8)'; c.lineWidth = .4; c.stroke(); bx += 3.8; } }      // 걸린 상태
 function softStar(c, x, y, r) { c.beginPath(); for (let i = 0; i < 8; i++) { const a = i * .7854 - 1.571, rr = i % 2 ? r * .42 : r; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.closePath(); c.fill(); }
 function tileRect(c, x, y, r) { const X = x * 16, Y = y * 16; sPoly(c, [X + .7, Y + .7, X + 15.3, Y + .7, X + 15.3, Y + 15.3, X + .7, Y + 15.3], r == null ? 3 : r); }
 
@@ -115,6 +116,7 @@ function softUnit(c, u) {
   if (u.stag > 0 && !u.dead) { const k = Math.min(1, u.stag / .14); sx *= 1 + .13 * k; sy *= 1 - .13 * k; rot += (u.kdx || 0) * .2 * k; }      // 경직: 눌리며 맞은 쪽으로 젖혀진다
   if (u.buffs.stun) dx += Math.sin(R.time * 40) * .8;
   if (u.dead) { const k = u.deadT / .5; alpha = Math.max(0, 1 - k * k); dx += (u.kdx || 0) * k * 14; dy += (u.kdy || 0) * k * 9 - Math.sin(k * 3.14) * 5; rot += (u.kdx || .4) * k * 1.3; sx *= 1 - k * .35; sy *= 1 - k * .35; }
+  if (u.buffs.clone && !u.dead) for (const [ox, oy] of [[-11, -4], [11, -4], [0, 6]]) { c.save(); c.globalAlpha = .45; c.translate(px + dx + ox, py + dy + oy); c.scale(u.face < 0 ? -1 : 1, 1); c.drawImage(softWhite(fr, '#cfe8ff'), -fr.ax, -fr.ay, fr.w, fr.h); c.globalAlpha = .5; c.drawImage(fr.c, -fr.ax, -fr.ay, fr.w, fr.h); c.restore(); }      // 분신
   c.save(); c.translate(px + dx, py + dy); if (rot) c.rotate(rot); c.scale((u.face < 0 && !u.isObj ? -1 : 1) * sx, sy); c.globalAlpha = alpha;
   const glow = u.d && !u.dead ? (u.d.elite || u.d.boss ? 'rgba(255,214,90,' : (u.d.tint ? 'rgba(138,108,255,' : null)) : null;
   if (glow) { c.shadowColor = glow + (0.6 + 0.3 * Math.sin(R.time * 6)).toFixed(2) + ')'; c.shadowBlur = 9 * R.dpr; }
@@ -135,11 +137,10 @@ function softUnit(c, u) {
     if (inB || u.hp < u.maxHp || u === W.target) {
       const bw = big ? 26 : 14, x0 = bx0 - bw / 2;
       softBar(c, x0, top, bw, 2, u.hp / u.maxHp, (u.d.elite || u.d.boss) ? '#ffb347' : '#ef5a5f', '#4a1a22', u.ghost);
-      if (u.buffs.slow || u.buffs.guard) { sEll(c, x0 - 2.2, top + 1, 1.3, 1.3); c.fillStyle = u.buffs.slow ? '#7a8cff' : '#8fb8ff'; c.fill(); }
+      softDots(c, u, x0, top);
     }
   } else if (u.kind === 'cmd') {
-    let bx = bx0 - 5;
-    for (const [on, col] of [[u.buffs.guard, '#8fb8ff'], [u.buffs.grand, '#ffd23f'], [u.buffs.bless, '#fff2a8'], [u.buffs.slow, '#7a8cff']]) if (on) { sEll(c, bx + 1.4, top - 2.2, 1.5, 1.5); c.fillStyle = col; c.fill(); c.strokeStyle = 'rgba(27,21,38,.8)'; c.lineWidth = .4; c.stroke(); bx += 3.8; }
+    softDots(c, u, bx0 - 7, top);
     if (inB) {
       softBar(c, bx0 - 7, top, 14, 2, u.hp / u.maxHp, '#7ce38b', '#1f4a2b', u.ghost);
       c.fillStyle = 'rgba(27,21,38,.85)'; c.fillRect(bx0 - 7, top + 2.7, 14, 1.1); c.fillStyle = '#ffd23f'; c.fillRect(bx0 - 7, top + 2.7, 14 * clamp(u.tick / 100, 0, 1), 1.1);

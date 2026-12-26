@@ -52,67 +52,37 @@ const CLASSES = {
     name: '보병', arm: 'S', wtype: 'sword', atype: 'heavy', range: 1, mv: 15, dtype: 'phys', bm: 1.12,
     base: { str: 8, dex: 4, int: 2, vit: 7 }, rec: ['str', 'str', 'vit'], hpB: 70, hpL: 13, mpB: 20, mpL: 2,
     tiers: ['훈련병', '검병', '중검병', '검기사', '수호기사', '성검사', '수호대장', '검성', '여명의 검제'],
-    desc: '검과 방패를 든 균형 잡힌 근접 병종. 튼튼해서 처음 하기 좋다.', tip: '창병형에 강함 · 기병형에 약함',
-    skills: [
-      { id: 'smash', name: '강타', cost: 55, mp: 6, range: 1, tgt: 'enemy', lunge: 1, heavy: 1, desc: '적 하나를 강하게 내려친다. (피해 190%)' },
-      { id: 'whirl', name: '회전베기', cost: 70, mp: 10, range: 1, tgt: 'around', desc: '주변 8칸의 모든 적을 벤다. (피해 135%)' },
-      { id: 'guard', name: '철벽', cost: 45, mp: 12, range: 0, tgt: 'self', desc: '3턴 동안 받는 피해가 45% 줄어든다.' },
-      { id: 'dawnblade', name: '여명참', cost: 80, mp: 30, range: 4, tgt: 'enemy', line: 4, lunge: 1, heavy: 1, cd: 3, ult: 1, desc: '빛의 검기가 일직선 4칸을 가른다. (피해 320% · 1턴 기절)' }]
+    desc: '검과 방패를 든 균형 잡힌 근접 병종. 튼튼해서 처음 하기 좋다.', tip: '창병형에 강함 · 기병형에 약함'
   },
   pike: {
     name: '창병', arm: 'P', wtype: 'spear', atype: 'heavy', range: 2, mv: 15, dtype: 'phys', bm: 1,
     base: { str: 8, dex: 5, int: 2, vit: 6 }, rec: ['str', 'str', 'dex'], hpB: 62, hpL: 12, mpB: 20, mpL: 2,
     tiers: ['창잡이', '장창병', '미늘창병', '창기사', '철벽기사', '용창사', '철벽대장', '창성', '여명의 창제'],
-    desc: '긴 창으로 2칸 밖에서 찌르는 병종. 거리를 두고 싸운다.', tip: '기병형에 강함 · 검병형에 약함',
-    skills: [
-      { id: 'pierce', name: '꿰뚫기', cost: 55, mp: 6, range: 3, tgt: 'enemy', line: 3, lunge: 1, desc: '대상 방향 일직선 3칸의 적을 모두 꿰뚫는다. (피해 160%)' },
-      { id: 'sweep', name: '휩쓸기', cost: 70, mp: 10, range: 2, tgt: 'around', desc: '2칸 안의 모든 적을 베고 2턴 동안 둔화시킨다. (피해 115%)' },
-      { id: 'thrust', name: '혼신일격', cost: 90, mp: 14, range: 2, tgt: 'enemy', lunge: 1, heavy: 1, desc: '온 힘을 실은 일격. (피해 290%)' },
-      { id: 'dragonfang', name: '용아섬', cost: 85, mp: 30, range: 5, tgt: 'enemy', line: 5, lunge: 1, heavy: 1, cd: 3, ult: 1, desc: '용의 이빨 같은 창격이 일직선 5칸을 꿰뚫는다. (피해 260% · 2턴 둔화)' }]
+    desc: '긴 창으로 2칸 밖에서 찌르는 병종. 거리를 두고 싸운다.', tip: '기병형에 강함 · 검병형에 약함'
   },
   cav: {
     name: '기병', arm: 'R', wtype: 'lance', atype: 'heavy', range: 1, mv: 8, dtype: 'phys', bm: 1.05,
     base: { str: 7, dex: 6, int: 2, vit: 6 }, rec: ['str', 'dex', 'vit'], hpB: 66, hpL: 12, mpB: 20, mpL: 2,
     tiers: ['견습 기수', '경기병', '창기병', '중기병', '철기병', '용기병', '돌격대장', '기성', '여명의 기사왕'],
-    desc: '말을 타고 전장을 누비는 병종. 이동에 드는 틱이 절반이다.', tip: '검병형에 강함 · 창병형에 약함',
-    skills: [
-      { id: 'charge', name: '돌격', cost: 50, mp: 6, range: 5, tgt: 'enemy', heavy: 1, desc: '5칸 안의 적에게 돌진해 180% 피해를 주고 1턴 기절시킨다.' },
-      { id: 'trample', name: '짓밟기', cost: 65, mp: 10, range: 1, tgt: 'around', desc: '주변의 모든 적에게 125% 피해를 주고 1턴 기절시킨다.' },
-      { id: 'gale', name: '질풍', cost: 10, mp: 12, range: 0, tgt: 'self', cd: 3, desc: '틱을 50 되찾는다. (3턴마다)' },
-      { id: 'skycharge', name: '천마돌격', cost: 85, mp: 30, range: 6, tgt: 'enemy', line: 6, heavy: 1, cd: 3, ult: 1, desc: '일직선 6칸을 꿰뚫고 달리며 길 위의 모든 적을 친다. (피해 240% · 1턴 기절)' }]
+    desc: '말을 타고 전장을 누비는 병종. 이동에 드는 틱이 절반이다.', tip: '검병형에 강함 · 창병형에 약함'
   },
   arc: {
     name: '궁병', arm: 'A', wtype: 'bow', atype: 'light', range: 4, mv: 15, dtype: 'phys', bm: 1, dexAtk: true,
     base: { str: 4, dex: 9, int: 3, vit: 4 }, rec: ['dex', 'dex', 'vit'], hpB: 50, hpL: 9, mpB: 24, mpL: 3,
     tiers: ['사냥꾼', '궁병', '장궁병', '저격수', '명사수', '바람궁수', '명궁', '궁성', '여명의 신궁'],
-    desc: '4칸 밖에서 활을 쏘는 병종. 민첩이 높아 턴마다 받는 틱이 많다.', tip: '비행형에 특효 · 몸이 약함',
-    skills: [
-      { id: 'double', name: '연속사격', cost: 50, mp: 5, range: 4, tgt: 'enemy', desc: '화살 두 발을 연달아 쏜다. (피해 105% × 2)' },
-      { id: 'rain', name: '화살비', cost: 70, mp: 10, range: 5, tgt: 'enemy', area: 1, desc: '대상 주변 3×3칸에 화살을 퍼붓는다. (피해 120%)' },
-      { id: 'snipe', name: '저격', cost: 90, mp: 14, range: 7, tgt: 'enemy', heavy: 1, desc: '7칸 밖까지 닿는 필살의 한 발. (피해 300%)' },
-      { id: 'starfall', name: '유성시', cost: 85, mp: 30, range: 6, tgt: 'enemy', area: 2, heavy: 1, cd: 3, ult: 1, desc: '별빛 화살이 5×5칸에 쏟아진다. (피해 190%)' }]
+    desc: '4칸 밖에서 활을 쏘는 병종. 민첩이 높아 턴마다 받는 틱이 많다.', tip: '비행형에 특효 · 몸이 약함'
   },
   mage: {
     name: '마법사', arm: 'M', wtype: 'staff', atype: 'robe', range: 4, mv: 20, dtype: 'magic', bm: 1,
     base: { str: 2, dex: 4, int: 10, vit: 4 }, rec: ['int', 'int', 'vit'], hpB: 44, hpL: 8, mpB: 50, mpL: 6,
     tiers: ['견습 마법사', '마법사', '원소술사', '대마법사', '마도사', '대마도사', '현자', '대현자', '여명의 마도왕'],
-    desc: '넓은 범위를 휩쓰는 마법 병종. 단단한 적도 마법에는 약하다.', tip: '마법 방어만 적용 · 몸이 약하고 걸음이 느림',
-    skills: [
-      { id: 'fire', name: '화염구', cost: 55, mp: 8, range: 4, tgt: 'enemy', area: 1, desc: '폭발하는 불덩이. 대상 160%, 주변 8칸 90% 피해.' },
-      { id: 'frost', name: '빙결', cost: 65, mp: 12, range: 4, tgt: 'enemy', area: 1, desc: '3×3칸을 얼려 100% 피해를 주고 1턴 동안 묶는다.' },
-      { id: 'bolt', name: '낙뢰', cost: 85, mp: 18, range: 5, tgt: 'enemy', heavy: 1, desc: '번개가 대상(220%)에서 주변 적 셋(130%)으로 튄다.' },
-      { id: 'meteor', name: '메테오', cost: 90, mp: 40, range: 6, tgt: 'enemy', area: 2, heavy: 1, cd: 3, ult: 1, desc: '불타는 별이 5×5칸에 떨어진다. (피해 240%)' }]
+    desc: '넓은 범위를 휩쓰는 마법 병종. 단단한 적도 마법에는 약하다.', tip: '마법 방어만 적용 · 몸이 약하고 걸음이 느림'
   },
   priest: {
     name: '신관', arm: 'H', wtype: 'mace', atype: 'robe', range: 3, mv: 15, dtype: 'holy', bm: 0.9,
     base: { str: 3, dex: 4, int: 8, vit: 6 }, rec: ['int', 'vit', 'int'], hpB: 54, hpL: 10, mpB: 44, mpL: 5,
     tiers: ['수습 신관', '신관', '사제', '대사제', '주교', '대주교', '성자', '대성자', '여명의 사도'],
-    desc: '아군을 치유하고 축복하는 병종. 언데드를 정화한다.', tip: '언데드에 특효 · 치유와 강화',
-    skills: [
-      { id: 'heal', name: '치유', cost: 50, mp: 8, range: 5, tgt: 'self', desc: '5칸 안에서 체력이 가장 낮은 아군을 회복시킨다.' },
-      { id: 'smite', name: '심판', cost: 55, mp: 10, range: 4, tgt: 'enemy', heavy: 1, desc: '빛의 일격. (피해 190%, 언데드에게 특효)' },
-      { id: 'bless', name: '축복', cost: 60, mp: 16, range: 6, tgt: 'self', desc: '3턴 동안 6칸 안 아군의 공격과 방어가 20% 오른다.' },
-      { id: 'sanctuary', name: '성역', cost: 90, mp: 40, range: 0, tgt: 'self', cd: 4, ult: 1, desc: '모든 아군의 체력을 60% 회복하고, 쓰러진 아군을 일으킨다.' }]
+    desc: '아군을 치유하고 축복하는 병종. 언데드를 정화한다.', tip: '언데드에 특효 · 치유와 강화'
   },
 };
 const CLASS_ORDER = ['inf', 'pike', 'cav', 'arc', 'mage', 'priest'];
@@ -123,18 +93,8 @@ const TIER_LV = [1, 6, 16, 26, 36, 46, 56, 66, 76, 86, 96, 106];
 const TIER_FEE = [0, 200, 800, 1500, 2200, 3000, 3800, 4600, 5500, 6500, 8000, 10000];
 const TIER_COMMON = ['그랜드마스터', '레전드마스터', '챌린저기사단'];      // 10~12단은 모든 병종이 같은 이름
 for (const k in CLASSES) CLASSES[k].tiers = CLASSES[k].tiers.concat(TIER_COMMON);
-const SK_TIER = [1, 2, 3, 9, 10];      // n번째 스킬이 열리는 단
-const SK_GRAND = { id: 'grand', name: '마스터의 기백', cost: 30, mp: 25, range: 2, tgt: 'self', cd: 4, common: 1, desc: '2칸 안 아군 모두 틱 +30, 2턴 동안 공격 25% 상승. (모든 병종 공용)' };
-for (const k in CLASSES) CLASSES[k].skills.push(SK_GRAND);
 function tierForLv(lv) { let t = 1; while (t < NT && lv >= TIER_LV[t]) t++; return t; }
 function tierName(c) { return CLASSES[c.cls].tiers[c.tier - 1]; }
-function tierGain(cls, tier) {      // 그 단에 오르면 얻는 것 (전직 화면과 연출에 쓴다)
-  const cl = CLASSES[cls], i = SK_TIER.indexOf(tier);
-  if (i >= 0) return (tier === 10 ? '공용 스킬 · ' : (tier === 9 ? '고유 스킬 · ' : '새 스킬 · ')) + cl.skills[i].name;
-  if (tier === 11) return '틱 한도 +10 · 금빛 기운';
-  if (tier === 12) return '기사단 예복 · 빛의 날개';
-  return tier === 6 ? '틱 한도 +10 · 스킬 위력 상승' : '스킬 위력 상승';
-}
 const RECRUIT_LV = [1, 4, 10, 18];          // n번째 지휘관을 영입할 수 있는 주지휘관 레벨
 const RECRUIT_FEE = [0, 200, 1200, 4000];
 

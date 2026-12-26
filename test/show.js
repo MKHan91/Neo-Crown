@@ -12,7 +12,7 @@ const CTX = mode === 'land' ? { viewport: { width: 760, height: 390 }, deviceSca
     await waitFor(() => B.phase === 'player' && !!B.sel && !battleBusy(), 5000, 'my turn'); await sleep(1100); await shot('s-' + tag + '2-turn');
   });
   await step('ult cut-in (메테오)', async () => {
-    await page.evaluate(() => { const u = allies().find(a => a.c.cls === 'mage'); bSelect(u); const sk = skillAt(u, 3), e = foes().sort((a, b) => cheb(a.x, a.y, u.x, u.y) - cheb(b.x, b.y, u.x, u.y))[0]; freeOcc(e); const p = nearFree(u.x, u.y - 3, 3, B.rect); place(e, p.x, p.y); bSkill(3); });
+    await page.evaluate(() => { const u = allies().find(a => a.c.cls === 'mage'); bSelect(u); const e = foes().sort((a, b) => cheb(a.x, a.y, u.x, u.y) - cheb(b.x, b.y, u.x, u.y))[0]; freeOcc(e); const p = nearFree(u.x, u.y - 3, 3, B.rect); place(e, p.x, p.y); bSkill(skLoad(u.c).findIndex(s => s.id === 'meteor')); });
     await sleep(250); await shot('s-' + tag + '3-target');
     await page.evaluate(() => { const u = B.sel; bCast(u, B.sk, B.skT[0]); });
     await sleep(430); await shot('s-' + tag + '4-cutin'); await sleep(620); await shot('s-' + tag + '5-impact'); await sleep(160); await shot('s-' + tag + '6-after');

@@ -1,40 +1,7 @@
-// 기능 점검: 여섯 병종의 스킬 다섯 개, 모든 지역 자동 전투, 기습·물러나기·전멸, 도구, 마을 시설과 12단 전직, 펫, 저장과 예전 저장 변환
+// 기능 점검: 모든 지역 자동 전투, 기습·물러나기·전멸, 도구, 마을 시설과 12단 전직, 펫, 저장과 예전 저장 변환
 const { open } = require('./lib');
 (async () => {
   const T = await open(), { page, shot, step } = T, { sleep } = require('./lib');
-
-  await step('all classes: five skills each, cast in battle', async () => {
-    const out = {};
-    for (const cls of ['inf', 'pike', 'cav', 'arc', 'mage', 'priest']) {
-      await page.evaluate(c => { dbgParty(90, [c, c === 'priest' ? 'inf' : 'priest']); go('citadel'); fight(); }, cls);
-      out[cls] = await page.evaluate(() => {
-        const u = allies().find(a => a.ci === 0), res = [];
-        for (let i = 0; i < 5; i++) {
-          settle(12); if (!B.on) { res.push('battle over'); break; }
-          foes().forEach(e => { e.maxHp = 9e5; e.hp = 9e5; e.buffs = {}; }); allies().forEach(a => { a.hp = Math.round(a.maxHp / 2); a.buffs = {}; a.done = false; a.tick = a.maxTick; });
-          u.mp = u.maxMp; u.cd = {}; const sk = skillAt(u, i); if (!sk) { res.push('none@' + i); continue; }
-          let t = null;
-          if (sk.tgt === 'enemy' || sk.tgt === 'around') {      // 쓸 수 있는 자리를 찾아 옮겨 놓는다
-            const r = B.rect, x0 = u.x, y0 = u.y; let ok = false;
-            for (let y = r.y0; y <= r.y1 && !ok; y++) for (let x = r.x0; x <= r.x1 && !ok; x++) {
-              if (!(x === x0 && y === y0) && !freeTile(x, y)) continue; freeOcc(u); place(u, x, y);
-              if (sk.tgt === 'enemy') { const ts = skillTargets(u, sk); if (ts.length) { t = ts[0]; ok = true; } }
-              else ok = foes().some(e => cheb(e.x, e.y, x, y) <= sk.range);
-            }
-            if (!ok) { res.push(sk.name + ':no-spot'); continue; }
-          }
-          const fh = foes().reduce((a, e) => a + e.hp, 0), ah = allies().reduce((a, e) => a + e.hp, 0), tk = u.tick;
-          bCast(u, sk, t); let w = 0; while (w < 8 && (battleBusy() || W.proj.length)) w += sim(0.1);
-          const dmg = Math.round(fh - foes().reduce((a, e) => a + e.hp, 0)), heal = Math.round(allies().reduce((a, e) => a + e.hp, 0) - ah);
-          const bf = [...new Set([].concat(...allies().concat(foes()).map(a => Object.keys(a.buffs))))];
-          if (dmg <= 0 && heal <= 0 && !bf.length && u.tick <= tk) res.push('NOTHING:' + sk.name); else res.push(sk.name + (dmg > 0 ? ' -' + dmg : '') + (heal > 0 ? ' +' + heal : '') + (bf.length ? ' [' + bf + ']' : '') + ' 틱' + Math.round(tk - u.tick));
-        }
-        return res.join(' | ');
-      });
-      if (/NOTHING|none@|no-spot|battle over/.test(out[cls])) throw new Error(cls + ': ' + out[cls]);
-    }
-    await shot('20_skills'); return out;
-  });
 
   await step('every zone: auto hunt + auto battle', async () => {
     const out = {};

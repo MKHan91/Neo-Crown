@@ -6,13 +6,12 @@ const B = {
   on: false, phase: '', t: 0, turn: 0, rect: null, sel: null, mode: '', sk: null, ski: -1, skT: null, skTiles: null, reach: null, hl: null, q: [], wait: 0, cur: null,
   sym: null, scn: false, undo: null, sum: null, fallen: [], cam: { x: 0, y: 0 }, focus: null, win: false, endT: 0, dirty: false, threat: null
 };
-const SK_AI = { smash: 1.9, thrust: 2.9, dawnblade: 3.2, pierce: 1.6, dragonfang: 2.6, charge: 1.8, skycharge: 2.4, double: 2.1, rain: 1.2, snipe: 3.0, starfall: 1.9, fire: 1.6, frost: 1.0, bolt: 2.6, meteor: 2.4, smite: 1.9 };
 function inArena(x, y) { const r = B.rect; return !B.on || !r || (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1); }
 function arenaRect(cx, cy, w, h) {
   const m = W.map, x0 = clamp(cx - (w >> 1), 0, Math.max(0, m.w - w)), y0 = clamp(cy - (h >> 1), 0, Math.max(0, m.h - h));
   return { x0, y0, x1: Math.min(m.w - 1, x0 + w - 1), y1: Math.min(m.h - 1, y0 + h - 1) };
 }
-function moveCost(u) { return Math.round(u.mvc * (u.buffs.slow ? 2 : 1)); }
+function moveCost(u) { return u.buffs.shock ? 999 : Math.round(u.mvc * (u.buffs.slow ? 2 : 1) * (u.buffs.snipe ? 1.5 : 1)); }      // 감전되면 걷지 못한다
 function focus(u) { if (u) B.focus = { x: u.x + .5, y: u.y + .5 }; }
 
 /* ---------- 전투 시작 ---------- */
@@ -59,7 +58,7 @@ function battleStart(sym, o) {
       const u = monUnit(id, Math.max(1, Math.min(sym.lv, MON[id].lv + ri(0, 2)))); place(u, p.x, p.y); u.ai.home = { x: p.x, y: p.y }; u.gen = true; u.grp = -1; W.units.push(u); fxPuff(p.x, p.y, '#e6e1f0');
     }
   }
-  lead.buffs = {}; lead.cd = {}; lead.tick = 0; lead.done = false; lead.route = null; if (lead.mv) { lead.mv = null; lead.fx = lead.x; lead.fy = lead.y; }
+  lead.buffs = {}; lead.cd = {}; lead.chg = 0; lead.tick = 0; lead.done = false; lead.route = null; if (lead.mv) { lead.mv = null; lead.fx = lead.x; lead.fy = lead.y; }
   const ref = sym || (W.scn && W.scn.boss) || null;
   s.cmd.forEach((c, i) => {      // 나머지 지휘관이 선두 곁으로 나온다
     if (i === lead.ci || c.hp <= 0) return;
@@ -82,9 +81,14 @@ function turnStart(u) {
   if (b.stun || b.freeze) { tick = 0; u.done = true; floatText(u.x, u.y - 1.2, b.freeze ? '빙결' : '기절', 'dis', 0); }
   if (u.tickLoss) { tick = Math.max(0, tick - u.tickLoss); u.tickLoss = 0; }
   u.tick = u.t0 = tick;
+  let i = 0; for (const k in b) if (ST[k].dot) {      // 화상·출혈·중독
+    const d = Math.max(1, u.dot[k] | 0); u.hp -= d; floatText(u.x + (i++ - .5) * .5, u.y - .8, ST[k].n + ' ' + d, 'dmg', 0, { pop: 1 }); fx('burst', u.x, u.y, { dur: .3, col: ST[k].col });
+  }
+  if (u.hp <= 0) { kill(u); u.done = true; }
 }
 function turnEnd(u) {
-  const b = u.buffs; for (const k in b) if (--b[k] <= 0) delete b[k];
+  const b = u.buffs, sn = b.snipe; for (const k in b) if (--b[k] <= 0) delete b[k];
+  if (sn && !b.snipe) applyCmdStats(u);
   if (u.cd) for (const k in u.cd) if (--u.cd[k] <= 0) delete u.cd[k];
   if (u.ai) for (const k in u.ai.cds) if (--u.ai.cds[k] <= 0) delete u.ai.cds[k];
 }
@@ -199,16 +203,18 @@ function skillTargets(u, sk) {
   return foes().filter(e => {
     const d = cheb(u.x, u.y, e.x, e.y); if (d > sk.range || d < 1) return false;
     if (sk.line && !(aligned(u, e) && lineTiles(u, e, sk.line).some(p => p.x === e.x && p.y === e.y))) return false;      // 일직선이고, 사이에 벽이 없어야 한다
-    if (sk.id === 'charge' && d > 1) { let ok = false; for (let dy = -1; dy <= 1 && !ok; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && freeTile(e.x + dx, e.y + dy) && inArena(e.x + dx, e.y + dy)) { ok = true; break; } return ok; }
+    if (sk.rush && d > 1) { let ok = false; for (let dy = -1; dy <= 1 && !ok; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && freeTile(e.x + dx, e.y + dy) && inArena(e.x + dx, e.y + dy)) { ok = true; break; } return ok; }
     return true;
   });
 }
-function skillArea(u, sk, t) {      // 이 스킬이 덮는 칸 (미리보기와 자동 전투 판단에 쓴다)
-  if (sk.tgt === 'around') return rangeTiles(u.x, u.y, sk.range).filter(p => p.x !== u.x || p.y !== u.y);
+function inShape(sk, dx, dy) { dx = Math.abs(dx); dy = Math.abs(dy); return sk.shape === 'dia' ? dx + dy <= (sk.area || sk.range) : (sk.shape !== 'x' || dx === dy || Math.max(dx, dy) <= 1); }
+function skillArea(u, sk, t) {      // 이 스킬이 덮는 칸 (실제 타격·미리보기·자동 전투 판단이 함께 쓴다)
+  if (sk.tgt === 'around') return rangeTiles(u.x, u.y, sk.range).filter(p => (p.x !== u.x || p.y !== u.y) && inShape(sk, p.x - u.x, p.y - u.y));
   if (sk.tgt === 'self') return sk.range ? rangeTiles(u.x, u.y, sk.range) : [{ x: u.x, y: u.y }];
+  if (sk.tgt === 'tile') return rangeTiles(u.x, u.y, sk.range).filter(p => freeTile(p.x, p.y) && (!W.map.reach || W.map.reach[p.y * W.map.w + p.x]));
   if (!t) return [];
   if (sk.line) return lineTiles(u, t, sk.line);
-  if (sk.area) return rangeTiles(t.x, t.y, sk.area);
+  if (sk.area) return rangeTiles(t.x, t.y, sk.area).filter(p => inShape(sk, p.x - t.x, p.y - t.y));
   return [{ x: t.x, y: t.y }];
 }
 function bMove(u, x, y, R) {
@@ -241,7 +247,7 @@ function battleTapUnit(t) {
   if (B.phase !== 'player' || W.auto || battleBusy() || B.q.length) return;
   const u = B.sel;
   if (t.kind === 'cmd') {
-    if (B.mode === 'skill' && B.sk.tgt !== 'enemy' && t === u) { bCast(u, B.sk, null); return; }
+    if (B.mode === 'skill' && /self|around/.test(B.sk.tgt) && t === u) { bCast(u, B.sk, null); return; }
     if (t !== u) { bSelect(t); sfx('ui'); } else if (B.mode) bCancel();
     return;
   }
@@ -258,7 +264,7 @@ function battleTapTile(x, y) {
   if (B.phase !== 'player' || W.auto || battleBusy() || B.q.length) return;
   const u = B.sel;
   if (B.mode === 'skill') {
-    if (B.sk.tgt !== 'enemy' && B.skTiles && B.skTiles.some(p => p.x === x && p.y === y)) bCast(u, B.sk, null); else bCancel();
+    if (B.sk.tgt !== 'enemy' && B.skTiles && B.skTiles.some(p => p.x === x && p.y === y)) bCast(u, B.sk, B.sk.tgt === 'tile' ? { x, y } : null); else bCancel();
     return;
   }
   B.threat = null;
@@ -271,11 +277,11 @@ function bSkill(i) {
   const u = B.sel;
   if (!u || u.dead || u.done) { uiDeny('먼저 지휘관을 고르세요'); return; }
   const sk = skillAt(u, i);
-  if (!sk) { uiDeny(SK_TIER[i] + '단 전직 뒤에 쓸 수 있습니다'); return; }
-  if (B.mode === 'skill' && B.sk === sk) { if (sk.tgt !== 'enemy') bCast(u, sk, null); else bCancel(); return; }
+  if (!sk) { const nx = skSlots(u.c)[i]; if (nx) uiDeny(nx.tier + '단 전직 뒤에 쓸 수 있습니다'); return; }
+  if (B.mode === 'skill' && B.sk === sk) { if (/self|around/.test(sk.tgt)) bCast(u, sk, null); else bCancel(); return; }
   if (u.cd[sk.id]) { uiDeny(u.cd[sk.id] + '턴 뒤에 다시 쓸 수 있습니다'); return; }
-  if (u.mp < sk.mp) { uiDeny('마력이 모자랍니다'); return; }
-  if (u.tick < sk.cost) { uiDeny('틱이 모자랍니다 (' + sk.name + ' ' + sk.cost + ')'); return; }
+  if (u.mp < skMp(u, sk)) { uiDeny('마력이 모자랍니다'); return; }
+  if (u.tick < skCost(u, sk)) { uiDeny('틱이 모자랍니다 (' + sk.name + ' ' + skCost(u, sk) + ')'); return; }
   B.mode = 'skill'; B.sk = sk; B.ski = i; B.threat = null;
   if (sk.tgt === 'enemy') { B.skT = skillTargets(u, sk); B.skTiles = rangeTiles(u.x, u.y, sk.range); if (!B.skT.length) { uiDeny(sk.line ? '일직선 사거리 안에 적이 없습니다' : '사거리 안에 적이 없습니다'); bCancel(); return; } }
   else { B.skT = []; B.skTiles = skillArea(u, sk, null); }
@@ -296,13 +302,13 @@ function bMoveKey(dx, dy) {      // 방향키: 고른 지휘관을 한 칸
 }
 function canHit(u) {      // 남은 틱으로 걸어가서라도 칠 수 있는 적이 있나
   const mc = moveCost(u), es = foes(), ways = [{ cost: ATK_COST, range: u.range }];
-  for (let i = 0; i < SK_TIER.length; i++) { const sk = skillAt(u, i); if (sk && sk.tgt !== 'self' && canCast(u, sk)) ways.push(sk); }
+  for (const sk of skLoad(u.c)) if (sk.mult && canCast(u, sk)) ways.push({ cost: skCost(u, sk), range: sk.range });
   return ways.some(k => { if (u.tick < k.cost) return false; const R = bfs(u, Math.floor((u.tick - k.cost) / mc), B.rect, 'ally'); return es.some(e => cheb(u.x, u.y, e.x, e.y) <= k.range || R.list.some(i => cheb(i % R.w, (i / R.w) | 0, e.x, e.y) <= k.range)); });
 }
 function autoEndTime(as) {      // 0 = 아직 할 일이 남았다. 되돌리거나 버프를 쓸 여지가 있으면 길게 기다린다
   if (!as.every(u => u.done || (u.tick < u.t0 && !canHit(u)))) return 0;
   const rest = as.filter(u => !u.done);
-  if (B.undo || rest.some(u => u.tick >= ATK_COST || [0, 1, 2, 3, 4].some(i => { const sk = skillAt(u, i); return sk && sk.tgt === 'self' && canCast(u, sk); }))) return 4;
+  if (B.undo || rest.some(u => u.tick >= ATK_COST || skLoad(u.c).some(sk => !sk.mult && canCast(u, sk)))) return 4;
   return rest.length ? 1.5 : 0.01;
 }
 function playerSettle(dt) {      // 연출이 끝나고 손이 빈 순간마다: 다 쓴 지휘관을 정리하고, 모두 할 일이 끝났으면 잠깐 뒤 턴을 넘긴다
@@ -351,10 +357,10 @@ function approachStep(u, targets, pass) {      // 닿는 적이 없을 때: 가�
   u.tick -= k * mc; u.route = path.slice(0, k); u.moved = true; return true;
 }
 function enemyAct(m) {
-  const as = allies(); if (!as.length || m.ai.cast) return false;
+  const mad = m.buffs.confuse, as = mad ? foes().filter(e => e !== m) : allies(); if (!as.length || m.ai.cast) return false;      // 혼란에 빠지면 제 편을 친다
   const ai = m.ai, d = m.d;
   let near = null, nd = 1e9; for (const a of as) { const dd = cheb(m.x, m.y, a.x, a.y); if (dd < nd) { nd = dd; near = a; } }
-  if (d.skills && !m.casted && m.tick >= 40) {
+  if (d.skills && !mad && !m.casted && m.tick >= 40) {
     for (let i = 0; i < d.skills.length; i++) {
       const sk = d.skills[i];
       if (sk.once ? ai.used[sk.once] : ai.cds[i]) continue;
@@ -379,25 +385,31 @@ function enemyAct(m) {
 }
 
 /* ---------- 아군 자동 전투 ---------- */
+function buffNow(u, sk, es, as) {      // 피해를 주지 않는 스킬을 지금 쓸 만한가
+  const near = r => as.filter(a => cheb(a.x, a.y, u.x, u.y) <= r), hard = es.length >= 3 || es.some(e => e.d.elite || e.d.boss), rich = u.mp > u.maxMp * .4 && u.tick >= 70;
+  switch (sk.id) {
+    case 'heal': return near(5).some(a => a.hp < a.maxHp * .55);
+    case 'sanctuary': return B.fallen.length > 0 || as.filter(a => a.hp < a.maxHp * .5).length >= 2;
+    case 'cure': return near(5).some(a => a.buffs.stun || a.buffs.freeze) || near(5).filter(a => a.hp < a.maxHp * .7).length >= 2;
+    case 'quick': return near(2).length >= 2 && es.length >= 2;
+    case 'bless': case 'mguard': return !u.buffs[sk.buff] && hard && as.length >= 2;
+    case 'guard': case 'spirit': case 'calm': case 'counter': return !u.buffs[sk.buff] && u.hp < u.maxHp * .6 && es.some(e => cheb(e.x, e.y, u.x, u.y) <= 2);
+    case 'lcharge': return hard && rich && u.chg < CHG_MAX;
+    case 'teleport': return false;
+  }
+  return !u.buffs[sk.buff] && hard && rich;
+}
 function bestCast(u, es) {
-  const c = u.c, cl = CLASSES[c.cls]; let best = null, be = cl.bm / ATK_COST * 1.15;
-  const as = allies();
-  for (let i = 0; i < SK_TIER.length; i++) {
-    const sk = skillAt(u, i); if (!sk || !canCast(u, sk)) continue;
-    const id = sk.id;
-    if (id === 'heal') { if (as.some(a => a.hp < a.maxHp * 0.55 && cheb(a.x, a.y, u.x, u.y) <= 5)) return { sk, t: null }; continue; }
-    if (id === 'sanctuary') { if (B.fallen.length || as.filter(a => a.hp < a.maxHp * 0.5).length >= 2) return { sk, t: null }; continue; }
-    if (id === 'bless') { if (!u.buffs.bless && es.length >= 3 && as.length >= 2) return { sk, t: null }; continue; }
-    if (id === 'guard') { if (!u.buffs.guard && u.hp < u.maxHp * 0.55 && es.some(e => cheb(e.x, e.y, u.x, u.y) <= 2)) return { sk, t: null }; continue; }
-    if (id === 'gale') { if (u.tick < 45 && es.length) return { sk, t: null }; continue; }
-    if (id === 'grand') { if (!u.buffs.grand && as.filter(a => cheb(a.x, a.y, u.x, u.y) <= 2).length >= 2 && es.length >= 2) return { sk, t: null }; continue; }
-    if (sk.tgt === 'around') { const n = enemiesNear(u.x, u.y, sk.range).length, mult = id === 'whirl' ? 1.35 : (id === 'sweep' ? 1.15 : 1.25), e = n * mult / sk.cost; if (n >= 2 && e > be) { be = e; best = { sk, t: null }; } continue; }
-    const mult = SK_AI[id] || 1.5;
-    for (const t of skillTargets(u, sk)) {
-      const ts = skillArea(u, sk, t); let n = 0; for (const p of ts) { const e = unitAt(p.x, p.y); if (e && e.kind === 'mon' && !e.dead && !e.off) n++; }
-      if (!n) n = 1;
-      if (n === 1 && mult >= 2.5 && t.hp < u.atk * 1.2 && !t.d.elite && !t.d.boss) continue;      // 약한 적에게 큰 기술을 낭비하지 않는다
-      const e = n * mult / sk.cost * (affinity(u, t, u.dtype) > 1 ? 1.15 : 1); if (e > be) { be = e; best = { sk, t }; }
+  let best = null, be = CLASSES[u.c.cls].bm / ATK_COST * 1.15; const as = allies();
+  for (const sk of skLoad(u.c)) {
+    if (!canCast(u, sk)) continue;
+    if (!sk.mult) { if (buffNow(u, sk, es, as)) return { sk, t: null }; continue; }
+    if (sk.pay && u.hp < u.maxHp * .5) continue;
+    const w = sk.mult * (sk.hits || 1) + (sk.st ? .2 : 0) + (sk.drain ? .4 : 0), c = skCost(u, sk);
+    for (const t of sk.tgt === 'around' ? [null] : skillTargets(u, sk)) {
+      const n = skillArea(u, sk, t).map(foeAt).filter(Boolean).length; if (!n || (n === 1 && !t)) continue;
+      if (n === 1 && w >= 2.5 && t.hp < u.atk * 1.2 && !t.d.elite && !t.d.boss) continue;      // 약한 적에게 큰 기술을 낭비하지 않는다
+      const e = n * w / c * (t && affinity(u, t, u.dtype) > 1 ? 1.15 : 1); if (e > be) { be = e; best = { sk, t }; }
     }
   }
   return best;

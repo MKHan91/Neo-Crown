@@ -16,12 +16,8 @@ function artParty(s) { const L = []; for (const c of (s && s.cmd) || []) for (co
 function artLoad(s) {      // 첫 화면·주인공 정하기·지금 부대에 필요한 것만 먼저. 느린 연결에서는 4초만 기다린다
   const L = CLASS_ORDER.map(k => k + 1).concat('girl1', 'pike5', 'girl8', 'inf9', artParty(s)); return Promise.race([Promise.all(L.map(artFetch)), new Promise(ok => setTimeout(ok, 4000))]);
 }
-/* 스킬마다 어울리는 몸짓. slam 뛰어올라 내려치기 · spin 돌며 베기 · dash 길게 파고들기 · guard 웅크려 막기 · raise 무기를 높이 들기 · double 두 번 쏘기 · sky 하늘로 쏘기 · snipe 오래 겨누기 */
-const SK_MOVE = {
-  smash: 'slam', whirl: 'spin', guard: 'guard', dawnblade: 'dash', pierce: 'dash', sweep: 'spin', thrust: 'slam', dragonfang: 'dash', charge: 'dash', trample: 'slam', gale: 'raise', skycharge: 'dash',
-  double: 'double', rain: 'sky', snipe: 'snipe', starfall: 'sky', fire: 'cast', frost: 'cast', bolt: 'raise', meteor: 'raise', heal: 'raise', smite: 'cast', bless: 'raise', sanctuary: 'raise', grand: 'raise'
-};
-const ART_N = Object.assign({ slam: 11, spin: 11, dash: 11, guard: 11, raise: 11, double: 11, sky: 11, snipe: 11 }, RIG_N);
+/* 스킬마다 어울리는 몸짓(01b_skills 의 mv). slam 뛰어올라 내려치기 · spin 돌며 베기 · dash 길게 파고들기 · flurry 잇달아 찌르기 · back 물러나며 쏘기 · guard 웅크려 막기 · raise 무기를 높이 들기 · double 두 번 쏘기 · sky 하늘로 쏘기 · snipe 오래 겨누기 */
+const ART_N = Object.assign({ slam: 11, spin: 11, dash: 11, guard: 11, raise: 11, double: 11, sky: 11, snipe: 11, flurry: 11, back: 11 }, RIG_N);
 function artSkill(P, st, k) {      // k 0.6 이 맞는 순간
   const up = Math.min(1, k / .35), go = k < .5 ? 0 : (k < .62 ? (k - .5) / .12 : Math.pow(1 - (k - .62) / .38, 1.4)), end = k > .9; P.k = k < .5 ? 'up' : (end ? 'idle' : 'hit');
   if (st === 'slam') { P.dy = k < .5 ? -8 * Math.sin(up * 1.571) : -8 * Math.max(0, 1 - (k - .5) / .08); P.dx = k < .5 ? -1 : 4.5 * go; P.sy = k < .5 ? 1.05 : 1 - .09 * go; P.rot = k < .5 ? -.08 : .06 * go; P.hit = go; }
@@ -30,6 +26,8 @@ function artSkill(P, st, k) {      // k 0.6 이 맞는 순간
   else if (st === 'guard') { const q = Math.min(1, k / .3) * (end ? .4 : 1); P.k = 'idle'; P.sy = 1 - .09 * q; P.lean = -.1 * q; P.dx = -1.2 * q; P.glow = q; }
   else if (st === 'raise') { const q = Math.min(1, k / .3) * (end ? .3 : 1); P.k = end ? 'idle' : 'up'; P.dy = -2.6 * q; P.sy = 1 + .04 * q; P.glow = q; }
   else if (st === 'double') { const t = k < .3 ? 0 : (k < .55 ? 1 : (k < .7 ? 2 : 3)), shot = t % 2; P.k = end ? 'idle' : (shot ? 'hit' : 'up'); P.dx = shot ? -1.8 : 0; P.lean = shot ? -.1 : .03; }
+  else if (st === 'flurry') { const t = k < .3 ? 0 : Math.floor((k - .3) / .1), on = k >= .3 && !end && t % 2 === 1; P.k = end ? 'idle' : (on ? 'hit' : 'up'); P.dx = on ? 6.5 : (end ? 0 : -1.4); P.lean = on ? .12 : -.05; P.hit = on ? 1 : 0; }
+  else if (st === 'back') { const q = Math.sin(Math.min(1, Math.max(0, k - .5) / .4) * 3.1416); P.dy = -6 * q; P.dx = -2 * q; P.lean = k < .5 ? .04 : -.16 * (1 - go * .4); }
   else if (st === 'sky') { const q = Math.min(1, k / .3) * (end ? .3 : 1); P.rot = -.42 * q; P.dx = -1.5 * q; P.dy = k > .55 && !end ? 1.2 : 0; P.glow = q * .6; }
   else { P.k = k < .55 ? 'up' : (end ? 'idle' : 'hit'); P.lean = k < .55 ? .05 : -.2 * go; P.dx = k < .55 ? 0 : -4 * go; P.sy = k < .55 ? .97 : 1; P.glow = k < .55 ? up * .7 : 0; }
   return P;

@@ -72,9 +72,10 @@ function hudRebuild() {
     return h('button', { class: 'pm' + (u && u.ci === i ? ' on' : '') + (down ? ' down' : '') + (inB && un && un.done && B.phase === 'player' ? ' bench' : ''), 'aria-label': cm.name + ' 선택', onclick: () => partyTap(i) },
       faceCanvas(cm), h('u', null, h('i', { id: 'pm-hp' + i })));
   }));
-  for (let i = 0; i < 5; i++) {
-    const k = HUD.sk[i], sk = CLASSES[c.cls].skills[i], open = skillOpen(c, i), cd = u && u.cd ? u.cd[sk.id] : 0;
-    k.name.textContent = sk.name; k.cost.textContent = !open ? SK_TIER[i] + '단' : (cd ? cd + '턴 뒤' : sk.cost);
+  const slots = skSlots(c);
+  for (let i = 0; i < SK_SLOT; i++) {
+    const k = HUD.sk[i], sk = slots[i], open = c.tier >= sk.tier, cd = u && u.cd ? u.cd[sk.id] : 0;
+    k.name.textContent = sk.name; k.cost.textContent = !open ? sk.tier + '단' : (cd ? cd + '턴 뒤' : (u ? skCost(u, sk) : sk.cost));
     k.el.classList.toggle('lock', !open || !!cd); k.el.classList.toggle('q', inB && B.mode === 'skill' && B.sk === sk);
     k.el.setAttribute('aria-label', sk.name + (open ? ' 스킬 · 틱 ' + sk.cost + ' · MP ' + sk.mp : ' (잠김)')); if (!open) { k.el.classList.remove('ready'); k.fill.style.width = '0%'; }
   }
@@ -83,11 +84,12 @@ function hudRebuild() {
   const ab = $('btn-auto'); ab.classList.toggle('on', W.auto); ab.textContent = inB ? (W.auto ? '자동 전투 중' : '자동 전투') : (W.auto ? '자동 사냥 중' : '자동 사냥');
   $('btn-undo').disabled = !(my && B.undo); $('btn-wait').disabled = !(my && B.sel && !B.sel.done); $('btn-end').disabled = !my; $('btn-flee').disabled = !my;
   $('btn-end').classList.toggle('pulse', !!my && !!B.endMax); $('btn-end').textContent = my && B.endMax ? '턴 종료 ' + Math.max(1, Math.ceil(B.endLeft)) : '턴 종료';
-  $('turn').textContent = inB ? ((B.turn || 1) + '턴 · ' + (B.phase === 'enemy' ? '적 차례' : (W.auto ? '자동 전투' : (B.mode === 'skill' ? B.sk.name + (B.sk.tgt === 'enemy' ? ' · 대상을 누르세요' : ' · 한 번 더 누르면 시전') : '아군 차례')))) : '';
+  $('turn').textContent = inB ? ((B.turn || 1) + '턴 · ' + (B.phase === 'enemy' ? '적 차례' : (W.auto ? '자동 전투' : (B.mode === 'skill' ? B.sk.name + (B.sk.tgt === 'enemy' ? ' · 대상을 누르세요' : (B.sk.tgt === 'tile' ? ' · 갈 칸을 누르세요' : ' · 한 번 더 누르면 시전')) : '아군 차례')))) : '';
   const t = W.target, te = $('target');
   if (t && !t.dead && u && t.kind === 'mon') {
     te.hidden = false; $('tg-name').textContent = t.name;
     const tags = ['Lv.' + t.lv, ARM_FULL[t.arm]]; if (t.fly) tags.push('비행'); if (t.undead) tags.push('언데드');
+    for (const k in t.buffs) if (ST[k]) tags.push(ST[k].n + ' ' + t.buffs[k]);
     $('tg-tags').textContent = tags.join(' · ');
     const out = affinity(u, t, u.dtype), inn = affinity(t, u, t.dtype), af = $('tg-aff'); af.replaceChildren();
     if (out > 1.05) af.append(h('span', { class: 'up' }, '▲ 공격 유리')); else if (out < 0.95) af.append(h('span', { class: 'dn' }, '▼ 공격 불리'));
@@ -112,12 +114,12 @@ function hudUpdate(dt) {
     const un = W.units.find(v => v.kind === 'cmd' && v.ci === i && !v.dead);
     setW(el, 'pm' + i, un ? clamp(un.hp / un.maxHp, 0, 1) : (B.on ? 0 : clamp(s.cmd[i].hp / (HUD.mh[i] || 1), 0, 1)));
   }
-  const my = B.on && B.phase === 'player' && !W.auto;
-  for (let i = 0; i < 5; i++) {
-    const k = HUD.sk[i], sk = skillAt(u, i); if (!sk) continue;
+  const my = B.on && B.phase === 'player' && !W.auto, L = skLoad(u.c);
+  for (let i = 0; i < L.length; i++) {
+    const k = HUD.sk[i], sk = L[i];
     const ok = my && !u.done && canCast(u, sk);
     if (HUD.last['skr' + i] !== ok) { HUD.last['skr' + i] = ok; k.el.classList.toggle('ready', ok); }
-    setW(k.fill, 'skf' + i, clamp(tk / sk.cost, 0, 1));
+    setW(k.fill, 'skf' + i, clamp(tk / skCost(u, sk), 0, 1));
   }
   const t = W.target;
   if (t && !t.dead) { setW($('tg-hp'), 'tgh', clamp(t.hp / t.maxHp, 0, 1)); setT($('tg-hptxt'), 'tgt', Math.ceil(Math.max(0, t.hp)) + '/' + t.maxHp); }
@@ -227,10 +229,25 @@ function tabCmd(M) {
     const it = c.eq[slot], g = it ? gearInfo(it.id) : null;
     frag.append(rowEl(g ? gearIcon(g) : null, label + ' · ' + (it ? gearName(it) : '없음'), it ? gearStat(it) : '장착한 것이 없습니다', h('button', { class: 'btn sm', onclick: () => equipPicker(i, slot, M) }, '변경')));
   }
-  frag.append(h('h3', null, '스킬'));
-  cl.skills.forEach((sk, k) => { const open = skillOpen(c, k); frag.append(rowEl(null, sk.name + (open ? '' : ' · ' + SK_TIER[k] + '단(Lv.' + TIER_LV[SK_TIER[k] - 1] + ') 전직 후 습득'), sk.desc, h('span', { class: 'ds' }, '틱 ' + sk.cost + ' · MP ' + sk.mp + (sk.cd ? ' · ' + sk.cd + '턴마다' : '')), true)); });
+  const L = skLoad(c), all = cl.skills.slice().sort((a, b) => a.tier - b.tier);
+  frag.append(h('h3', null, '스킬 · 전투에는 다섯까지'));
+  if (c.sk) frag.append(h('div', { class: 'm-foot', style: 'justify-content:flex-start' }, h('button', { class: 'btn sm', disabled: B.on, onclick: () => { delete c.sk; afterCmdChange(M); } }, '추천대로 장착')));
+  all.forEach(sk => {
+    const open = c.tier >= sk.tier, at = L.indexOf(sk), swap = open && !B.on && c.tier > 1;
+    frag.append(rowEl(null, sk.tier + '단 · ' + sk.name + (open ? '' : ' (Lv.' + TIER_LV[sk.tier - 1] + ')'), h('span', null, sk.desc, h('br'), h('span', { class: 'muted' }, '틱 ' + sk.cost + ' · MP ' + sk.mp + (sk.cd ? ' · ' + sk.cd + '턴마다' : ''))),
+      swap ? h('button', { class: 'btn sm' + (at >= 0 ? ' gold' : ''), onclick: () => skillPicker(i, sk, M) }, at >= 0 ? (at + 1) + '번 칸' : '장착') : h('span', { class: 'ds' }, at >= 0 ? (at + 1) + '번 칸' : (open ? '' : '잠김')), true));
+  });
   if (!B.on && W.mode !== 'scn' && W.ctrl && W.ctrl.ci !== i) frag.append(h('div', { class: 'm-foot' }, h('button', { class: 'btn gold', disabled: c.hp <= 0, onclick: () => { closeModal(); setLeader(i); } }, c.hp > 0 ? '이 지휘관을 선두로' : '쓰러져 있음 (여관에서 회복)')));
   return frag;
+}
+function skillPicker(ci, sk, M) {      // 고른 스킬을 몇 번 단추에 둘지. 그 자리에 있던 것과 맞바꾼다
+  const c = G.s.cmd[ci];
+  openModal({
+    title: sk.name + ' 장착', cls: 'small', body: () => h('div', null, h('p', { class: 'small muted' }, '어느 칸에 둘까요? 그 칸에 있던 스킬과 자리를 바꿉니다.'),
+      skLoad(c).map((o, k) => rowEl(null, (k + 1) + '번 · ' + o.name, o.desc, h('button', { class: 'btn sm gold', disabled: o === sk, onclick: () => {
+        const L = skLoad(c).map(x => x.id), j = L.indexOf(sk.id); if (j >= 0) L[j] = L[k]; L[k] = sk.id; c.sk = L; closeModal(); afterCmdChange(M);
+      } }, o === sk ? '지금 자리' : '여기에'), true)))
+  });
 }
 function equipPicker(ci, slot, M) {
   const s = G.s, c = s.cmd[ci];
@@ -315,7 +332,7 @@ function tabQuest() {
 }
 function helpBlock() {
   return h('div', null,
-    h('div', { class: 'keys' }, [['필드', '빈 땅 = 이동 · 몬스터 = 다가가 전투 · 사람 = 대화'], ['내 차례', '지휘관을 고르고 파란 칸 = 이동 · 적 = 공격'], ['스킬', '아래 단추를 누르고 대상을 누른다 (자기·주변 스킬은 한 번 더)'], ['턴 종료', '할 일이 끝나면 저절로 넘어간다(화면을 누르면 더 기다린다). 붉은 칸은 다음 적 턴에 터진다'], ['방향키·WASD', '한 칸씩 이동'], ['1~5', '스킬'], ['Q E', '빨간 물약 · 파란 물약 (전투 중 틱 20)'], ['Tab', '다음 지휘관'], ['Enter', '턴 종료'], ['Z · X', '이동 되돌리기 · 대기'], ['F', '자동'], ['M · Esc', '메뉴 열기 · 닫기']]
+    h('div', { class: 'keys' }, [['필드', '빈 땅 = 이동 · 몬스터 = 다가가 전투 · 사람 = 대화'], ['내 차례', '지휘관을 고르고 파란 칸 = 이동 · 적 = 공격'], ['스킬', '아래 단추를 누르고 대상을 누른다 (자기·주변 스킬은 한 번 더)'], ['턴 종료', '할 일이 끝나면 저절로 넘어간다(화면을 누르면 더 기다린다). 붉은 칸은 다음 적 턴에 터진다'], ['방향키·WASD', '한 칸씩 이동'], ['스킬 고르기', '메뉴 → 지휘관에서 배운 스킬 가운데 다섯을 골라 장착한다'], ['1~5', '스킬'], ['Q E', '빨간 물약 · 파란 물약 (전투 중 틱 20)'], ['Tab', '다음 지휘관'], ['Enter', '턴 종료'], ['Z · X', '이동 되돌리기 · 대기'], ['F', '자동'], ['M · Esc', '메뉴 열기 · 닫기']]
       .flatMap(([k, v]) => [h('kbd', null, k), h('span', { class: 'small' }, v)])),
     h('div', { class: 'note small' }, h('b', null, '틱 '), '지휘관마다 턴마다 틱 100쯤을 받아 나눠 씁니다. 이동은 한 칸에 15(기병 8, 마법사 20), 공격은 40, 스킬은 그보다 많이 듭니다.'),
     h('div', { class: 'tri' }, h('b', null, '검'), '▶', h('b', null, '창'), '▶', h('b', null, '기'), '▶', h('b', null, '검')),
@@ -437,6 +454,7 @@ function doTierUp(i) {
   const u = W.units.find(v => v.kind === 'cmd' && v.ci === i && !v.dead);
   if (u) { applyCmdStats(u); u.hp = u.maxHp; u.mp = u.maxMp; fx('levelup', u.x, u.y, { dur: 1, u }); }
   hudDirty(); G.dirty = true; questCheck(); saveGame();
+  const nw = CLASSES[c.cls].skills.filter(k => k.tier === c.tier && !skLoad(c).includes(k)); if (nw.length) uiLog(nw.map(k => k.name).join(', ') + ' 습득! 메뉴의 지휘관 화면에서 장착할 수 있습니다.', 'gold');
   evoStart(c, c.tier - 1);
 }
 /* ---------- 전직 연출: 빛이 모여들고 → 번쩍 → 새 모습 ---------- */
