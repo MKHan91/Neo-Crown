@@ -382,7 +382,7 @@ function bindInput() {
     if (tag === 'INPUT' || tag === 'TEXTAREA') { if (e.key === 'Enter') e.target.blur(); return; }
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; auInit();
     if (EVO.on) { if (k === 'Enter' || k === ' ' || k === 'Escape') evoClose(); e.preventDefault(); return; }      // 전직 연출 중에는 넘기기만 받는다
-    if (STY.on) { if (k === 'Enter' || k === ' ' || k === 'ArrowRight') { if (!e.repeat) storyNext(); } else if (k === 'Escape') storyEnd(); e.preventDefault(); return; }
+    if (STY.on && !UI.stack.length) { if (k === 'Enter' || k === ' ' || k === 'ArrowRight') { if (!e.repeat) storyNext(); } else if (k === 'Escape') storyEnd(); e.preventDefault(); return; }
     if (k === 'Escape') { if (UI.stack.length) { if (!UI.stack[UI.stack.length - 1].o.noClose) closeModal(); } else if (B.on && B.mode === 'skill') bCancel(); else if (G.started) openMenu('cmd'); e.preventDefault(); return; }
     if (!G.started || UI.stack.length) return;
     if (k.startsWith('Arrow') || k === ' ' || k === 'Tab') e.preventDefault();

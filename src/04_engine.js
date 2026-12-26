@@ -176,6 +176,8 @@ function enterMap(id, x, y) {
   if (m.def.spawns) m.def.spawns.forEach((g, gi) => { for (let i = 0; i < g[1]; i++) spawnMon(g[0], gi); });
   setupPet(); camSnap(); hudDirty(); bgmPlay(m.def.bgm);
   if (W.mode === 'town') W.auto = false;
+  for (const k in G.spr.mon) if (G.spr.mon[k] && G.spr.mon[k].drop) G.spr.mon[k].drop();      // 지난 지역의 동작 프레임은 비운다
+  ambInit();
   G.dirty = true;
 }
 function setupPet() {
@@ -805,6 +807,26 @@ function leaveScenario() {
   fadeTo(() => { enterMap('town'); saveGame(); });
 }
 
+/* ---------- 마을을 오가는 주민: 그림뿐이라 부딪히거나 말을 걸 수 없다 ---------- */
+function ambInit() {
+  W.amb = []; if (W.mode !== 'town') return;
+  const put = (spr, x, y, o) => { const p = nearFree(x, y, 5); if (p) W.amb.push(mkUnit(Object.assign({ side: 'npc', kind: 'npc', spr, x: p.x, y: p.y, fx: p.x, fy: p.y, dir: 0, wait: Math.random() * 2, spd: .3, trail: [] }, o))); return W.amb[W.amb.length - 1]; };
+  const dog = put(G.spr.mon.dog, 16, 14, { spd: .17 }); put(rigSprite(SNPC.kid, .8), 13, 14, { spd: .19, lead: dog });
+  put(rigSprite(SNPC.girl2, .95), 9, 14, {}); put(rigSprite(SNPC.granpa, .95), 20, 15, { spd: .5 });
+}
+function ambUpdate(dt) {
+  for (const u of W.amb || []) {
+    u.anim += dt; const m = u.mv;
+    if (m) { m.t += dt; const k = Math.min(1, m.t / m.dur); u.fx = m.fx + (u.x - m.fx) * k; u.fy = m.fy + (u.y - m.fy) * k; if (k >= 1) u.mv = null; else continue; }
+    if (u.wait > 0) { u.wait -= dt; continue; }
+    let to = null; const w = W.map.w, ok = (x, y) => inMap(x, y) && !W.map.solid[y * w + x] && !unitAt(x, y) && !portalAt(x, y);
+    if (u.lead) { const T = u.lead.trail; if (T.length > 2) to = T.shift(); }      // 아이는 개가 지나간 길을 따라 뛴다
+    else { const D = [[1, 0], [0, 1], [-1, 0], [0, -1]], t = chance(.72) ? u.dir : ri(0, 3); for (let i = 0; i < 4 && !to; i++) { const q = (t + i) % 4, x = u.x + D[q][0], y = u.y + D[q][1]; if (ok(x, y)) { u.dir = q; to = { x, y }; } } if (chance(u.trail && u.spd < .2 ? .05 : .16)) u.wait = 1 + Math.random() * 2.6; }
+    if (!to) continue; if (u.trail) { u.trail.push({ x: u.x, y: u.y }); if (u.trail.length > 4) u.trail.shift(); }
+    if (to.x !== u.x) u.face = to.x > u.x ? 1 : -1; u.mv = { fx: u.x, fy: u.y, t: 0, dur: u.spd }; u.x = to.x; u.y = to.y;
+  }
+}
+
 /* ---------- 리젠·스폰 ---------- */
 function spawnUpdate() {
   if (W.mode !== 'field' || B.on) return;
@@ -872,7 +894,7 @@ function worldUpdate(dt) {
     const c = W.ctrl; if (c && !c.dead) fieldCtl(c);
     if (W.mode === 'field' && !B.on) for (let i = 0; i < us.length && !B.on; i++) { const u = us[i]; if (u.kind === 'mon' && !u.dead) monField(u, sdt); }
   }
-  petFollow(dt); projUpdate(sdt); fxUpdate(sdt); spawnUpdate();
+  petFollow(dt); ambUpdate(sdt); projUpdate(sdt); fxUpdate(sdt); spawnUpdate();
   if (W.units.some(u => u.gone)) W.units = W.units.filter(u => !u.gone);
   if (W.target && (W.target.dead || W.target.gone)) setTarget(null);
 }

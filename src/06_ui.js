@@ -7,6 +7,7 @@ function iconEl(spr, scale) {
   const c = mkCanvas(spr.c.width, spr.c.height); c.getContext('2d').drawImage(spr.c, 0, 0);
   c.className = 'ico'; c.style.width = spr.w * k + 'px'; c.style.height = spr.h * k + 'px'; return c;
 }
+function unitPic(sp, px) { const f = sp.get('idle', 0), k = px / sp.h, el = iconEl(f, 2); el.style.width = f.w * k + 'px'; el.style.height = f.h * k + 'px'; el.style.margin = (sp.h - f.ay) * k + 'px 0 ' + (f.ay - f.h) * k + 'px'; return el; }      // 여백이 아니라 인물 키를 px에 맞춘다
 function gearIcon(g) { return iconEl(G.spr.icon[g.icon] || G.spr.icon.ring, 2); }
 function faceCanvas(c, css) {
   const spec = cmdSprite(c.cls, c.tier, c.who), sp = spec.fr[0], cv = mkCanvas(96, 96), g = cv.getContext('2d');
@@ -208,7 +209,7 @@ function tabCmd(M) {
   const unit = W.units.find(v => v.kind === 'cmd' && v.ci === i && !v.dead), hp = unit ? Math.ceil(unit.hp) : c.hp, mp = unit ? Math.floor(unit.mp) : c.mp;
   if (s.cmd.length > 1) frag.append(h('div', { class: 'cmds' }, s.cmd.map((cm, k) => h('button', { class: 'cmd-chip' + (k === i ? ' on' : ''), onclick: () => { UI.sel = k; M.refresh(); sfx('ui'); } },
     faceCanvas(cm, 32), h('span', null, cm.name, h('small', null, 'Lv.' + cm.lv + ' ' + tierName(cm)))))));
-  frag.append(h('div', { class: 'hero' }, h('div', { class: 'pic' }, iconEl(cmdSprite(c.cls, c.tier, c.who).fr[0], 2)), h('div', null,
+  frag.append(h('div', { class: 'hero' }, h('div', { class: 'pic' }, unitPic(cmdSprite(c.cls, c.tier, c.who), 60)), h('div', null,
     h('div', null, h('b', null, c.name), ' ', h('span', { class: 'tag' }, cl.name + ' · ' + ARM_FULL[cl.arm])),
     h('div', { class: 'small muted' }, 'Lv.' + c.lv + ' ' + cl.tiers[c.tier - 1] + (c.lv >= MAXLV ? ' · 최고 레벨' : ' · 다음 레벨까지 ' + fmt(expNeed(c.lv) - c.exp))),
     h('div', { class: 'mbar' }, h('i', { style: 'width:' + (c.lv >= MAXLV ? 100 : Math.floor(c.exp / expNeed(c.lv) * 100)) + '%' })),
@@ -442,7 +443,7 @@ function doTierUp(i) {
 const EVO = { on: false, t: 0, raf: 0, last: 0, g: null, w: 0, h: 0, dpr: 1, A: null, B: null, parts: [], sparks: [], swapped: false, canClose: false, closing: false, calm: false, col: '#ffd23f', u: 6, up: 10 };
 const EVO_T1 = 1.15;      // 빛을 모으는 시간(초)
 function evoSprite(c0, tier, res) {
-  const sp = softBig(cmdLook(c0.cls, tier, c0.who), res), c = mkCanvas(sp.c.width, sp.c.height), g = c.getContext('2d'); g.drawImage(sp.c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height); sp.wh = c;
+  const sp = rigBig(cmdLook(c0.cls, tier, c0.who), res), c = mkCanvas(sp.c.width, sp.c.height), g = c.getContext('2d'); g.drawImage(sp.c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height); sp.wh = c;
   return sp;
 }
 function evoSize() {
@@ -548,7 +549,7 @@ function classCards(sel, onSel) {
   return h('div', { class: 'cards' }, CLASS_ORDER.map(k => {
     const cl = CLASSES[k];
     return h('button', { class: 'card' + (k === sel ? ' on' : ''), 'aria-pressed': k === sel ? 'true' : 'false', onclick: () => { sfx('ui'); onSel(k); } },
-      h('div', { class: 'pic' }, iconEl(cmdSprite(k, 1).fr[0], 2)), h('b', null, cl.name), h('small', null, ARM_FULL[cl.arm]));
+      h('div', { class: 'pic' }, unitPic(cmdSprite(k, 1), 56)), h('b', null, cl.name), h('small', null, ARM_FULL[cl.arm]));
   }));
 }
 function classNote(k) {

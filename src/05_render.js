@@ -48,11 +48,27 @@ function screenToTile(cx, cy) {      // CSS 좌표 → 타일 좌표(실수)
 }
 function unitFrame(u) {
   const sp = u.spr, m = sp.mode; let i = 0;
+  if (sp.rig) return rigFrame(u, sp);
   if (m === 'walk') { if (u.mv) i = [0, 1, 0, 2][Math.floor(u.anim * 9) % 4]; }
   else if (m === 'ride') { if (u.mv) i = Math.floor(u.anim * 9) % 2; }
   else if (m === 'two') i = Math.floor(u.anim * 2.4) % 2;
   else if (m === 'fly') i = Math.floor(u.anim * 9) % 2;
   return sp.fr[i] || sp.fr[0];
+}
+const NPC_WORK = { smith: ['atk', .8, .45], trainer: ['atk', .7, 2.6], shop: ['win', .9, 4.2], pet: ['win', .8, 3.4], inn: ['win', .8, 5.6] };      // 마을 사람이 하는 일: [동작, 걸리는 초, 쉬는 초]
+function rigFrame(u, sp) {      // 지금 하는 일에 맞는 동작과 장을 고른다
+  const n = sp.n, a = u.act;
+  if (u.dead || (u.stag > 0 && !a)) return sp.get('hurt', 0);
+  if (a) {      // 맞는 순간(hitAt)이 동작의 0.6 지점에 오게 맞춘다
+    const k = a.t < a.hitAt ? a.t / a.hitAt * .6 : .6 + .4 * Math.min(1, (a.t - a.hitAt) / Math.max(.01, a.dur - a.hitAt)), st = a.wind && !a.lunge && !sp.bow ? 'cast' : 'atk';
+    return sp.get(st, Math.min(n[st] - 1, Math.round(k * (n[st] - 1))));
+  }
+  if (u.mv || (u.route && u.route.length)) return sp.get('walk', Math.floor(u.anim * 13) % n.walk);
+  if (u.kind === 'cmd' && B.on && B.phase === 'end' && B.win) return sp.get('win', Math.floor(R.time * 7) % n.win);
+  if (B.on && !u.off && u.kind !== 'npc' && u.hp < u.maxHp * .3) return sp.get('weak', Math.floor(R.time * 4) % n.weak);
+  if (NPC_WORK[u.nid]) { const [st, on, rest] = NPC_WORK[u.nid], t = (R.time + u.id) % (on + rest); if (t < on) return sp.get(st, Math.min(n[st] - 1, Math.floor(t / on * n[st]))); }
+  if ((R.time + u.id * 1.37) % 3.7 < .13) return sp.get('blink', 0);
+  return sp.get('idle', Math.floor(u.anim * 5 + u.id) % n.idle);
 }
 function softWhite(fr, col) {      // 단색 실루엣(피격 플래시·빙결·기운)
   const cache = fr.tint || (fr.tint = {});
@@ -85,15 +101,14 @@ function softUnit(c, u) {
     if (a.t < a.hitAt) {      // 준비: 몸을 뒤로 빼며 웅크렸다가, 맞는 순간 앞으로 튕긴다
       const k = a.t / a.hitAt, back = k < .62 ? k / .62 : 1, snap = k < .62 ? 0 : Math.pow((k - .62) / .38, 2);
       const d = a.lunge ? -2.6 * back + 9 * snap : -1.4 * back + 1.4 * snap;
-      dx = ax * d; dy = ay * d; sx = 1 + .09 * back - .14 * snap; sy = 1 - .09 * back + .12 * snap; rot = u.face * (-.1 * back + .26 * snap) * (a.lunge ? 1 : .4);
-      if (a.wind) dy -= Math.sin(k * 3.14) * 2.2;
+      dx = ax * d; dy = ay * d; if (!sp.rig) { sx = 1 + .09 * back - .14 * snap; sy = 1 - .09 * back + .12 * snap; rot = u.face * (-.1 * back + .26 * snap) * (a.lunge ? 1 : .4); if (a.wind) dy -= Math.sin(k * 3.14) * 2.2; }
     } else {
       const e = Math.min(1, (a.t - a.hitAt) / Math.max(.01, a.dur - a.hitAt)), d = (a.lunge ? 6.4 : -1.6) * (1 - e) * (1 - e);
-      dx = ax * d; dy = ay * d; rot = u.face * .16 * (1 - e) * (a.lunge ? 1 : -.5); sx = 1 + .06 * (1 - e); sy = 1 - .05 * (1 - e);
+      dx = ax * d; dy = ay * d;
     }
   }
   if (sp.fly) dy -= 5 + Math.sin(u.anim * 4) * 1.5;
-  else if (!u.isObj && !a) {
+  else if (!u.isObj && !a && !sp.rig) {
     if (u.mv) { const ph = u.anim * 14.1; dy -= Math.abs(Math.sin(ph)) * (sp.mode === 'ride' ? .9 : 1.4); rot += Math.sin(ph) * (sp.mode === 'walk' || sp.mode === 'one' ? .05 : .02); }
     else if (!(u.stag > 0)) { const b = Math.sin(u.anim * 2.6) * (sp.mode === 'two' ? .034 : .013); sy = 1 + b; sx = 1 - b * .6; }
   }
@@ -110,6 +125,7 @@ function softUnit(c, u) {
   else if (u.buffs.freeze && !u.dead) { c.globalAlpha = .5; c.drawImage(softWhite(fr, '#a8e4ff'), -fr.ax, -fr.ay, fr.w, fr.h); }
   else if (inB && !u.dead && (u.off || (u.done && B.phase === 'player' && u.kind === 'cmd') || u.sleep)) { c.globalAlpha = .4; c.drawImage(softWhite(fr, '#1b1526'), -fr.ax, -fr.ay, fr.w, fr.h); }
   c.restore();
+  if (u.nid === 'smith') { const k = ((R.time + u.id) % 1.25) - .5; if (k > 0 && k < .22) for (let i = 0; i < 7; i++) { const an = -2.9 + i * .42, d = 3 + k * 42; c.globalAlpha = 1 - k / .22; sLine(c, [px + 13 + Math.cos(an) * d * .5, py - 9 + Math.sin(an) * d * .5, px + 13 + Math.cos(an) * d, py - 9 + Math.sin(an) * d], i % 2 ? '#ffe07a' : '#ff9a3c', .7); } c.globalAlpha = 1; }      // 모루에 튀는 불티
   if (u.dead || u.kind === 'npc') return;
   const top = py - sp.h - (sp.fly ? 6 : 0) - 2.5, bx0 = u.fx * 16 + 8;
   if (u.buffs.stun) { c.fillStyle = '#ffd23f'; const an = R.time * 8; for (let i = 0; i < 3; i++) softStar(c, bx0 + Math.cos(an + i * 2.09) * 5, top + 4 + Math.sin(an + i * 2.09) * 2, 1.3); }
@@ -261,6 +277,15 @@ function softFx(c, under) {
     c.restore();
   }
 }
+function houseFx(c, F, X, Y, s) {      // 집의 살아 있는 부분: 창과 화덕의 불빛, 굴뚝 연기, 깃발
+  const t = R.time; c.save(); c.globalCompositeOperation = 'lighter'; for (const [x, y, r, col] of F.glow || []) { c.globalAlpha = .2 + .06 * Math.sin(t * 7 + x) + .04 * Math.sin(t * 17 + y); sGlow(c, X + x, Y + y, r, col, .8); } c.restore();
+  for (const [x, y, col] of F.flag || []) {
+    const fx = X + x, fy = Y + y, w = i => Math.sin(t * 4.2 - i * 1.5 + x) * (.5 + i * .5); sLimb(c, fx, fy + 6, fx, fy - 12, .7, '#8a6a3a'); sEll(c, fx, fy - 12.6, 1, 1); c.fillStyle = GOLD; c.fill();
+    c.beginPath(); c.moveTo(fx + .4, fy - 11.6); for (let i = 1; i <= 4; i++) c.lineTo(fx + .4 + i * 2.5, fy - 11.4 + w(i)); c.lineTo(fx + 8.4, fy - 8.6 + w(3.5)); for (let i = 4; i >= 0; i--) c.lineTo(fx + .4 + i * 2.5, fy - 5.6 + w(i)); c.closePath(); c.fillStyle = col; c.fill(); c.strokeStyle = ink(col); c.lineWidth = .5; c.stroke(); softStarPath(c, fx + 4.6, fy - 8.6 + w(2), 1.7); c.fillStyle = '#fff3c8'; c.fill();
+  }
+  (F.smoke || []).forEach(([x, y], j) => { for (let i = 0; i < 5; i++) { const k = (t * .2 + i / 5 + j * .1 + s * .37) % 1; c.globalAlpha = Math.sin(k * 3.14) * .5; sEll(c, X + x + k * 7 + Math.sin(t * .9 + i * 2 + j) * 1.6 * k, Y + y - k * 17, 1.5 + k * 3.8, 1.3 + k * 3.2); c.fillStyle = '#e9e6f0'; c.fill(); } }); c.globalAlpha = 1;
+  if (F.spark) { for (let i = 0; i < 5; i++) { const q = ((t + 2) / 1.25 + i * .2) % 1; c.globalAlpha = 1 - q; c.fillStyle = i % 2 ? '#ffd23f' : '#ff8a3c'; sEll(c, X + F.spark[0] + Math.sin(i * 3 + Math.floor(t + i)) * 5 * q, Y + F.spark[1] - q * 11, .6, .6); c.fill(); } c.globalAlpha = 1; }
+}
 function softLight(c, ox, oy) {
   const cw = R.cv.width, ch = R.cv.height, S = R.S, q = 4, lw = Math.ceil(cw / q), lh = Math.ceil(ch / q);
   if (!R.lightS || R.lightS.width !== lw || R.lightS.height !== lh) R.lightS = mkCanvas(lw, lh);
@@ -355,6 +380,7 @@ function render() {
   softFx(c, true); softArena(c, vw, vh); softTarget(c);
   const rows = R.rows; for (let y = y0; y <= y1; y++) { if (rows[y]) rows[y].length = 0; else rows[y] = []; }
   for (const u of W.units) { const ry = clamp(Math.round(u.fy), y0, y1); if (u.fx >= x0 - 1 && u.fx <= x1 + 1 && Math.round(u.fy) >= y0 && Math.round(u.fy) <= y1) rows[ry].push(u); }
+  for (const u of W.amb || []) { const ry = Math.round(u.fy); if (ry >= y0 && ry <= y1 && u.fx >= x0 && u.fx <= x1) rows[ry].push(u); }
   if (W.pet && W.ctrl && !W.ctrl.dead) { const ry = Math.round(W.pet.y); if (ry >= y0 && ry <= y1) rows[ry].push(W.pet); }
   const O = G.spr.obj, at = Math.floor(R.time * 7), wk = m.wallKey;
   for (let y = y0; y <= y1; y++) {
@@ -366,6 +392,7 @@ function render() {
       const X = ob.x * 16 + 8, Y = y * 16 + 16, sw = SWAY[ob.k];
       if (sw) { c.save(); c.translate(X, Y); c.rotate(Math.sin(R.time * 1.1 + ob.x * .9 + y * .5) * .016 * sw); c.drawImage(sp.c, -sp.ax, -sp.ay, sp.w, sp.h); c.restore(); }
       else c.drawImage(sp.c, X - sp.ax, Y - sp.ay, sp.w, sp.h);
+      if (ob.k.slice(0, 6) === 'house_') houseFx(c, HFX[ob.k.slice(6)], X, Y, ob.x);
     }
     const us = rows[y]; if (us.length > 1) us.sort((a, b) => (a.fy === undefined ? a.y : a.fy) - (b.fy === undefined ? b.y : b.fy));
     for (const u of us) { if (u.p) softPetDraw(c); else softUnit(c, u); }

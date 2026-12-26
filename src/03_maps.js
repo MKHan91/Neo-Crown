@@ -102,7 +102,7 @@ function buildTown(m) {
     }
   }
   addHouse(m, 13, 4, 'chief'); addHouse(m, 5, 8, 'shop'); addHouse(m, 21, 8, 'smith'); addHouse(m, 5, 17, 'inn'); addHouse(m, 21, 17, 'trainer');
-  addObj(m, 14, 11, 'well', 1);
+  addObj(m, 14, 11, 'well', 1); addObj(m, 23, 9, 'anvil', 1);
   [[10, 11], [19, 11], [10, 13], [19, 13]].forEach(([x, y]) => { addObj(m, x, y, 'lamp', 1); m.lights.push({ x, y, r: 3 }); });
   addObj(m, 25, 18, 'dummy', 1); addObj(m, 26, 20, 'dummy', 1);
   addObj(m, 9, 21, 'nest', 1); addObj(m, 11, 21, 'nest', 1);

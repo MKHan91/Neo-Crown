@@ -319,7 +319,8 @@ function storyLook(who, ex) {      // 대화할 때는 투구를 벗고 말에�
 }
 function storyPic(side, sp) {
   const cv = $('st-' + side), k = Math.min(cv.width / sp.w, cv.height / sp.h), g = cv.getContext('2d');
-  g.clearRect(0, 0, cv.width, cv.height); g.drawImage(sp.c, (cv.width - sp.w * k) / 2, cv.height - sp.h * k, sp.w * k, sp.h * k); cv.hidden = false;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); if (side === 'r') g.setTransform(-1, 0, 0, 1, cv.width, 0);      // 오른쪽 인물은 왼쪽을 본다
+  g.drawImage(sp.c, (cv.width - sp.w * k) / 2, cv.height - sp.h * k, sp.w * k, sp.h * k); cv.hidden = false;
 }
 function storyBg(id) {
   $('st-l').hidden = $('st-r').hidden = true;      // 자리가 바뀌면 인물도 새로 등장한다
@@ -334,14 +335,14 @@ function storyNext() {
   if (!STY.on) return;
   if (STY.n < STY.txt.length) { STY.n = STY.txt.length; storyType(); return; }      // 글자가 나오는 중이면 한꺼번에 보여 준다
   let l; while ((l = STY.sc.lines[++STY.i]) != null) {
-    if (l[0] === '@') storyBg(l.slice(1)); else if (l[0] === '!') sfx(l.slice(1)); else if (l[0] === '%') { STY.uni = l === '%uni'; if (!$('st-l').hidden) storyPic('l', softBig(storyLook('hero', 'calm'), 14)); } else break;
+    if (l[0] === '@') storyBg(l.slice(1)); else if (l[0] === '!') sfx(l.slice(1)); else if (l[0] === '%') { STY.uni = l === '%uni'; if (!$('st-l').hidden) storyPic('l', rigBig(storyLook('hero', 'calm'), 14)); } else break;
   }
   if (l == null) { storyEnd(); return; }
   const p = l.indexOf('|'), tag = l.slice(0, p); let name = '', side = '';
   if (tag[0] === '=') name = tag.slice(1);
   else if (tag[0] === '*') { const id = tag.slice(1); name = MON[id].name; side = 'r'; storyPic(side, softMon(id).fr[0]); }
   else if (tag) {
-    const m = tag.match(/^(\w+)\.(\w+)(\??)$/), who = m[1]; side = who === 'hero' ? 'l' : 'r'; storyPic(side, softBig(storyLook(who, m[2]), 14));
+    const m = tag.match(/^(\w+)\.(\w+)(\??)$/), who = m[1]; side = who === 'hero' ? 'l' : 'r'; storyPic(side, rigBig(storyLook(who, m[2]), 14));
     name = m[3] ? '???' : (who === 'hero' ? G.s.cmd[0].name : (CAST[who] || NPCS[who]).name);
   }
   if (side === 'r') $('st-r').classList.toggle('big', tag[0] === '*');
