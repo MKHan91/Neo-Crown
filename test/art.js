@@ -29,6 +29,14 @@ const { open } = require('./lib');
     });
     if (r.bad.length) throw new Error(JSON.stringify(r).slice(0, 500)); return r;
   });
+  await t.step('every skill has its own fitting motion', async () => {
+    const r = await t.page.evaluate(async () => {
+      await artFetch('inf10'); const a = ART.inf10, bad = [], used = {}, ks = m => Array.from({ length: ART_N[m] }, (_, i) => artPose(m, i, a).k);
+      for (const c of CLASS_ORDER) for (const s of CLASSES[c].skills) { const m = SK_MOVE[s.id]; if (!(m in ART_N)) bad.push(s.id); else { used[m] = 1; if (s.tgt === 'self' && ks(m).includes('hit')) bad.push(s.id + ' swings at nobody'); if (s.tgt !== 'self' && c !== 'mage' && !ks(m).includes('hit')) bad.push(s.id + ' never strikes'); } }
+      dbgParty(100, ['inf', 'priest'], { flags: { s1: 1, s2: 1, s3: 1, s4: 1 } }); await Promise.all(artParty(G.s).map(artFetch)); go('meadow', 8, 18); fight(); settle(20); const u = B.sel || W.ctrl; u.tick = 100; u.mp = u.maxMp; castSkill(u, CLASSES.inf.skills[2], null); u.act.t = u.act.hitAt; const g = unitFrame(u) === u.spr.get('guard', 6); return { bad, moves: Object.keys(used).length, guardOnScreen: g };
+    });
+    if (r.bad.length || !r.guardOnScreen || r.moves < 8) throw new Error(JSON.stringify(r)); return r;
+  });
   await t.step('until a picture arrives the drawn look stands in, then swaps by itself', async () => {
     const r = await t.page.evaluate(async () => {
       dbgParty(20, ['inf', 'priest']); const k = artName('inf', G.s.cmd[0].tier, G.s.cmd[0].who), a = ART[k]; delete ART[k]; for (const n in _cmdSprS) delete _cmdSprS[n]; applyCmdStats(W.ctrl); const before = W.ctrl.spr.h; await ART[k].wait; return { k, before, after: W.ctrl.spr.h, want: a.h };

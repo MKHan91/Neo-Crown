@@ -415,7 +415,7 @@ function castSkill(u, sk, t) {
   FEEL.cut = { t: 0, dur: big ? 0.85 : 0.4, name: sk.name, big, col: big ? '#ffd23f' : '#ffe9a0', who: u.c.name, cls: u.c.cls, tier: u.c.tier };
   if (!big) floatText(u.x, u.y - 1.3, sk.name, 'skill', 0);
   fx('gather', u.x, u.y, { dur: big ? 0.6 : 0.26, u, col: big ? '#ffd23f' : '#cfe8ff' });
-  u.act = { t: 0, dur: big ? 0.95 : 0.5, hitAt: big ? 0.62 : 0.26, hit: false, tx: t ? t.x : u.x, ty: t ? t.y : u.y, lunge: !!(sk.lunge && t), wind: true, fn: () => SKILL_FN[sk.id](u, t, P) };
+  u.act = { t: 0, mo: SK_MOVE[sk.id], dur: big ? 0.95 : (/spin|double/.test(SK_MOVE[sk.id]) ? 0.66 : 0.5), hitAt: big ? 0.62 : 0.26, hit: false, tx: t ? t.x : u.x, ty: t ? t.y : u.y, lunge: !!(sk.lunge && t), wind: true, fn: () => SKILL_FN[sk.id](u, t, P) };
   sfx(big ? 'ult' : 'skill');
 }
 function lineTiles(u, t, len) {      // u 에서 t 쪽으로 뻗는 직선(8방향)

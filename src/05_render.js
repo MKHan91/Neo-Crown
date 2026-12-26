@@ -60,7 +60,7 @@ function rigFrame(u, sp) {      // 지금 하는 일에 맞는 동작과 장을 
   const n = sp.n, a = u.act;
   if (u.dead || (u.stag > 0 && !a)) return sp.get('hurt', 0);
   if (a) {      // 맞는 순간(hitAt)이 동작의 0.6 지점에 오게 맞춘다
-    const k = a.t < a.hitAt ? a.t / a.hitAt * .6 : .6 + .4 * Math.min(1, (a.t - a.hitAt) / Math.max(.01, a.dur - a.hitAt)), st = a.wind && !a.lunge && !sp.bow ? 'cast' : 'atk';
+    const k = a.t < a.hitAt ? a.t / a.hitAt * .6 : .6 + .4 * Math.min(1, (a.t - a.hitAt) / Math.max(.01, a.dur - a.hitAt)), st = a.mo in n ? a.mo : (a.wind && !a.lunge && !sp.bow ? 'cast' : 'atk');
     return sp.get(st, Math.min(n[st] - 1, Math.round(k * (n[st] - 1))));
   }
   if (u.mv || (u.route && u.route.length)) return sp.get('walk', Math.floor(u.anim * 13) % n.walk);
