@@ -1,0 +1,405 @@
+/* ================= 07 main · 소리, 저장, 입력, 루프 ================= */
+/* ---------- 소리 (전부 합성음) ---------- */
+const AU = { ctx: null, master: null, sfxG: null, bgmG: null, cur: null, want: null, timer: 0, step: 0, next: 0, noise: null };
+function auInit() {
+  if (AU.ctx) { if (AU.ctx.state === 'suspended') auState(true); return; }
+  try {
+    const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+    const a = new C(); auGraph(a);
+    if (AU.want) bgmPlay(AU.want);
+  } catch (e) { AU.ctx = null; }
+}
+function auGraph(a) {      // 소리가 지나는 길: 효과음·음악 → 마스터 → 출력
+  {
+    AU.ctx = a;
+    AU.master = a.createGain(); AU.master.gain.value = 0.9; AU.master.connect(a.destination);
+    AU.sfxG = a.createGain(); AU.sfxG.gain.value = 0.5; AU.sfxG.connect(AU.master);
+    AU.bgmG = a.createGain(); AU.bgmG.gain.value = 0.15; AU.bgmG.connect(AU.master);
+    { const d = a.createDelay(1), fb = a.createGain(), lp = a.createBiquadFilter(), wet = a.createGain();      // 음악에만 얹는 옅은 울림
+      d.delayTime.value = 0.29; fb.gain.value = 0.3; lp.type = 'lowpass'; lp.frequency.value = 2200; wet.gain.value = 0.32;
+      AU.bgmG.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d); lp.connect(wet); wet.connect(AU.master); }
+    const len = (a.sampleRate * 0.5) | 0, buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    AU.noise = buf;
+  }
+}
+function auState(on) { try { const p = on ? AU.ctx.resume() : AU.ctx.suspend(); if (p && p.catch) p.catch(() => { }); } catch (e) { } }
+function tone(f, dur, type, vol, slide, when, dest) {
+  const a = AU.ctx; if (!a) return;
+  const t = when || a.currentTime, o = a.createOscillator(), g = a.createGain();
+  o.type = type || 'square'; o.frequency.setValueAtTime(f, t);
+  if (slide && slide !== 1) o.frequency.exponentialRampToValueAtTime(Math.max(20, f * slide), t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol || 0.2, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(dest || AU.sfxG); o.start(t); o.stop(t + dur + 0.03);
+}
+function noise(dur, vol, freq, when, dest, q) {
+  const a = AU.ctx; if (!a || !AU.noise) return;
+  const t = when || a.currentTime, s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  s.buffer = AU.noise; f.type = 'bandpass'; f.frequency.value = freq || 1200; f.Q.value = q || 0.8;
+  g.gain.setValueAtTime(vol || 0.2, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f); f.connect(g); g.connect(dest || AU.sfxG); s.start(t); s.stop(t + dur + 0.03);
+}
+const seq = (fs, step, dur, type, vol) => { const t0 = AU.ctx.currentTime; fs.forEach((f, i) => tone(f, dur, type, vol, 1, t0 + i * step)); };
+const SFX = {
+  ui() { tone(880, 0.04, 'square', 0.07); },
+  deny() { tone(160, 0.12, 'sawtooth', 0.12, 0.7); },
+  slash() { noise(0.09, 0.22, 2600, 0, null, 0.7); },
+  hit() { noise(0.07, 0.24, 900); tone(140, 0.07, 'triangle', 0.24, 0.5); },
+  crit() { noise(0.1, 0.3, 1400); tone(220, 0.12, 'square', 0.15, 0.4); },
+  hurt() { tone(110, 0.12, 'sawtooth', 0.15, 0.6); noise(0.06, 0.14, 500); },
+  kill() { seq([520, 260], 0.06, 0.1, 'square', 0.09); },
+  shoot() { tone(900, 0.08, 'triangle', 0.14, 0.4); noise(0.04, 0.1, 3000); },
+  magic() { tone(500, 0.14, 'sine', 0.16, 2.2); },
+  skill() { seq([330, 495], 0.06, 0.09, 'square', 0.1); },
+  cast() { tone(180, 0.3, 'sawtooth', 0.08, 1.8); },
+  boom() { noise(0.28, 0.34, 300, 0, null, 0.5); tone(80, 0.25, 'triangle', 0.3, 0.4); },
+  frost() { tone(1400, 0.2, 'sine', 0.1, 0.5); noise(0.15, 0.1, 5000); },
+  heal() { seq([660, 990], 0.08, 0.13, 'sine', 0.13); },
+  buff() { seq([440, 660, 880], 0.07, 0.1, 'triangle', 0.12); },
+  coin() { seq([1320, 1760], 0.05, 0.08, 'square', 0.08); },
+  level() { seq([523, 659, 784, 1047], 0.09, 0.14, 'square', 0.12); },
+  quest() { seq([659, 784, 988, 1319], 0.1, 0.16, 'triangle', 0.14); },
+  hatch() { seq([784, 988, 1175, 1568, 1976], 0.07, 0.1, 'sine', 0.12); },
+  die() { seq([392, 330, 262, 196], 0.14, 0.2, 'sawtooth', 0.1); },
+  boss() { tone(70, 0.6, 'sawtooth', 0.2, 0.7); tone(105, 0.6, 'sawtooth', 0.12, 0.7); },
+  tele() { tone(300, 0.25, 'sine', 0.12, 3); },
+  swap() { tone(600, 0.06, 'square', 0.08, 1.5); },
+  pet() { tone(1000, 0.06, 'triangle', 0.07, 0.6); },
+  evo1() { const t = AU.ctx.currentTime; tone(196, 1.15, 'sawtooth', 0.05, 4, t); tone(392, 1.15, 'triangle', 0.08, 2, t); for (let i = 0; i < 9; i++) tone(660 + i * 70, 0.07, 'sine', 0.05, 1.3, t + 0.05 + i * 0.12); },      // 전직: 빛이 모이는 소리
+  evo2() { const t = AU.ctx.currentTime; noise(0.5, 0.22, 1800, t, null, 0.4); [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, 0.22, 'triangle', 0.13, 1, t + i * 0.07)); [523, 659, 784, 1047].forEach(f => tone(f, 1.3, 'sine', 0.07, 1, t + 0.46)); tone(131, 1.2, 'triangle', 0.16, 1, t + 0.46); },      // 전직: 터지는 팡파르
+};
+const _sfxAt = {};
+function sfx(n) {
+  const a = AU.ctx; if (!a || a.state !== 'running' || (G.s && !G.s.opt.sfx)) return;
+  const now = a.currentTime; if (_sfxAt[n] && now - _sfxAt[n] < 0.045) return; _sfxAt[n] = now;
+  const f = SFX[n]; if (f) { try { f(); } catch (e) { } }
+}
+/* ---------- 배경 음악: 이 게임을 위해 새로 지은 네 곡. 피리(선율)·현(화음)·하프(분산화음)·베이스를 합성한다 ---------- */
+const NOTE = { C: 48, D: 50, E: 52, F: 53, G: 55, A: 57, Bb: 58, B: 59 };
+const H = -1;      // 앞 음을 이어서 끈다
+const TRACKS = {
+  town: {      // 해오름 마을 · 바장조 3박 왈츠
+    bpm: 104, spb: 6, harp: 'waltz', ch: ['F', 'F', 'Dm', 'Dm', 'Bb', 'C', 'F', 'C', 'F', 'Am', 'Bb', 'F', 'Gm', 'C', 'F', 'F'],
+    mel: [69, H, 72, H, 77, H, 77, H, H, 76, 74, H, 74, H, 77, H, 74, H, 72, H, H, H, 69, H, 70, H, 74, H, 77, H, 76, H, H, 74, 72, H, 72, H, 69, H, 72, H, 67, H, H, H, 0, 0,
+      69, H, 72, H, 77, H, 76, H, H, 77, 76, H, 74, H, 70, H, 74, H, 72, H, H, H, 69, H, 70, H, 74, H, 79, H, 76, H, H, 74, 72, H, 77, H, H, H, H, H, 0, 0, 0, 0, 72, H]
+  },
+  field: {      // 사냥터 · 라장조, 가볍게 걷는 4박
+    bpm: 112, spb: 8, pad: 1, harp: 'arp', perc: 'light', ch: ['D', 'D', 'G', 'A', 'Bm', 'G', 'D', 'A', 'D', 'D', 'G', 'A', 'Bm', 'G', 'A', 'D'],
+    mel: [74, H, 78, H, 81, H, H, 78, 79, H, 78, H, 76, H, 74, H, 71, H, 74, H, 79, H, H, H, 76, H, H, 73, 76, H, H, H, 78, H, 78, 76, 74, H, 71, H, 74, H, H, 71, 67, H, H, H, 69, H, 74, H, 78, H, 76, 74, 76, H, H, H, H, H, 0, 0,
+      74, H, 78, H, 81, H, H, 83, 81, H, 78, H, 74, H, 78, H, 79, H, H, 78, 79, H, 83, H, 81, H, H, H, 76, H, 78, 79, 78, H, 74, H, 71, H, 74, H, 79, H, 78, H, 76, H, 74, H, 73, H, 76, H, 81, H, 79, 76, 74, H, H, H, H, H, 0, 0]
+  },
+  dark: {      // 폐광·습지·성채 · 가단조, 느리고 비어 있게
+    bpm: 76, spb: 8, pad: 1, harp: 'sparkle', ch: ['Am', 'Am', 'F', 'F', 'Dm', 'Dm', 'E', 'E'],
+    mel: [69, H, H, H, 72, H, 76, H, 74, H, H, H, H, H, 72, 71, 72, H, H, H, 69, H, H, H, 0, 0, 65, H, 69, H, 72, H, 74, H, H, H, 77, H, 76, 74, 72, H, H, H, H, H, 0, 0, 71, H, H, H, 76, H, H, H, 80, H, H, H, H, H, 76, H]
+  },
+  boss: {      // 보스전 · 라단조, 몰아치는 4박
+    bpm: 148, spb: 8, harp: 'stab', perc: 'drive', lead: 'brass', ch: ['Dm', 'Dm', 'Bb', 'C', 'Dm', 'Dm', 'Bb', 'A', 'Gm', 'Gm', 'Dm', 'Dm', 'Bb', 'C', 'A', 'A'],
+    mel: [74, H, 74, 77, 81, H, 79, 77, 76, H, 74, H, 69, H, H, H, 70, H, 74, H, 77, H, 82, H, 79, H, 76, H, 72, H, 76, H, 74, H, 74, 77, 81, H, 84, H, 86, H, H, 84, 81, H, 77, H, 82, H, 81, 79, 77, H, 74, H, 73, H, 76, H, 81, H, H, H,
+      79, H, 79, 82, 86, H, 82, 79, 77, H, 79, H, 82, H, H, H, 81, H, 77, H, 74, H, 77, H, 81, H, H, H, 74, H, H, H, 82, H, 82, 81, 79, H, 77, H, 76, H, 79, H, 84, H, 79, H, 81, H, H, 85, 88, H, 85, 81, 81, H, H, H, 0, 0, 69, 73]
+  },
+};
+function vEnv(g, t, vol, att, dur, rel) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + att); g.gain.setValueAtTime(vol, t + Math.max(att + .01, dur)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + rel); }
+function vFlute(f, t, dur, vol, brass) {      // 선율: 사인 + 옅은 배음, 느린 어택과 떨림. brass 면 걸러낸 톱니파를 겹친다
+  const a = AU.ctx, o = a.createOscillator(), o2 = a.createOscillator(), g = a.createGain(), g2 = a.createGain(), lfo = a.createOscillator(), lg = a.createGain(), end = t + dur + .3;
+  o.type = 'sine'; o.frequency.value = f; o2.type = brass ? 'sawtooth' : 'triangle'; o2.frequency.value = brass ? f : f * 2; g2.gain.value = brass ? .3 : .13;
+  lfo.frequency.value = 5.3; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(f * .006, t + Math.min(.3, dur * .7)); lfo.connect(lg); lg.connect(o.frequency); lg.connect(o2.frequency);
+  vEnv(g, t, vol, brass ? .02 : .05, dur * .92, .16);
+  if (brass) { const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400; o2.connect(lp); lp.connect(g2); } else o2.connect(g2);
+  o.connect(g); g2.connect(g); g.connect(AU.bgmG);
+  for (const n of [o, o2, lfo]) { n.start(t); n.stop(end); }
+}
+function vHarp(f, t, vol, len, type) {      // 뜯는 현: 빠르게 울리고 길게 잦아든다
+  const a = AU.ctx, o = a.createOscillator(), o2 = a.createOscillator(), g = a.createGain(), g2 = a.createGain();
+  o.type = type || 'triangle'; o.frequency.value = f; o2.type = 'sine'; o2.frequency.value = f * 2.005; g2.gain.value = .22;
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + .006); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  o.connect(g); o2.connect(g2); g2.connect(g); g.connect(AU.bgmG); o.start(t); o2.start(t); o.stop(t + len + .05); o2.stop(t + len + .05);
+}
+function vPad(fs, t, dur, vol) {      // 현악 화음: 살짝 어긋난 톱니파를 어둡게 걸러 깐다
+  const a = AU.ctx, lp = a.createBiquadFilter(), g = a.createGain(); lp.type = 'lowpass'; lp.frequency.value = 1000; lp.Q.value = .4;
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + .25); g.gain.setValueAtTime(vol, t + Math.max(.3, dur - .15)); g.gain.linearRampToValueAtTime(0.0001, t + dur + .3);
+  for (const f of fs) for (const det of [-6, 6]) { const o = a.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = det; o.connect(lp); o.start(t); o.stop(t + dur + .35); }
+  lp.connect(g); g.connect(AU.bgmG);
+}
+function vBass(f, t, dur, vol) {
+  const a = AU.ctx, o = a.createOscillator(), o2 = a.createOscillator(), g = a.createGain(), g2 = a.createGain();
+  o.type = 'sine'; o.frequency.value = f; o2.type = 'triangle'; o2.frequency.value = f * 2; g2.gain.value = .3;
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + .02); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); o2.connect(g2); g2.connect(g); g.connect(AU.bgmG); o.start(t); o2.start(t); o.stop(t + dur + .05); o2.stop(t + dur + .05);
+}
+function vKick(t, vol) { const a = AU.ctx, o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(42, t + .13); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + .2); o.connect(g); g.connect(AU.bgmG); o.start(t); o.stop(t + .25); }
+function mtof(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+function bgmStop() { if (AU.timer) clearInterval(AU.timer); AU.timer = 0; AU.cur = null; }
+function bgmPlay(name) {
+  AU.want = name || null; if (!AU.ctx) return;
+  if (!name || (G.s && !G.s.opt.bgm)) { bgmStop(); return; }
+  if (AU.cur === name && AU.timer) return;
+  bgmStop(); AU.cur = name; AU.step = 0; AU.next = AU.ctx.currentTime + 0.12; AU.timer = setInterval(bgmTick, 60);
+}
+function bgmTick() {
+  const a = AU.ctx, tr = TRACKS[AU.cur]; if (!a || !tr || a.state !== 'running') return;
+  const sd = 60 / tr.bpm / 2, spb = tr.spb, nb = tr.ch.length;
+  if (AU.next < a.currentTime - 0.3) AU.next = a.currentTime + 0.05;
+  while (AU.next < a.currentTime + 0.25) { bgmStep(tr, AU.step, AU.next); AU.step++; AU.next += sd; }
+}
+function bgmStep(tr, step, t) {      // 여덟분음표 한 칸에 울릴 소리를 모두 예약한다
+  const sd = 60 / tr.bpm / 2, spb = tr.spb, nb = tr.ch.length;
+  {
+    const i = step % (nb * spb), bar = Math.floor(i / spb), s = i % spb, cn = tr.ch[bar], minor = cn.slice(-1) === 'm';
+    const root = NOTE[minor ? cn.slice(0, -1) : cn], third = minor ? 3 : 4, r4 = root + 12;
+    if (s === 0) {
+      if (tr.pad) vPad([mtof(r4), mtof(r4 + third), mtof(r4 + 7)], t, spb * sd, .05);
+      vBass(mtof(root - 12), t, sd * (spb === 6 ? 2.8 : 3.4), .5);
+    } else if (spb === 8 && s === 4 && tr.harp !== 'stab') vBass(mtof(root - 5), t, sd * 3, .34);
+    if (tr.harp === 'waltz') { if (s === 2 || s === 4) { vHarp(mtof(r4 + third), t, .15, 1.1); vHarp(mtof(r4 + 7), t, .13, 1.1); } }
+    else if (tr.harp === 'arp') vHarp(mtof([r4, r4 + 7, r4 + 12, r4 + 7, r4 + 12 + third, r4 + 7, r4 + 12, r4 + 7][s]), t, s % 2 ? .07 : .1, .8);
+    else if (tr.harp === 'sparkle') { if (bar % 2 === 0 && (s === 4 || s === 6)) vHarp(mtof(r4 + 24 + (s === 4 ? third : 7)), t, .1, 2); }
+    else if (tr.harp === 'stab') { vHarp(mtof(root + (s % 2 ? 0 : -12)), t, .3, .2, 'sawtooth'); if (s % 2 === 0) { vHarp(mtof(r4 + third), t, .07, .16, 'sawtooth'); vHarp(mtof(r4 + 7), t, .07, .16, 'sawtooth'); } }
+    if (tr.perc === 'light') { if (s === 2 || s === 6) noise(0.06, 0.09, 2600, t, AU.bgmG, 1.1); }
+    else if (tr.perc === 'drive') { if (s === 0 || s === 4 || (s === 3 && bar % 2)) vKick(t, .55); if (s === 2 || s === 6) noise(0.09, 0.2, 1900, t, AU.bgmG, .9); noise(0.025, 0.05, 7000, t, AU.bgmG, 1.5); }
+    const m = tr.mel[i];
+    if (m > 0) { let n = 1; while (n < 16 && tr.mel[(i + n) % tr.mel.length] === H && (i + n) < nb * spb) n++; vFlute(mtof(m), t, n * sd * .96, tr.lead === 'brass' ? .26 : .3, tr.lead === 'brass'); }
+  }
+}
+
+/* ---------- 저장 ---------- */
+const SAVE = { local: null, cloud: null, ref: null, ready: false, blocked: false, writing: false, last: 0, dirty: false, localOk: true };
+function migrate(s) {
+  if (!s || typeof s !== 'object' || !Array.isArray(s.cmd)) return null;
+  const d = freshSave('지휘관', 'inf');
+  for (const k in d) if (s[k] === undefined || s[k] === null && k !== 'egg') s[k] = d[k];
+  s.cmd = s.cmd.filter(c => c && CLASSES[c.cls]).slice(0, 4); if (!s.cmd.length) return null;
+  for (const c of s.cmd) {
+    c.name = String(c.name || '지휘관').slice(0, 8); c.lv = clamp(c.lv | 0, 1, MAXLV); c.tier = clamp(c.tier | 0, 1, 5);
+    c.exp = Math.max(0, +c.exp || 0); c.sp = Math.max(0, c.sp | 0); c.ai = (c.ai | 0) % 3; if (c.auto === undefined) c.auto = true;
+    if (!c.st || typeof c.st !== 'object') c.st = Object.assign({}, CLASSES[c.cls].base);
+    for (const k of ['str', 'dex', 'int', 'vit']) c.st[k] = Math.max(1, c.st[k] | 0);
+    if (!c.eq || typeof c.eq !== 'object') c.eq = { w: null, a: null, c: null };
+    for (const sl of ['w', 'a', 'c']) { const it = c.eq[sl]; c.eq[sl] = (it && gearInfo(it.id)) ? { id: it.id, plus: clamp(it.plus | 0, 0, MAX_PLUS) } : null; }
+    c.hp = Math.max(0, +c.hp || 0); c.mp = Math.max(0, +c.mp || 0);
+  }
+  s.gear = (Array.isArray(s.gear) ? s.gear : []).filter(it => it && gearInfo(it.id)).map(it => ({ id: it.id, plus: clamp(it.plus | 0, 0, MAX_PLUS) }));
+  s.pets = (Array.isArray(s.pets) ? s.pets : []).filter(p => p && PETS[p.kind]).map(p => ({ kind: p.kind, lv: clamp(p.lv | 0, 1, PET_MAXLV), exp: Math.max(0, p.exp | 0) }));
+  s.petActive = s.pets.length ? clamp(s.petActive | 0, -1, s.pets.length - 1) : -1;
+  if (s.egg && !PETS[s.egg.kind]) s.egg = null;
+  if (!ZONES[s.map] || ZONES[s.map].scn) s.map = 'town';
+  s.active = clamp(s.active | 0, 0, s.cmd.length - 1); s.gold = Math.max(0, Math.floor(+s.gold || 0)); s.play = Math.max(0, +s.play || 0); s.kills = Math.max(0, s.kills | 0);
+  if (!s.q || typeof s.q.i !== 'number') s.q = { i: 0, n: 0 };
+  for (const k of ['opt', 'tips', 'flags', 'seen', 'inv', 'eggs']) if (!s[k] || typeof s[k] !== 'object') s[k] = d[k];
+  return s;
+}
+function serialize() {
+  const s = G.s; W.units.forEach(syncCmd);
+  if (W.ctrl && W.mode !== 'scn' && W.map) { s.x = W.ctrl.x; s.y = W.ctrl.y; }
+  s.savedAt = Date.now(); return s;
+}
+function loadLocal() { try { const t = localStorage.getItem(SAVE_KEY); return t ? migrate(JSON.parse(t)) : null; } catch (e) { return null; } }
+function saveGame(force, localOnly) {
+  if (!G.s || !G.started) return;
+  serialize();
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(G.s)); SAVE.localOk = true; } catch (e) { SAVE.localOk = false; }
+  G.dirty = false; if (localOnly) return;
+  SAVE.dirty = true; cloudPush(!!force);
+}
+function bestSave() {
+  const a = SAVE.local, b = SAVE.cloud; if (a && b) return (b.savedAt || 0) > (a.savedAt || 0) ? b : a;
+  return a || b || null;
+}
+function saveStatusText() {
+  let t = SAVE.localOk ? '20초마다, 그리고 지역을 옮길 때 이 기기에 자동 저장됩니다.' : '이 브라우저에서는 저장소를 쓸 수 없어, 창을 닫으면 기록이 사라질 수 있습니다.';
+  if (SAVE.ref && SAVE.ready && !SAVE.blocked) t += ' 계정에도 함께 저장되어 다른 기기에서 이어 할 수 있습니다.';
+  return t;
+}
+function cloudPush(force) {
+  if (!SAVE.ref || !SAVE.ready || SAVE.blocked || SAVE.writing || !SAVE.dirty || !G.s || !G.started) return;
+  const now = Date.now(); if (now - SAVE.last < (force ? 8000 : 45000)) return;
+  SAVE.writing = true; SAVE.dirty = false; SAVE.last = now;
+  const s = G.s;
+  let p; try { p = SAVE.ref.set({ v: 1, at: s.savedAt, lv: s.cmd[0].lv, json: JSON.stringify(s) }); } catch (e) { SAVE.writing = false; SAVE.ref = null; return; }
+  Promise.resolve(p).then(() => { SAVE.writing = false; }, e => {
+    SAVE.writing = false; const code = e && e.code;
+    if (code === 'unavailable' || code === 'resource_exhausted') SAVE.dirty = true; else SAVE.ref = null;
+  });
+}
+function cloudArrived(sv) {
+  SAVE.cloud = sv; SAVE.ready = true;
+  if (!G.started) { if (sv) buildTitleMenu(); return; }
+  const cur = G.s, newer = sv && ((sv.savedAt || 0) > (cur.savedAt || 0) + 3000 || G.fresh);
+  G.fresh = false;
+  if (!newer) { SAVE.dirty = true; cloudPush(true); return; }
+  SAVE.blocked = true;
+  const c = sv.cmd[0];
+  openModal({
+    title: '저장된 모험이 있습니다', cls: 'small', noClose: true, body: () => h('div', null,
+      h('p', null, '계정에 더 앞선 기록이 남아 있습니다.'), h('div', { class: 'note' }, c.name + ' · Lv.' + c.lv + ' ' + CLASSES[c.cls].tiers[c.tier - 1] + ' · ' + fmtTime(sv.play || 0)),
+      h('p', { class: 'small muted' }, '지금 진행을 이어 가면, 계정의 기록은 지금 것으로 바뀝니다.'),
+      h('div', { class: 'm-foot' }, h('button', { class: 'btn', onclick: () => { closeModal(); SAVE.blocked = false; SAVE.dirty = true; cloudPush(true); } }, '지금 진행 유지'),
+        h('button', { class: 'btn gold', onclick: () => { closeModal(); SAVE.blocked = false; continueGame(sv); } }, '그 기록 불러오기')))
+  });
+}
+async function cloudInit() {
+  try {
+    if (!window.claude || typeof window.claude.use !== 'function') return;
+    const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+    if (!db || !user) return;
+    const uid = await user.id(); if (!uid) return;
+    const ref = db.doc('data/users/' + uid + '/save'); SAVE.ref = ref;
+    let done = false, unsub = null;
+    const stop = () => { if (unsub) { try { unsub(); } catch (e) { } unsub = null; } };
+    unsub = ref.onSnapshot(snap => {
+      if (done || (snap.metadata && snap.metadata.fromCache)) return;
+      done = true; stop();
+      let sv = null;
+      if (snap.exists) { try { const d = snap.data(); sv = migrate(JSON.parse(d.json)); } catch (e) { sv = null; } }
+      try { cloudArrived(sv); } catch (e) { console.error(e); }
+    }, () => { done = true; SAVE.ref = null; });
+    if (done) stop();
+  } catch (e) { SAVE.ref = null; }
+}
+
+/* ---------- 게임 시작·종료 ---------- */
+function startGame(isNew) {
+  while (UI.stack.length) { const M = UI.stack.pop(); M.wrap.remove(); }
+  G.paused = 0; $('title').hidden = true; $('hud').hidden = false; G.started = true; G.saveT = 0; W.auto = false;
+  resize(); enterMap(G.s.map || 'town', G.s.x, G.s.y); questCheck(); hudDirty();
+  if (isNew) uiIntro();
+  saveGame(true, !isNew);
+}
+function newGame(name, cls) { G.s = freshSave(name, cls); G.fresh = !SAVE.ready; UI.cr = null; startGame(true); }
+function continueGame(sv) { G.s = migrate(JSON.parse(JSON.stringify(sv))); G.fresh = false; W.units = []; startGame(false); }
+function resetGame() {
+  try { localStorage.removeItem(SAVE_KEY); } catch (e) { }
+  SAVE.local = null; SAVE.cloud = null;
+  if (SAVE.ref && SAVE.ready) { try { Promise.resolve(SAVE.ref.delete()).catch(() => { }); } catch (e) { } }
+  while (UI.stack.length) { const M = UI.stack.pop(); M.wrap.remove(); }
+  G.paused = 0; G.s = null; W.map = null; W.units = []; W.ctrl = null; bgmStop(); showTitle();
+}
+function cycleCmd() {
+  const s = G.s, cur = W.ctrl ? W.ctrl.ci : s.active;
+  for (let k = 1; k < s.cmd.length; k++) {
+    const i = (cur + k) % s.cmd.length;
+    if (W.mode === 'scn') { const u = W.units.find(v => v.kind === 'cmd' && v.ci === i && !v.dead); if (u) { setCtrl(u); sfx('swap'); return; } }
+    else if (s.cmd[i].hp > 0) { fieldSwap(i, false); return; }
+  }
+}
+
+/* ---------- 입력 ---------- */
+const IN = { down: false, id: -1, sx: 0, sy: 0, lx: 0, ly: 0, t0: 0, hold: false, holdT: 0, keys: {}, npcLock: false };
+function pickUnitAt(tx, ty) {
+  let best = null, bd = 0.85;
+  for (const u of W.units) {
+    if (u.dead || u === W.ctrl) continue;
+    if (u.kind === 'cmd' && W.mode !== 'scn') continue;
+    const big = u.spr && u.spr.big, d = Math.hypot(tx - (u.fx + 0.5), (ty - (u.fy + (big ? -0.2 : 0.3))) * 0.9) / (big ? 1.9 : 1);
+    if (d < bd) { bd = d; best = u; }
+  }
+  return best;
+}
+function onTap(cx, cy) {
+  if (!G.started || G.paused || !W.map) return;
+  const p = screenToTile(cx, cy), u = pickUnitAt(p.x, p.y);
+  if (u) cmdTapUnit(u); else cmdTapTile(Math.floor(p.x), Math.floor(p.y));
+}
+function stopAutoForMove() { if (W.auto) { W.auto = false; hudDirty(); } W.queued = -1; }
+function inputUpdate(dt) {
+  const u = W.ctrl; if (!u || u.dead) return;
+  if (IN.down && performance.now() - IN.t0 > 260) {
+    IN.hold = true; IN.holdT -= dt;
+    if (IN.holdT <= 0) {
+      IN.holdT = 0.12; const p = screenToTile(IN.lx, IN.ly), tx = Math.floor(p.x), ty = Math.floor(p.y);
+      if (inMap(tx, ty) && (tx !== u.x || ty !== u.y)) { W.intent = { type: 'move', x: tx, y: ty }; stopAutoForMove(); }
+    }
+  }
+  const K = IN.keys; let dx = 0, dy = 0;
+  if (K.ArrowLeft || K.a) dx = -1; else if (K.ArrowRight || K.d) dx = 1; else if (K.ArrowUp || K.w) dy = -1; else if (K.ArrowDown || K.s) dy = 1;
+  if (!dx && !dy) { IN.npcLock = false; return; }
+  if (u.mv || u.act) return;
+  const nx = u.x + dx, ny = u.y + dy, o = unitAt(nx, ny);
+  if (o && o.kind === 'mon') { if (!W.intent || W.intent.target !== o) cmdTapUnit(o); }
+  else if (o && o.kind === 'npc') { if (!IN.npcLock) { IN.npcLock = true; uiNpc(o.nid); } }
+  else if (!(W.intent && W.intent.type === 'move' && W.intent.x === nx && W.intent.y === ny)) { if (dx) u.face = dx; W.intent = { type: 'move', x: nx, y: ny }; stopAutoForMove(); }
+}
+function bindInput() {
+  const cv = R.cv;
+  cv.addEventListener('pointerdown', e => {
+    auInit(); if (!G.started) return;
+    IN.down = true; IN.id = e.pointerId; IN.sx = IN.lx = e.clientX; IN.sy = IN.ly = e.clientY; IN.t0 = performance.now(); IN.hold = false; IN.holdT = 0;
+    try { cv.setPointerCapture(e.pointerId); } catch (_) { }
+    e.preventDefault();
+  });
+  cv.addEventListener('pointermove', e => { if (IN.down && e.pointerId === IN.id) { IN.lx = e.clientX; IN.ly = e.clientY; } });
+  cv.addEventListener('pointerup', e => { if (!IN.down || e.pointerId !== IN.id) return; IN.down = false; if (!IN.hold) onTap(e.clientX, e.clientY); IN.hold = false; });
+  cv.addEventListener('pointercancel', () => { IN.down = false; IN.hold = false; });
+  cv.addEventListener('contextmenu', e => e.preventDefault());
+  $('evo').addEventListener('pointerdown', e => { evoClose(); e.preventDefault(); });
+  window.addEventListener('keydown', e => {
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA') { if (e.key === 'Enter') e.target.blur(); return; }
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; auInit();
+    if (EVO.on) { if (k === 'Enter' || k === ' ' || k === 'Escape') evoClose(); e.preventDefault(); return; }      // 전직 연출 중에는 넘기기만 받는다
+    if (k === 'Escape') { if (UI.stack.length) { if (!UI.stack[UI.stack.length - 1].o.noClose) closeModal(); } else if (G.started) openMenu('cmd'); e.preventDefault(); return; }
+    if (!G.started || UI.stack.length) return;
+    if (k.startsWith('Arrow') || k === ' ' || k === 'Tab') e.preventDefault();
+    const was = IN.keys[k]; IN.keys[k] = true; if (was || e.repeat) return;
+    if (k === ' ' || k === 'Enter') cmdAttack();
+    else if (k === '1' || k === '2' || k === '3') useSkill(+k - 1);
+    else if (k === 'q') usePotion('hp'); else if (k === 'e') usePotion('mp'); else if (k === 'f') toggleAuto();
+    else if (k === 'm' || k === 'c') openMenu('cmd'); else if (k === 'i') openMenu('bag'); else if (k === 'Tab') cycleCmd();
+  });
+  window.addEventListener('keyup', e => { const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; IN.keys[k] = false; });
+  window.addEventListener('blur', () => { IN.keys = {}; IN.down = false; });
+  window.addEventListener('resize', () => { resize(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { IN.keys = {}; IN.down = false; if (G.started) saveGame(true); if (AU.ctx) auState(false); }
+    else { _last = 0; if (AU.ctx) auState(true); }
+  });
+  window.addEventListener('pagehide', () => { if (G.started) saveGame(true); });
+}
+
+/* ---------- 루프 ---------- */
+let _last = 0;
+function frame(ts) {
+  requestAnimationFrame(frame);
+  const now = ts || performance.now(); let dt = _last ? (now - _last) / 1000 : 0.016; _last = now;
+  if (!(dt > 0)) dt = 0.016; if (dt > 0.1) dt = 0.1;
+  bannerTick(dt);
+  if (!G.started || !W.map) return;
+  if (!G.paused) {
+    inputUpdate(dt);
+    for (let i = 0, n = G.speed || 1; i < n; i++) worldUpdate(dt);
+    G.s.play += dt; G.saveT += dt;
+    if (G.saveT > 20) { G.saveT = 0; if (G.dirty) saveGame(); else cloudPush(false); }
+  } else IN.keys = {};
+  render(); hudUpdate(dt);
+  // 일러스트풍이 이 기기에서 버거우면(3초 넘게 초당 25장 아래) 해상도를 한 단계씩 낮춘다
+  if (G.gfx === 'soft' && R.cap > 1.25 && !G.paused) { R.slow = dt > 0.04 ? R.slow + dt : Math.max(0, R.slow - dt * 2); if (R.slow > 3) { R.slow = 0; R.cap = R.cap > 1.5 ? 1.5 : 1.25; resize(); } }
+}
+const FONT_SRC = {      // 그림체마다 쓰는 웹 글꼴. 화면을 막지 않게 뒤늦게 붙이고, 없으면 기기 글꼴로 돌아간다
+  pixel: ['https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css', ['11px Galmuri11', 'bold 11px Galmuri11', '14px Galmuri14']],
+  soft: ['https://cdn.jsdelivr.net/npm/@fontsource/jua@6.0.0/400.css', ['16px Jua']],
+};
+const _fontAsked = {};
+function loadFont() {
+  const src = FONT_SRC[G.gfx]; if (!src || _fontAsked[G.gfx]) return; _fontAsked[G.gfx] = 1;
+  try {
+    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = src[0];
+    l.onload = () => { try { if (document.fonts && document.fonts.load) for (const f of src[1]) { const p = document.fonts.load(f, '여명의 지휘관 0123456789'); if (p && p.catch) p.catch(() => { }); } } catch (e) { } };
+    document.head.append(l);
+  } catch (e) { }
+}
+function boot(d) {
+  R.cv = $('cv');
+  let gfx = 'soft'; try { if (localStorage.getItem(GFX_KEY) === 'pixel') gfx = 'pixel'; } catch (e) { }
+  G.gfx = gfx; document.documentElement.dataset.gfx = gfx;
+  if (gfx === 'pixel') { buildSprites(); G.spr = G.sprP; } else G.spr = G.sprS = buildSoftSprites();
+  hudInit(); resize(); bindInput();
+  SAVE.local = loadLocal(); cloudInit();
+  loadFont();
+  let sv = null; try { if (d && d.save) sv = migrate(JSON.parse(d.save)); } catch (e) { sv = null; }
+  if (sv) { G.s = sv; startGame(false); } else showTitle();
+  requestAnimationFrame(frame);
+}
+{
+  const hot = window.claude && window.claude.hot;
+  try { if (hot && hot.snapshot) hot.snapshot(() => ({ save: (G.started && G.s) ? JSON.stringify(serialize()) : null })); } catch (e) { }
+  if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
+}

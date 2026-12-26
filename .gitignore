@@ -1,0 +1,4 @@
+node_modules/
+build/game.js
+test/out/
+test/env.local.js

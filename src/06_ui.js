@@ -1,0 +1,742 @@
+/* ================= 06 ui · HUD, 메뉴, 상점, 타이틀 ================= */
+const UI = { stack: [], sel: 0, rec: null, cr: null };
+const HUD = { dirty: true, last: {}, miniT: 0, denyTm: 0, banners: [], bannerT: 0, mh: [], faceKey: '', sk: [] };
+function josa(w, a, b) { const c = w.charCodeAt(w.length - 1); if (c < 0xAC00 || c > 0xD7A3) return w + b; return w + (((c - 0xAC00) % 28) ? a : b); }
+function iconEl(spr, scale) {
+  let k = scale || 2; if (spr.soft) k = Math.min(k, (spr.h > 22 ? 64 : 34) / Math.max(spr.w, spr.h));      // 일러스트 그림은 여백이 넓어 칸에 맞춰 줄인다
+  const c = mkCanvas(spr.c.width, spr.c.height); c.getContext('2d').drawImage(spr.c, 0, 0);
+  c.className = 'ico'; c.style.width = spr.w * k + 'px'; c.style.height = spr.h * k + 'px'; return c;
+}
+function gearIcon(g) { return iconEl(G.spr.icon[g.icon] || G.spr.icon.ring, 2); }
+function faceCanvas(c, css) {
+  const spec = cmdSprite(c.cls, c.tier), sp = spec.fr[0], ride = spec.mode === 'ride', cv = mkCanvas(sp.soft ? 96 : 18, sp.soft ? 96 : 18), g = cv.getContext('2d');
+  if (sp.soft) { const f = spec.face, r = f[2] * 1.1; g.drawImage(sp.c, (sp.ax + f[0] - r) * SK, (sp.ay + f[1] - .8 - r) * SK, r * 2 * SK, r * 2 * SK, 0, 0, 96, 96); }
+  else g.drawImage(sp.c, Math.round(9 - (ride ? sp.ax - 2 : sp.ax)), Math.round(9 - (ride ? sp.ay - 16 : sp.ay - 12)));
+  if (css) { cv.style.width = css + 'px'; cv.style.height = css + 'px'; cv.style.background = '#3a3560'; }
+  return cv;
+}
+
+/* ---------- HUD ---------- */
+function hudDirty() { HUD.dirty = true; }
+function hudInit() {
+  $('btn-menu').onclick = () => openMenu('cmd');
+  $('me-face').onclick = () => openMenu('cmd');
+  $('btn-atk').onclick = () => cmdAttack();
+  for (let i = 0; i < 3; i++) { const el = $('sk' + i); el.onclick = () => useSkill(i); HUD.sk[i] = { el, name: el.querySelector('span'), cost: el.querySelector('em'), fill: el.querySelector('i') }; }
+  $('btn-hp').onclick = () => usePotion('hp'); $('btn-mp').onclick = () => usePotion('mp');
+  $('btn-auto').onclick = () => toggleAuto();
+  $('quest').onclick = () => openMenu('quest');
+  hudIcons();
+}
+function hudIcons() { for (const [id, k] of [['btn-hp', 'potR'], ['btn-mp', 'potB']]) { const b = $(id), old = b.querySelector('canvas'); if (old) old.remove(); b.prepend(iconEl(G.spr.icon[k], 3)); } }
+/* 그림체 바꾸기: 그림 한 벌, 바닥, 화면 틀, 글꼴을 함께 갈아 끼운다 */
+function setGfx(mode, keep) {
+  G.gfx = mode === 'pixel' ? 'pixel' : 'soft'; document.documentElement.dataset.gfx = G.gfx;
+  if (G.gfx === 'pixel') { if (!G.sprP) buildSprites(); G.spr = G.sprP; } else { if (!G.sprS) G.sprS = buildSoftSprites(); G.spr = G.sprS; }
+  if (keep) { try { localStorage.setItem(GFX_KEY, G.gfx); } catch (e) { } }
+  loadFont(); resize(); rebakeMaps(); reskinUnits(); hudIcons(); HUD.faceKey = ''; hudDirty();
+  if (!G.started) paintTitleBg();
+}
+function partyTap(i) {
+  if (W.mode === 'scn') { const u = W.units.find(v => v.kind === 'cmd' && v.ci === i && !v.dead); if (u) { setCtrl(u); sfx('swap'); } else uiDeny('쓰러진 지휘관입니다'); }
+  else fieldSwap(i, false);
+}
+function hudRebuild() {
+  const s = G.s, u = W.ctrl; if (!s) return;
+  const c = u ? u.c : s.cmd[s.active]; if (!c) return;
+  $('me-name').textContent = c.name; $('me-lv').textContent = 'Lv.' + c.lv + ' ' + CLASSES[c.cls].tiers[c.tier - 1];
+  const fk = G.gfx + c.cls + c.tier; if (HUD.faceKey !== fk) { HUD.faceKey = fk; $('me-face').replaceChildren(faceCanvas(c)); }
+  $('exp-fill').style.width = (c.lv >= MAXLV ? 100 : Math.floor(c.exp / expNeed(c.lv) * 100)) + '%';
+  $('gold').textContent = fmt(s.gold) + ' G';
+  $('zone').textContent = W.map ? W.map.name + (W.map.def.lv ? ' · Lv.' + W.map.def.lv : '') : '';
+  const q = curQuest();
+  $('quest').textContent = q ? ('▶ ' + q.t + (q.type === 'kill' ? ' ' + Math.min(s.q.n, q.n) + '/' + q.n : '')) : '▶ 모든 퀘스트 완료';
+  const pe = $('party');
+  if (s.cmd.length < 2) pe.replaceChildren();
+  else pe.replaceChildren(...s.cmd.map((cm, i) => {
+    HUD.mh[i] = calcStats(cm).maxHp;
+    return h('button', { class: 'pm' + (u && u.ci === i ? ' on' : '') + (cm.hp <= 0 && !isDeployed(i) ? ' down' : '') + (!isDeployed(i) ? ' bench' : ''), 'aria-label': cm.name + ' 선택', onclick: () => partyTap(i) },
+      faceCanvas(cm), h('u', null, h('i', { id: 'pm-hp' + i })));
+  }));
+  for (let i = 0; i < 3; i++) {
+    const k = HUD.sk[i], sk = CLASSES[c.cls].skills[i], open = i < c.tier;
+    k.name.textContent = sk.name; k.cost.textContent = open ? sk.cost : 'Lv' + TIER_LV[i];
+    k.el.classList.toggle('lock', !open); k.el.setAttribute('aria-label', sk.name + (open ? ' 스킬' : ' (잠김)')); if (!open) { k.el.classList.remove('ready'); k.fill.style.width = '0%'; }
+  }
+  $('hp-n').textContent = (s.inv.hp1 || 0) + (s.inv.hp2 || 0) + (s.inv.hp3 || 0);
+  $('mp-n').textContent = (s.inv.mp1 || 0) + (s.inv.mp2 || 0);
+  const ab = $('btn-auto'); ab.classList.toggle('on', W.auto); ab.textContent = W.auto ? '자동 사냥 중' : '자동 사냥';
+  const t = W.target, te = $('target');
+  if (t && !t.dead && u && t.kind === 'mon') {
+    te.hidden = false; $('tg-name').textContent = t.name;
+    const tags = ['Lv.' + t.lv, ARM_FULL[t.arm]]; if (t.fly) tags.push('비행'); if (t.undead) tags.push('언데드');
+    $('tg-tags').textContent = tags.join(' · ');
+    const out = affinity(u, t, u.dtype), inn = affinity(t, u, t.dtype), af = $('tg-aff'); af.replaceChildren();
+    if (out > 1.05) af.append(h('span', { class: 'up' }, '▲ 공격 유리')); else if (out < 0.95) af.append(h('span', { class: 'dn' }, '▼ 공격 불리'));
+    if (inn > 1.05) af.append(h('span', { class: 'dn' }, '피격 주의')); else if (inn < 0.95) af.append(h('span', { class: 'up' }, '피격 유리'));
+    if (!af.childNodes.length) af.append(h('span', { class: 'muted' }, '상성 보통'));
+  } else te.hidden = true;
+  const mc = $('mini'); if (W.map && (mc.width !== W.map.w || mc.height !== W.map.h)) { mc.width = W.map.w; mc.height = W.map.h; }
+  HUD.miniT = 0;
+}
+function setW(el, key, v) { v = Math.round(v * 100); if (HUD.last[key] !== v) { HUD.last[key] = v; el.style.width = v + '%'; } }
+function setT(el, key, t) { if (HUD.last[key] !== t) { HUD.last[key] = t; el.textContent = t; } }
+function hudUpdate(dt) {
+  if (HUD.dirty) { HUD.dirty = false; HUD.last = {}; hudRebuild(); }
+  const u = W.ctrl, s = G.s; if (!u || !s) return;
+  setW($('hp-fill'), 'hp', clamp(u.hp / u.maxHp, 0, 1)); setT($('hp-txt'), 'hpt', Math.ceil(Math.max(0, u.hp)) + '/' + u.maxHp);
+  setW($('mp-fill'), 'mp', clamp(u.mp / u.maxMp, 0, 1)); setT($('mp-txt'), 'mpt', Math.floor(u.mp) + '/' + u.maxMp);
+  setW($('tick-fill'), 'tk', clamp(u.tick / u.maxTick, 0, 1)); setT($('tick-txt'), 'tkt', String(Math.floor(u.tick)));
+  for (let i = 0; i < s.cmd.length; i++) {
+    const el = $('pm-hp' + i); if (!el) continue;
+    const un = W.units.find(v => v.kind === 'cmd' && v.ci === i && !v.dead);
+    setW(el, 'pm' + i, un ? clamp(un.hp / un.maxHp, 0, 1) : clamp(s.cmd[i].hp / (HUD.mh[i] || 1), 0, 1));
+  }
+  for (let i = 0; i < 3; i++) {
+    const k = HUD.sk[i], sk = skillAt(u, i); if (!sk) continue;
+    const ok = u.tick >= sk.cost && u.mp >= sk.mp, q = W.queued === i;
+    if (HUD.last['skr' + i] !== ok) { HUD.last['skr' + i] = ok; k.el.classList.toggle('ready', ok); }
+    if (HUD.last['skq' + i] !== q) { HUD.last['skq' + i] = q; k.el.classList.toggle('q', q); }
+    setW(k.fill, 'skf' + i, clamp(u.tick / sk.cost, 0, 1));
+  }
+  const t = W.target;
+  if (t && !t.dead) { setW($('tg-hp'), 'tgh', clamp(t.hp / t.maxHp, 0, 1)); setT($('tg-hptxt'), 'tgt', Math.ceil(Math.max(0, t.hp)) + '/' + t.maxHp); }
+  HUD.miniT -= dt; if (HUD.miniT <= 0) { HUD.miniT = 0.25; drawMini(); }
+}
+function drawMini() {
+  const m = W.map, mc = $('mini'); if (!m || !m.mini) return;
+  const g = mc.getContext('2d'); g.drawImage(m.mini, 0, 0);
+  for (const p of m.portals) { g.fillStyle = (p.red || (p.need && !G.s.flags[p.need])) ? '#ff7a6b' : '#59d0ff'; g.fillRect(p.x - 1, p.y - 1, 2, 2); }
+  for (const u of W.units) {
+    if (u.dead) continue;
+    if (u.kind === 'mon') { g.fillStyle = (u.d.elite || u.d.boss) ? '#ffb347' : '#e5484d'; g.fillRect(u.x, u.y, 1, 1); }
+    else if (u.kind === 'npc') { g.fillStyle = '#ffd23f'; g.fillRect(u.x, u.y, 1, 1); }
+  }
+  for (const u of W.units) if (u.kind === 'cmd' && !u.dead) { g.fillStyle = u === W.ctrl ? '#ffffff' : '#7ce38b'; g.fillRect(u.x - 1, u.y - 1, 2, 2); }
+}
+function uiLog(msg, cls) {
+  const el = $('log'), d = h('div', { class: cls || '' }, msg); el.append(d);
+  while (el.childNodes.length > 5) el.firstChild.remove();
+  setTimeout(() => d.remove(), 5600);
+}
+function uiDeny(msg) {
+  const el = $('deny'); el.textContent = msg; el.classList.add('on');
+  clearTimeout(HUD.denyTm); HUD.denyTm = setTimeout(() => el.classList.remove('on'), 1100); sfx('deny');
+}
+function uiBanner(a, b) { HUD.banners.push([a, b || '']); if (HUD.banners.length > 4) HUD.banners.shift(); }
+function bannerTick(dt) {
+  const el = $('banner');
+  if (HUD.bannerT > 0) { HUD.bannerT -= dt; if (HUD.bannerT <= 0) el.hidden = true; return; }
+  const n = HUD.banners.shift(); if (!n) return;
+  el.querySelector('.bn-a').textContent = n[0]; el.querySelector('.bn-b').textContent = n[1];
+  el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; HUD.bannerT = 2.2;
+}
+function fadeTo(fn) {
+  const el = $('fade'); G.paused++; el.classList.add('on');
+  setTimeout(() => { try { fn(); } catch (e) { console.error(e); } el.classList.remove('on'); G.paused = Math.max(0, G.paused - 1); }, 210);
+}
+
+/* ---------- 모달 ---------- */
+function openModal(o) {
+  G.paused++;
+  const wrap = h('div', { class: 'modal-wrap' }), box = h('div', { class: 'modal frame' + (o.cls ? ' ' + o.cls : ''), role: 'dialog', 'aria-label': o.title });
+  const head = h('div', { class: 'm-head' }, h('h2', null, o.title), o.noClose ? null : h('button', { class: 'btn m-x', 'aria-label': '닫기', onclick: () => closeModal() }, '×'));
+  const tabs = o.tabs ? h('div', { class: 'm-tabs' }) : null, body = h('div', { class: 'm-body' });
+  const M = {
+    o, wrap, body, refresh() {
+      if (tabs) tabs.replaceChildren(...o.tabs.map(t => h('button', { class: 'tab' + (t.id === o.tab ? ' on' : ''), onclick: () => { o.tab = t.id; body.scrollTop = 0; M.refresh(); sfx('ui'); } }, t.label)));
+      const sc = body.scrollTop; body.replaceChildren(o.body(M)); body.scrollTop = sc;
+    }
+  };
+  box.append(head); if (tabs) box.append(tabs); box.append(body); wrap.append(box); $('modal-root').append(wrap);
+  wrap.addEventListener('pointerdown', e => { if (e.target === wrap && !o.noClose) closeModal(); });
+  UI.stack.push(M); M.refresh(); return M;
+}
+function closeModal() {
+  const M = UI.stack.pop(); if (!M) return;
+  M.wrap.remove(); G.paused = Math.max(0, G.paused - 1); hudDirty(); sfx('ui');
+  if (M.o.onClose) M.o.onClose();
+}
+function uiNotice(title, lines, btn, fn, noClose) {
+  openModal({
+    title, cls: 'small', noClose: !!noClose, body: () => h('div', null, lines.map(l => typeof l === 'string' ? h('p', null, l) : l),
+      h('div', { class: 'm-foot' }, h('button', { class: 'btn gold', onclick: () => { closeModal(); if (fn) fn(); } }, btn || '확인')))
+  });
+}
+function uiConfirm(title, text, okLabel, fn) {
+  openModal({
+    title, cls: 'small', body: () => h('div', null, h('p', null, text),
+      h('div', { class: 'm-foot' }, h('button', { class: 'btn', onclick: () => closeModal() }, '취소'), h('button', { class: 'btn gold', onclick: () => { closeModal(); fn(); } }, okLabel)))
+  });
+}
+function goldLine() { return h('p', null, '가진 돈 ', h('b', { class: 'gold' }, fmt(G.s.gold) + ' G')); }
+function rowEl(icon, name, desc, right, noIcon) {
+  return h('div', { class: 'row', style: noIcon ? 'grid-template-columns:minmax(0,1fr) auto' : null }, noIcon ? null : h('div', { class: 'ic' }, icon),
+    h('div', null, h('div', { class: 'nm' }, name), desc ? h('div', { class: 'ds' }, desc) : null), h('div', { class: 'bt' }, right));
+}
+
+/* ---------- 메뉴 ---------- */
+const MENU_TABS = [{ id: 'cmd', label: '지휘관' }, { id: 'bag', label: '가방' }, { id: 'pet', label: '펫' }, { id: 'quest', label: '퀘스트' }, { id: 'sys', label: '설정' }];
+function openMenu(tab) {
+  if (UI.stack.length || !G.started) return;
+  UI.sel = W.ctrl ? W.ctrl.ci : G.s.active; W.units.forEach(syncCmd); sfx('ui');
+  openModal({ title: '메뉴', tabs: MENU_TABS, tab: tab || 'cmd', body: M => ({ cmd: tabCmd, bag: tabBag, pet: tabPet, quest: tabQuest, sys: tabSys }[M.o.tab])(M) });
+}
+function afterCmdChange(M) { refreshCmdUnits(); G.dirty = true; M.refresh(); sfx('ui'); }
+function tabCmd(M) {
+  const s = G.s; if (UI.sel >= s.cmd.length) UI.sel = 0;
+  const i = UI.sel, c = s.cmd[i], cl = CLASSES[c.cls], st = calcStats(c), frag = h('div', null);
+  const unit = W.units.find(v => v.kind === 'cmd' && v.ci === i && !v.dead), hp = unit ? Math.ceil(unit.hp) : c.hp, mp = unit ? Math.floor(unit.mp) : c.mp;
+  if (s.cmd.length > 1) frag.append(h('div', { class: 'cmds' }, s.cmd.map((cm, k) => h('button', { class: 'cmd-chip' + (k === i ? ' on' : ''), onclick: () => { UI.sel = k; M.refresh(); sfx('ui'); } },
+    faceCanvas(cm, 32), h('span', null, cm.name, h('small', null, 'Lv.' + cm.lv + ' ' + CLASSES[cm.cls].tiers[cm.tier - 1]))))));
+  frag.append(h('div', { class: 'hero' }, h('div', { class: 'pic' }, iconEl(cmdSprite(c.cls, c.tier).fr[0], 2)), h('div', null,
+    h('div', null, h('b', null, c.name), ' ', h('span', { class: 'tag' }, cl.name + ' · ' + ARM_FULL[cl.arm])),
+    h('div', { class: 'small muted' }, 'Lv.' + c.lv + ' ' + cl.tiers[c.tier - 1] + (c.lv >= MAXLV ? ' · 최고 레벨' : ' · 다음 레벨까지 ' + fmt(expNeed(c.lv) - c.exp))),
+    h('div', { class: 'mbar' }, h('i', { style: 'width:' + (c.lv >= MAXLV ? 100 : Math.floor(c.exp / expNeed(c.lv) * 100)) + '%' })),
+    h('div', { class: 'small', style: 'margin-top:4px' }, cl.tip))));
+  frag.append(h('h3', null, '능력치'), h('div', { class: 'stats' }, [['HP', hp + ' / ' + st.maxHp], ['MP', mp + ' / ' + st.maxMp], ['공격', Math.round(st.atk)], ['마법 공격', Math.round(st.matk)], ['방어', Math.round(st.def)], ['마법 방어', Math.round(st.mdef)], ['치명타', Math.round(st.crit * 100) + '%'], ['틱 회복', st.regen.toFixed(1) + '/초']]
+    .map(([k, v]) => h('div', null, h('span', null, k), h('b', null, v)))));
+  frag.append(h('h3', null, '능력 분배 · 남은 포인트 ' + c.sp));
+  frag.append(h('div', { class: 'alloc' }, ['str', 'dex', 'int', 'vit'].map(k => h('div', null, h('span', null, STAT_NAME[k] + ' ', h('b', null, st.st[k])),
+    h('button', { class: 'btn sm', disabled: c.sp <= 0, 'aria-label': STAT_NAME[k] + ' 올리기', onclick: () => { if (c.sp > 0) { c.st[k]++; c.sp--; afterCmdChange(M); } } }, '+1')))));
+  frag.append(h('div', { class: 'm-foot', style: 'justify-content:flex-start;margin-top:8px' },
+    h('button', { class: 'btn sm', disabled: c.sp <= 0, onclick: () => { autoAlloc(c); afterCmdChange(M); } }, '추천대로 분배'),
+    h('button', { class: 'btn sm', onclick: () => { c.auto = !c.auto; if (c.auto) autoAlloc(c); afterCmdChange(M); } }, '레벨업 자동 분배: ' + (c.auto ? '켬' : '끔'))));
+  frag.append(h('h3', null, '장비'));
+  for (const [slot, label] of [['w', '무기'], ['a', '방어구'], ['c', '장신구']]) {
+    const it = c.eq[slot], g = it ? gearInfo(it.id) : null;
+    frag.append(rowEl(g ? gearIcon(g) : null, label + ' · ' + (it ? gearName(it) : '없음'), it ? gearStat(it) : '장착한 것이 없습니다', h('button', { class: 'btn sm', onclick: () => equipPicker(i, slot, M) }, '변경')));
+  }
+  frag.append(h('h3', null, '스킬'));
+  cl.skills.forEach((sk, k) => { const open = k < c.tier; frag.append(rowEl(null, sk.name + (open ? '' : ' · 레벨 ' + TIER_LV[k] + ' 전직 후 습득'), sk.desc, h('span', { class: 'ds' }, '틱 ' + sk.cost + ' · MP ' + sk.mp), true)); });
+  if (W.mode !== 'scn' && W.ctrl && W.ctrl.ci !== i) frag.append(h('div', { class: 'm-foot' }, h('button', { class: 'btn gold', disabled: c.hp <= 0, onclick: () => { closeModal(); fieldSwap(i, false); } }, c.hp > 0 ? '이 지휘관으로 교대' : '쓰러져 있음 (여관에서 회복)')));
+  return frag;
+}
+function equipPicker(ci, slot, M) {
+  const s = G.s, c = s.cmd[ci];
+  openModal({
+    title: { w: '무기', a: '방어구', c: '장신구' }[slot] + ' 변경', cls: 'small', body: () => {
+      const frag = h('div', null), cur = c.eq[slot];
+      frag.append(h('p', { class: 'small muted' }, c.name + ' · 지금: ' + (cur ? gearName(cur) + ' (' + gearStat(cur) + ')' : '없음')));
+      const list = s.gear.map((it, idx) => ({ it, idx, g: gearInfo(it.id) })).filter(o => o.g && o.g.slot === slot);
+      if (!list.length) frag.append(h('p', null, '가방에 바꿔 낄 장비가 없습니다. 대장장이에게서 사거나 몬스터에게서 얻을 수 있습니다.'));
+      list.forEach(o => {
+        const ok = canEquip(c, o.g);
+        frag.append(rowEl(gearIcon(o.g), gearName(o.it), gearStat(o.it) + ' · ' + gearWho(o.g) + ' · Lv.' + o.g.lv,
+          h('button', { class: 'btn sm gold', disabled: !ok, onclick: () => { s.gear.splice(o.idx, 1); if (cur) s.gear.push(cur); c.eq[slot] = o.it; refreshCmdUnits(); G.dirty = true; closeModal(); M.refresh(); } }, ok ? '장착' : '착용 불가')));
+      });
+      if (cur && slot === 'c') frag.append(h('div', { class: 'm-foot' }, h('button', { class: 'btn sm', onclick: () => { s.gear.push(cur); c.eq[slot] = null; refreshCmdUnits(); G.dirty = true; closeModal(); M.refresh(); } }, '해제')));
+      return frag;
+    }
+  });
+}
+function sellPrice(it) { const g = gearInfo(it.id); return Math.round(g.price * 0.35 * (1 + 0.2 * (it.plus || 0))); }
+function tabBag(M) {
+  const s = G.s, frag = h('div', null);
+  frag.append(h('p', null, h('b', { class: 'gold' }, fmt(s.gold) + ' G'), h('span', { class: 'muted small' }, ' · 물약은 지금 조종하는 지휘관에게 씁니다')));
+  frag.append(h('h3', null, '소모품'));
+  let any = false;
+  for (const id of ITEM_ORDER) {
+    const n = s.inv[id] || 0; if (!n) continue; any = true; const it = ITEMS[id];
+    frag.append(rowEl(iconEl(G.spr.icon[it.icon], 2), it.name + ' ×' + n, it.desc, h('button', { class: 'btn sm', onclick: () => { if (id === 'scroll') { closeModal(); useItem(id); } else { useItem(id); W.units.forEach(syncCmd); M.refresh(); } } }, '사용')));
+  }
+  if (!any) frag.append(h('p', { class: 'muted' }, '소모품이 없습니다.'));
+  frag.append(h('h3', null, '남는 장비 ' + s.gear.length + '개'));
+  if (!s.gear.length) frag.append(h('p', { class: 'muted' }, '남는 장비가 없습니다. 장착은 지휘관 탭, 판매는 마을 상점에서 합니다.'));
+  s.gear.forEach(it => { const g = gearInfo(it.id); if (g) frag.append(rowEl(gearIcon(g), gearName(it), gearStat(it) + ' · ' + gearWho(g) + ' · Lv.' + g.lv, h('span', { class: 'ds' }, fmt(sellPrice(it)) + 'G'))); });
+  return frag;
+}
+function petEffect(p) {
+  const st = petStage(p);
+  if (p.kind === 'ember') return (3.3 - st * 0.35).toFixed(1) + '초마다 불꽃 공격';
+  if (p.kind === 'dew') return '5초마다 HP ' + (3 + 1.2 * st).toFixed(1) + '% 회복';
+  return '방어력 +' + (10 * st) + '%' + (st >= 2 ? ' · 8초마다 기절' : '');
+}
+function tabPet(M) {
+  const s = G.s, frag = h('div', null);
+  const card = (p, active) => {
+    const idx = s.pets.indexOf(p);
+    return rowEl(iconEl(G.spr.pet[p.kind][petStage(p) - 1], 2), petName(p) + ' · ' + petStage(p) + '단 Lv.' + p.lv, petEffect(p) + (p.lv < PET_MAXLV ? ' · 성장 ' + p.exp + '/' + petNeed(p.lv) : ' · 다 자람'),
+      h('button', { class: 'btn sm' + (active ? '' : ' gold'), onclick: () => { s.petActive = active ? -1 : idx; setupPet(); G.dirty = true; M.refresh(); sfx('ui'); } }, active ? '쉬게 하기' : '데려가기'));
+  };
+  frag.append(h('h3', null, '내 펫'));
+  if (!s.pets.length) frag.append(h('p', { class: 'muted' }, '아직 펫이 없습니다. 알을 품어 부화시켜 보세요.'));
+  s.pets.forEach((p, i) => frag.append(card(p, i === s.petActive)));
+  frag.append(h('h3', null, '알 품기'));
+  if (s.egg) frag.append(rowEl(iconEl(G.spr.icon['egg_' + s.egg.kind], 2), PETS[s.egg.kind].egg + ' 품는 중 ' + s.egg.warm + '/' + EGG_NEED, '몬스터를 처치할 때마다 따뜻해집니다', h('div', { class: 'mbar', style: 'width:64px' }, h('i', { style: 'width:' + Math.floor(s.egg.warm / EGG_NEED * 100) + '%;background:var(--coral)' }))));
+  let anyEgg = false;
+  PET_ORDER.forEach(k => {
+    const n = s.eggs[k] || 0; if (!n) return; anyEgg = true;
+    frag.append(rowEl(iconEl(G.spr.icon['egg_' + k], 2), PETS[k].egg + ' ×' + n, PETS[k].names[0] + ' · ' + PETS[k].desc,
+      h('button', { class: 'btn sm gold', disabled: !!s.egg, onclick: () => { if (s.egg) return; s.eggs[k]--; s.egg = { kind: k, warm: 0 }; G.dirty = true; hudDirty(); M.refresh(); sfx('ui'); uiLog(PETS[k].egg + '을 품었습니다. 사냥하면 부화합니다.', 'tip'); } }, '품기')));
+  });
+  if (!s.egg && !anyEgg) frag.append(h('p', { class: 'muted' }, '알이 없습니다. 퀘스트 보상이나 강적에게서 얻고, 마을의 펫지기 솜이에게서 살 수 있습니다.'));
+  return frag;
+}
+function rewardText(rw) {
+  const a = []; if (!rw) return '없음';
+  if (rw.gold) a.push(fmt(rw.gold) + 'G'); if (rw.items) for (const id in rw.items) a.push(ITEMS[id].name + ' ×' + rw.items[id]); if (rw.egg) a.push(PETS[rw.egg].egg);
+  return a.join(' · ') || '없음';
+}
+function questNote(q) {
+  const s = G.s;
+  return h('div', { class: 'note' }, h('b', null, '목표 · ' + q.t), h('div', null, q.d + (q.type === 'kill' ? ' (' + Math.min(s.q.n, q.n) + '/' + q.n + ')' : '')), h('div', { class: 'small gold' }, '보상: ' + rewardText(q.rw)));
+}
+function tabQuest() {
+  const s = G.s, q = curQuest(), frag = h('div', null);
+  frag.append(h('h3', null, '지금 목표'));
+  frag.append(q ? questNote(q) : h('div', { class: 'note' }, '모든 퀘스트를 마쳤습니다. 새벽이 돌아온 대륙을 마음껏 누비세요.'));
+  frag.append(h('h3', null, '시나리오'));
+  SCN_ORDER.forEach(id => { const sc = SCN[id]; frag.append(rowEl(null, sc.name, '권장 Lv.' + sc.rec + ' · 보스 ' + MON[sc.boss].name, h('span', { class: 'ds ' + (s.flags[id] ? 'good' : '') }, s.flags[id] ? '클리어' : '미클리어'), true)); });
+  frag.append(h('h3', null, '지역'));
+  FIELD_ORDER.forEach(id => { const z = ZONES[id]; frag.append(rowEl(null, z.name, null, h('span', { class: 'ds' }, 'Lv.' + z.lv + (s.seen[id] ? '' : ' · 가 보지 않음')), true)); });
+  frag.append(h('h3', null, '기록'), h('p', { class: 'small muted' }, '퀘스트 ' + Math.min(s.q.i, QUESTS.length) + '/' + QUESTS.length + ' · 처치 ' + fmt(s.kills) + ' · 플레이 ' + fmtTime(s.play)));
+  return frag;
+}
+function helpBlock() {
+  return h('div', null,
+    h('div', { class: 'keys' }, [['터치', '몬스터 = 공격 · 빈 땅 = 이동 · 사람 = 대화'], ['길게 누르기', '손가락 쪽으로 계속 이동'], ['방향키·WASD', '한 칸씩 이동'], ['Space', '공격 · 대화'], ['1 2 3', '스킬'], ['Q E', '빨간 물약 · 파란 물약'], ['Tab', '지휘관 교대'], ['F', '자동 사냥'], ['M · Esc', '메뉴 열기 · 닫기']]
+      .flatMap(([k, v]) => [h('kbd', null, k), h('span', { class: 'small' }, v)])),
+    h('div', { class: 'note small' }, h('b', null, '틱 '), '공격은 40, 스킬은 그보다 많은 틱을 씁니다. 달리면 한 칸에 10(기병은 4)씩 줄고, 바닥나면 걷습니다.'),
+    h('div', { class: 'tri' }, h('b', null, '검'), '▶', h('b', null, '창'), '▶', h('b', null, '기'), '▶', h('b', null, '검')),
+    h('div', { class: 'small muted', style: 'text-align:center' }, '화살표 쪽으로 강합니다(주는 피해 +30%, 받는 피해 −20%). 궁병은 비행형, 신관은 언데드에 특효.'));
+}
+function tabSys(M) {
+  const s = G.s, o = s.opt, frag = h('div', null);
+  const tog = (label, key, fn) => rowEl(null, label, null, h('button', { class: 'btn sm' + (o[key] ? ' gold' : ''), onclick: () => { o[key] = !o[key]; if (fn) fn(); G.dirty = true; M.refresh(); sfx('ui'); } }, o[key] ? '켬' : '끔'), true);
+  frag.append(h('h3', null, '저장'), h('p', { class: 'small muted' }, saveStatusText()),
+    h('div', { class: 'm-foot', style: 'justify-content:flex-start;margin:0 0 6px' },
+      h('button', { class: 'btn sm gold', onclick: () => { saveGame(true); M.refresh(); uiLog('저장했습니다.', 'good'); } }, '지금 저장'),
+      W.mode === 'field' ? h('button', { class: 'btn sm', onclick: () => { if ((s.inv.scroll || 0) > 0) { closeModal(); useItem('scroll'); } else uiDeny('귀환 주문서가 없습니다'); } }, '마을로 귀환 (주문서 ' + (s.inv.scroll || 0) + ')') : null));
+  const gbtn = (mode, label) => h('button', { class: 'btn sm' + (G.gfx === mode ? ' gold' : ''), onclick: () => { if (G.gfx !== mode) { setGfx(mode, true); sfx('ui'); M.refresh(); } } }, label);
+  frag.append(h('h3', null, '그림체'), h('div', { class: 'm-foot', style: 'justify-content:flex-start;margin:0 0 6px' }, gbtn('soft', '일러스트'), gbtn('pixel', '도트')));
+  frag.append(h('h3', null, '소리와 편의'), tog('효과음', 'sfx'), tog('배경 음악', 'bgm', () => bgmPlay(W.map && W.map.def.bgm)), tog('HP가 38% 아래면 물약 자동 사용', 'autoPot'));
+  frag.append(h('h3', null, '조작법'), helpBlock());
+  // 공유·댓글 단추는 뷰어가 내어 줄 때만 그려진다. 그려졌을 때만 제목을 보여서 빈 칸이 남지 않게 한다
+  const shareRow = h('div', { style: 'display:flex;gap:8px;align-items:center' }, h('claude-share'), h('claude-comment')), shareHead = h('h3', { hidden: true }, '공유');
+  frag.append(shareHead, shareRow);
+  try {
+    if (UI.shareRO) UI.shareRO.disconnect();
+    UI.shareRO = new ResizeObserver(() => { shareHead.hidden = ![...shareRow.children].some(e => e.offsetWidth > 0); });
+    for (const e of shareRow.children) UI.shareRO.observe(e);
+  } catch (e) { shareHead.hidden = false; }
+  frag.append(h('h3', null, '처음부터'), h('div', { class: 'm-foot', style: 'justify-content:flex-start;margin:0' },
+    h('button', { class: 'btn sm red', onclick: () => uiConfirm('처음부터 다시', '지금까지의 모험 기록이 모두 지워집니다. 정말 처음으로 돌아갈까요?', '기록 지우기', () => resetGame()) }, '기록 지우고 처음으로')));
+  return frag;
+}
+
+/* ---------- 마을 사람들 ---------- */
+function uiNpc(id) {
+  if (UI.stack.length) return;
+  W.units.forEach(syncCmd); W.intent = null; sfx('ui');
+  ({ chief: npcChief, shop: npcShop, smith: npcSmith, trainer: npcTrainer, pet: npcPet, inn: npcInn, board: npcBoard, way: npcWay }[id])();
+}
+function npcChief() {
+  const q0 = curQuest(), first = q0 && q0.type === 'talk'; if (first) questEvent('talk', 'chief');
+  const q = curQuest(), s = G.s, lines = [];
+  if (first) lines.push('어서 오게, 젊은 지휘관. 백 년째 해가 뜨지 않는 이 땅에서 틱의 맥박을 다룰 줄 아는 이는 이제 자네뿐일세.');
+  else lines.push(s.flags.s4 ? '하늘을 보게. 자네가 되찾아 준 새벽일세.' : '검은 성채의 군주가 시간을 붙든 뒤로 밤이 끝나질 않네. 서두르지 말고, 틱이 차오르는 만큼만 나아가게.');
+  lines.push(q ? questNote(q) : '자네에게 더 맡길 일은 없네. 고맙네.');
+  uiNotice(NPCS.chief.name, lines, '알겠습니다');
+}
+function buyItem(id, n) {
+  const s = G.s, cost = ITEMS[id].price * n; if (s.gold < cost) { uiDeny('골드가 부족합니다'); return false; }
+  s.gold -= cost; s.inv[id] = (s.inv[id] || 0) + n; G.dirty = true; hudDirty(); sfx('coin'); return true;
+}
+function buyGear(id, equip) {
+  const s = G.s, g = gearInfo(id); if (s.gold < g.price) { uiDeny('골드가 부족합니다'); return false; }
+  s.gold -= g.price; const it = { id, plus: 0 };
+  if (equip) { const old = equip.eq[g.slot]; equip.eq[g.slot] = it; if (old) s.gear.push(old); refreshCmdUnits(); uiLog(equip.name + ': ' + g.name + ' 장착', 'item'); }
+  else { s.gear.push(it); uiLog(g.name + ' 구매 · 메뉴 ▶ 지휘관에서 장착하세요.', 'item'); }
+  G.dirty = true; hudDirty(); sfx('coin'); return true;
+}
+function equipTarget(g) {      // 이 장비로 바꾸면 좋아지는 지휘관
+  let best = null, bt = 99;
+  for (const c of G.s.cmd) { if (!canEquip(c, g)) continue; const cur = c.eq[g.slot], ct = cur ? (gearInfo(cur.id).slot === 'c' ? 99 : gearInfo(cur.id).tier) : -1; if (g.slot === 'c' ? !cur : ct < g.tier) { if (ct < bt) { bt = ct; best = c; } } }
+  return best;
+}
+function shopBuy(M, list) {
+  const s = G.s, frag = h('div', null, goldLine());
+  for (const e of list) {
+    if (e.item) {
+      const it = ITEMS[e.item];
+      frag.append(rowEl(iconEl(G.spr.icon[it.icon], 2), [it.name + ' ', h('span', { class: 'muted small' }, '보유 ' + (s.inv[e.item] || 0))], it.desc + ' · ' + it.price + 'G', [
+        h('button', { class: 'btn sm', disabled: s.gold < it.price, onclick: () => { if (buyItem(e.item, 1)) M.refresh(); } }, '1개'),
+        h('button', { class: 'btn sm', disabled: s.gold < it.price * 10, onclick: () => { if (buyItem(e.item, 10)) M.refresh(); } }, '10개')]));
+    } else {
+      const g = gearInfo(e.gear), it = { id: e.gear, plus: 0 }, tg = equipTarget(g), lvOk = s.cmd.some(c => canEquip(c, g));
+      frag.append(rowEl(gearIcon(g), g.name, gearStat(it) + ' · ' + gearWho(g) + ' · Lv.' + g.lv + ' · ' + fmt(g.price) + 'G', [
+        tg ? h('button', { class: 'btn sm gold', disabled: s.gold < g.price, onclick: () => { if (buyGear(e.gear, tg)) M.refresh(); } }, tg.name + ' 장착') : null,
+        h('button', { class: 'btn sm', disabled: s.gold < g.price, onclick: () => { if (buyGear(e.gear, null)) M.refresh(); } }, lvOk ? '구매' : '구매(레벨 부족)')]));
+    }
+  }
+  return frag;
+}
+function shopSell(M) {
+  const s = G.s, frag = h('div', null, goldLine());
+  if (!s.gear.length) frag.append(h('p', { class: 'muted' }, '팔 장비가 없습니다.'));
+  s.gear.forEach((it, idx) => { const g = gearInfo(it.id); if (g) frag.append(rowEl(gearIcon(g), gearName(it), gearStat(it) + ' · ' + gearWho(g), h('button', { class: 'btn sm', onclick: () => { s.gold += sellPrice(it); s.gear.splice(idx, 1); G.dirty = true; hudDirty(); sfx('coin'); M.refresh(); } }, fmt(sellPrice(it)) + 'G 판매'))); });
+  return frag;
+}
+function npcShop() {
+  const list = ITEM_ORDER.map(id => ({ item: id })).concat(['c_str', 'c_dex', 'c_int', 'c_vit', 'c_crit', 'c_tick'].map(id => ({ gear: id })));
+  openModal({ title: NPCS.shop.name, tabs: [{ id: 'buy', label: '구매' }, { id: 'sell', label: '장비 판매' }], tab: 'buy', body: M => M.o.tab === 'buy' ? shopBuy(M, list) : shopSell(M) });
+}
+function smithPlus(M) {
+  const s = G.s, frag = h('div', null, goldLine(), h('p', { class: 'small muted' }, '강화 한 단계마다 성능이 10% 오릅니다. 실패해도 장비는 그대로입니다. (최대 +' + MAX_PLUS + ')'));
+  const items = [];
+  s.cmd.forEach(c => { for (const sl of ['w', 'a']) if (c.eq[sl]) items.push({ it: c.eq[sl], who: c.name }); });
+  s.gear.forEach(it => { const g = gearInfo(it.id); if (g && g.slot !== 'c') items.push({ it, who: '가방' }); });
+  items.forEach(o => {
+    const it = o.it, g = gearInfo(it.id), p = it.plus || 0, max = p >= MAX_PLUS, cost = max ? 0 : plusCost(it);
+    frag.append(rowEl(gearIcon(g), [gearName(it) + ' ', h('span', { class: 'muted small' }, o.who)], max ? '더 강화할 수 없습니다' : gearStat(it) + ' · 성공률 ' + Math.round(PLUS_RATE[p] * 100) + '%',
+      h('button', { class: 'btn sm', disabled: max || s.gold < cost, onclick: () => {
+        if (max || s.gold < cost) return; s.gold -= cost;
+        if (Math.random() < PLUS_RATE[p]) { it.plus = p + 1; sfx('level'); uiLog(gearName(it) + ' 강화 성공!', 'good'); } else { sfx('deny'); uiLog('강화 실패… 장비는 무사합니다.', 'bad'); }
+        refreshCmdUnits(); G.dirty = true; M.refresh();
+      } }, max ? '최대' : fmt(cost) + 'G')));
+  });
+  return frag;
+}
+function npcSmith() {
+  openModal({
+    title: NPCS.smith.name, tabs: [{ id: 'w', label: '무기' }, { id: 'a', label: '방어구' }, { id: 'plus', label: '강화' }, { id: 'sell', label: '판매' }], tab: 'w', body: M => {
+      const t = M.o.tab; if (t === 'plus') return smithPlus(M); if (t === 'sell') return shopSell(M);
+      const types = []; for (const c of G.s.cmd) { const ty = t === 'w' ? CLASSES[c.cls].wtype : CLASSES[c.cls].atype; if (!types.includes(ty)) types.push(ty); }
+      const list = []; for (const ty of types) for (let tier = 0; tier < 4; tier++) list.push({ gear: t + '_' + ty + '_' + tier });
+      const frag = shopBuy(M, list);
+      frag.append(h('p', { class: 'small muted', style: 'margin-top:8px' }, '우리 부대 병종의 장비만 진열합니다. 여명의 장비는 팔지 않는데, 검은 성채의 강적이 떨어뜨린다고 합니다.'));
+      return frag;
+    }
+  });
+}
+function doTierUp(i) {
+  const s = G.s, c = s.cmd[i]; if (c.tier >= 5 || c.lv < TIER_LV[c.tier] || s.gold < TIER_FEE[c.tier]) return;
+  s.gold -= TIER_FEE[c.tier]; c.tier++;
+  const st = calcStats(c); c.hp = st.maxHp; c.mp = st.maxMp;
+  const u = W.units.find(v => v.kind === 'cmd' && v.ci === i && !v.dead);
+  if (u) { applyCmdStats(u); u.hp = u.maxHp; u.mp = u.maxMp; fx('levelup', u.x, u.y, { dur: 1, u }); }
+  hudDirty(); G.dirty = true; questCheck(); saveGame();
+  evoStart(c, c.tier - 1);
+}
+/* ---------- 전직 연출: 빛이 모여들고 → 번쩍 → 새 모습 ---------- */
+const EVO = { on: false, t: 0, raf: 0, last: 0, g: null, w: 0, h: 0, dpr: 1, A: null, B: null, parts: [], sparks: [], swapped: false, canClose: false, closing: false, calm: false, col: '#ffd23f', u: 6, up: 10 };
+const EVO_T1 = 1.15;      // 빛을 모으는 시간(초)
+function evoSprite(cls, tier, res) {
+  let sp; if (G.gfx === 'soft') sp = softBig(cmdLook(cls, tier), res); else { const f = cmdSprite(cls, tier).fr[0]; sp = { c: f.c, w: f.w, h: f.h, ax: f.ax, ay: f.ay }; }
+  const c = mkCanvas(sp.c.width, sp.c.height), g = c.getContext('2d'); g.drawImage(sp.c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height); sp.wh = c;
+  return sp;
+}
+function evoSize() {
+  const el = $('evo'), cv = $('evo-cv'), w = el.clientWidth || window.innerWidth, h = el.clientHeight || window.innerHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  EVO.w = w; EVO.h = h; EVO.dpr = dpr; EVO.g = cv.getContext('2d');
+}
+function evoStart(c, oldTier) {
+  const el = $('evo'), cl = CLASSES[c.cls], pix = G.gfx === 'pixel', rider = !!cmdLook(c.cls, c.tier).rider;
+  if (EVO.on) evoEnd();
+  el.hidden = false; el.className = ''; evoSize();
+  const m = Math.min(EVO.w, EVO.h), r = Math.random;
+  const fit = Math.min(EVO.w * .62, EVO.h * (EVO.h < 480 ? .4 : .44));      // 가운데 그림이 차지할 높이
+  EVO.u = pix ? Math.max(3, Math.round(fit / 30)) : clamp(fit / 38, 3.2, 13); EVO.up = (pix ? 9 : 11.5) + (rider ? 4 : 0);
+  EVO.A = evoSprite(c.cls, oldTier, EVO.u * EVO.dpr); EVO.B = evoSprite(c.cls, c.tier, EVO.u * EVO.dpr);
+  EVO.col = cmdLook(c.cls, c.tier).cloth || '#ffd23f';
+  EVO.calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);      // 움직임 줄이기를 켠 사람에게는 번쩍임 없이 결과만
+  EVO.parts = []; EVO.sparks = [];
+  for (let i = 0; i < 48; i++) EVO.parts.push({ a: r() * 6.283, r: m * (.4 + r() * .34), t0: r() * .78, dur: .32 + r() * .3, sw: (r() - .5) * 1.3, s: 2 + r() * 3.4, c: r() < .5 ? '#fff7c2' : (r() < .5 ? '#ffd23f' : '#ffffff') });
+  $('evo-name').textContent = c.name; $('evo-from').textContent = cl.tiers[oldTier - 1]; $('evo-to').textContent = cl.tiers[c.tier - 1];
+  $('evo-gain').textContent = oldTier < 3 ? '새 스킬 · ' + cl.skills[oldTier].name : (oldTier === 3 ? '스킬 위력 +25%' : '스킬 위력 +50% · 최대 틱 +20');
+  EVO.on = true; EVO.t = EVO.calm ? EVO_T1 + .55 : 0; EVO.last = 0; EVO.swapped = false; EVO.canClose = false; EVO.closing = false; G.paused++;
+  if (!EVO.calm) sfx('evo1');
+  EVO.raf = requestAnimationFrame(evoFrame);
+}
+function evoBurst() {
+  const m = Math.min(EVO.w, EVO.h), r = Math.random; EVO.swapped = true; $('evo').classList.add('on'); sfx('evo2');
+  if (EVO.calm) return;
+  for (let i = 0; i < 46; i++) { const a = r() * 6.283, v = m * (.45 + r() * 1.25); EVO.sparks.push({ x: 0, y: 0, vx: Math.cos(a) * v, vy: Math.sin(a) * v - m * .2, life: 0, max: .8 + r() * .8, s: 3 + r() * 5.5, c: ['#fff7c2', '#ffd23f', '#ffffff', EVO.col][i % 4] }); }
+}
+function evoFrame(ts) {
+  if (!EVO.on) return;
+  EVO.raf = requestAnimationFrame(evoFrame);
+  let dt = EVO.last ? (ts - EVO.last) / 1000 : 0.016; EVO.last = ts; if (!(dt > 0)) dt = 0.016; if (dt > 0.05) dt = 0.05;
+  evoStep(dt);
+}
+function evoStep(dt) {
+  EVO.t += dt; evoSize();
+  if (!EVO.swapped && EVO.t >= EVO_T1) evoBurst();
+  const tau = EVO.t - EVO_T1, m = Math.min(EVO.w, EVO.h);
+  if (!EVO.canClose && tau > .95) { EVO.canClose = true; $('evo').classList.add('tap'); }
+  if (tau > 7 && !EVO.closing) evoClose();
+  for (const p of EVO.sparks) { p.life += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - 2.2 * dt; p.vy = p.vy * (1 - 2.2 * dt) + m * .9 * dt; }
+  evoDraw();
+}
+function evoDraw() {
+  const g = EVO.g, w = EVO.w, h = EVO.h, t = EVO.t, d = EVO.dpr, cx = w / 2, cy = h * (h < 480 ? .45 : .5), m = Math.min(w, h), pix = G.gfx === 'pixel', u = EVO.u, tau = t - EVO_T1;
+  g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h); g.globalAlpha = 1; g.imageSmoothingEnabled = !pix; g.lineCap = 'round';
+  const a0 = Math.min(1, t / .22);
+  let gr = g.createRadialGradient(cx, cy, m * .05, cx, cy, Math.max(w, h) * .75); gr.addColorStop(0, 'rgba(58,44,112,' + a0.toFixed(3) + ')'); gr.addColorStop(1, 'rgba(8,6,20,' + a0.toFixed(3) + ')'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  const glow = (rad, col, a) => { const q = g.createRadialGradient(cx, cy, 0, cx, cy, rad); q.addColorStop(0, 'rgba(' + col + ',' + a.toFixed(3) + ')'); q.addColorStop(1, 'rgba(' + col + ',0)'); g.fillStyle = q; g.fillRect(cx - rad, cy - rad, rad * 2, rad * 2); };
+  const dot = (x, y, s, col) => { g.fillStyle = col; if (pix) g.fillRect(Math.round(x - s / 2), Math.round(y - s / 2), Math.ceil(s), Math.ceil(s)); else { g.beginPath(); g.arc(x, y, s / 2, 0, 6.2832); g.fill(); } };
+  const draw = (sp, sc, wa, ox, oy) => {      // 몸 가운데가 화면 가운데에 오게
+    const k = u * sc, x = cx + ox - sp.ax * k, y = cy + EVO.up * k + oy - sp.ay * k;
+    g.globalAlpha = .35; g.fillStyle = '#0a0618'; g.beginPath(); g.ellipse(cx, cy + EVO.up * k + k * .4, 8 * k, 2.2 * k, 0, 0, 6.2832); g.fill(); g.globalAlpha = 1;
+    g.drawImage(sp.c, x, y, sp.w * k, sp.h * k);
+    if (wa > 0) { g.globalAlpha = Math.min(1, wa); g.drawImage(sp.wh, x, y, sp.w * k, sp.h * k); g.globalAlpha = 1; }
+  };
+  if (tau < 0) {      // 1막: 빛을 모은다
+    const k = t / EVO_T1, pulse = 1 + .05 * Math.sin(t * 22) * k;
+    glow(m * (.2 + .17 * k) * pulse, '255,214,120', .12 + .5 * k);
+    for (let i = 0; i < 2; i++) { const q = (t * 1.5 + i * .5) % 1, rr = m * .46 * (1 - q); g.globalAlpha = q * .5 * (.4 + k); g.strokeStyle = '#ffd98a'; g.lineWidth = 2; g.beginPath(); g.ellipse(cx, cy, rr, rr * .92, 0, 0, 6.2832); g.stroke(); }
+    for (const p of EVO.parts) {
+      const lt = (t - p.t0) / p.dur; if (lt <= 0 || lt >= 1) continue;
+      const rr = p.r * (1 - lt * lt), an = p.a + lt * p.sw, x = cx + Math.cos(an) * rr, y = cy + Math.sin(an) * rr * .92, r2 = Math.min(p.r, rr + m * .07);
+      g.globalAlpha = Math.min(1, lt / .15); g.strokeStyle = p.c; g.lineWidth = p.s * .55; g.beginPath(); g.moveTo(cx + Math.cos(an) * r2, cy + Math.sin(an) * r2 * .92); g.lineTo(x, y); g.stroke(); dot(x, y, p.s, p.c);
+    }
+    g.globalAlpha = 1; const sh = k * k * 3.2;
+    draw(EVO.A, pulse, Math.pow(k, 2.4), (Math.random() - .5) * sh, (Math.random() - .5) * sh);
+  } else {      // 2막: 새 모습
+    const ain = Math.min(1, tau / .25), rot = EVO.calm ? .2 : tau * .32;
+    for (let L = 0; L < 2; L++) {
+      const n = L ? 9 : 14, R0 = m * (L ? .62 : .84), wd = L ? .1 : .15, q = g.createRadialGradient(cx, cy, m * .04, cx, cy, R0);
+      q.addColorStop(0, L ? 'rgba(255,255,255,' + (.3 * ain).toFixed(3) + ')' : 'rgba(255,214,120,' + (.55 * ain).toFixed(3) + ')'); q.addColorStop(1, L ? 'rgba(255,255,255,0)' : 'rgba(255,214,120,0)'); g.fillStyle = q;
+      g.beginPath(); for (let i = 0; i < n; i++) { const an = (L ? -rot * 1.4 : rot) + i * 6.2832 / n; g.moveTo(cx, cy); g.arc(cx, cy, R0, an - wd, an + wd); g.closePath(); } g.fill();
+    }
+    glow(m * .37, '255,236,170', .55 * ain);
+    if (tau < .7 && !EVO.calm) { const q = tau / .7, e = 1 - (1 - q) * (1 - q); g.globalAlpha = 1 - q; g.strokeStyle = '#ffffff'; g.lineWidth = m * .035 * (1 - q) + 1; g.beginPath(); g.arc(cx, cy, m * (.12 + .95 * e), 0, 6.2832); g.stroke(); g.globalAlpha = 1; }
+    draw(EVO.B, EVO.calm ? 1 : 1 + .3 * Math.pow(Math.max(0, 1 - tau / .42), 2), EVO.calm ? 0 : Math.max(0, 1 - tau / .5), 0, 0);
+    for (const p of EVO.sparks) { const q = p.life / p.max; if (q >= 1) continue; g.globalAlpha = 1 - q * q; g.fillStyle = p.c; if (pix) g.fillRect(Math.round(cx + p.x - p.s / 2), Math.round(cy + p.y - p.s / 2), Math.ceil(p.s), Math.ceil(p.s)); else softStar(g, cx + p.x, cy + p.y, p.s * (1 - q * .4)); }
+    if (!EVO.calm) for (let i = 0; i < 16; i++) { const ph = (tau * (.16 + (i % 5) * .03) + i * .137) % 1, x = cx + Math.sin(i * 2.4 + tau * .6) * m * (.14 + (i % 4) * .07), y = cy + m * .3 - ph * m * .62; g.globalAlpha = Math.sin(ph * 3.1416) * .8 * ain; dot(x, y, 2 + (i % 3), i % 3 ? '#fff7c2' : EVO.col); }
+    g.globalAlpha = 1;
+  }
+  const f = EVO.calm ? 0 : (tau < 0 ? clamp((t - (EVO_T1 - .14)) / .14, 0, 1) : Math.max(0, 1 - tau / .42));      // 번쩍
+  if (f > 0) { g.globalAlpha = f; g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); g.globalAlpha = 1; }
+}
+function evoClose() { if (!EVO.on || EVO.closing || !EVO.canClose) return; EVO.closing = true; $('evo').classList.add('out'); sfx('ui'); setTimeout(evoEnd, 230); }
+function evoEnd() {
+  if (!EVO.on) return;
+  EVO.on = false; cancelAnimationFrame(EVO.raf); const el = $('evo'); el.hidden = true; el.className = ''; EVO.A = EVO.B = null; EVO.parts = []; EVO.sparks = []; G.paused = Math.max(0, G.paused - 1);
+}
+function trTier(M) {
+  const s = G.s, frag = h('div', null, goldLine(), h('p', { class: 'small muted' }, '6레벨마다 전직합니다. 모습이 바뀌고, 능력이 오르고, 새 스킬을 배웁니다.'));
+  s.cmd.forEach((c, i) => {
+    const cl = CLASSES[c.cls], max = c.tier >= 5, need = max ? 0 : TIER_LV[c.tier], fee = max ? 0 : TIER_FEE[c.tier], ok = !max && c.lv >= need && s.gold >= fee;
+    const gain = max ? '' : (c.tier < 3 ? ' · 새 스킬 ' + cl.skills[c.tier].name : (c.tier === 3 ? ' · 스킬 위력 +25%' : ' · 스킬 위력 +50%, 최대 틱 +20'));
+    frag.append(rowEl(faceCanvas(c, 32), c.name + ' · ' + cl.tiers[c.tier - 1] + (max ? '' : ' ▶ ' + cl.tiers[c.tier]),
+      max ? '더 오를 곳이 없는 경지입니다' : (c.lv >= need ? '전직 가능' : '레벨 ' + need + ' 필요 (지금 ' + c.lv + ')') + ' · ' + fmt(fee) + 'G' + gain,
+      h('button', { class: 'btn sm gold', disabled: !ok, onclick: () => { doTierUp(i); M.refresh(); } }, '전직')));
+  });
+  return frag;
+}
+function classCards(sel, onSel) {
+  return h('div', { class: 'cards' }, CLASS_ORDER.map(k => {
+    const cl = CLASSES[k];
+    return h('button', { class: 'card' + (k === sel ? ' on' : ''), 'aria-pressed': k === sel ? 'true' : 'false', onclick: () => { sfx('ui'); onSel(k); } },
+      h('div', { class: 'pic' }, iconEl(cmdSprite(k, 1).fr[0], 2)), h('b', null, cl.name), h('small', null, ARM_FULL[cl.arm]));
+  }));
+}
+function classNote(k) {
+  const cl = CLASSES[k];
+  return h('div', { class: 'note' }, h('b', null, cl.name), ' ', h('span', { class: 'tag' }, ARM_FULL[cl.arm]), h('span', { class: 'tag' }, '사거리 ' + cl.range + '칸'),
+    h('div', null, cl.desc), h('div', { class: 'small gold' }, cl.tip), h('div', { class: 'small muted' }, '스킬: ' + cl.skills.map(sk => sk.name).join(' · ')));
+}
+function trRecruit(M) {
+  const s = G.s, n = s.cmd.length, frag = h('div', null, goldLine());
+  if (n >= 4) { frag.append(h('p', null, '부대가 가득 찼습니다. 지휘관은 넷까지 둘 수 있습니다.')); return frag; }
+  const needLv = RECRUIT_LV[n], fee = RECRUIT_FEE[n], main = s.cmd[0];
+  frag.append(h('p', { class: 'small muted' }, (n + 1) + '번째 지휘관 · 주지휘관 레벨 ' + needLv + ' 필요(지금 ' + main.lv + ') · ' + fmt(fee) + 'G. 사냥터에서는 한 명씩 교대해 싸우고, 시나리오에는 모두 함께 나섭니다. 쉬는 지휘관도 경험치를 절반 얻습니다.'));
+  if (!UI.rec) UI.rec = { cls: s.cmd.some(c => c.cls === 'pike') ? 'priest' : 'pike', name: '' };
+  const st = UI.rec, cl = CLASSES[st.cls];
+  frag.append(classCards(st.cls, k => { st.cls = k; M.refresh(); }), classNote(st.cls));
+  frag.append(h('div', { class: 'field' }, h('label', { for: 'rec-name' }, '이름'), h('input', { id: 'rec-name', type: 'text', maxlength: '8', placeholder: '비워 두면 자동', autocomplete: 'off', value: st.name, oninput: e => { st.name = e.target.value; } })));
+  const ok = main.lv >= needLv && s.gold >= fee;
+  frag.append(h('div', { class: 'm-foot' }, h('button', { class: 'btn gold', disabled: !ok, onclick: () => {
+    if (!ok) return;
+    const nm = (st.name || '').trim().slice(0, 8) || ('부관 ' + cl.name), lv = Math.max(1, main.lv - 2);
+    s.gold -= fee; s.cmd.push(freshCmd(nm, st.cls, lv)); UI.rec = null;
+    uiBanner('부지휘관 영입', nm + ' · ' + cl.name + ' Lv.' + lv); sfx('level'); hudDirty(); G.dirty = true; questCheck(); saveGame(); M.refresh();
+  } }, ok ? '영입한다 (' + fmt(fee) + 'G)' : (main.lv < needLv ? '레벨 ' + needLv + ' 필요' : '골드 부족'))));
+  return frag;
+}
+function trReset(M) {
+  const s = G.s, frag = h('div', null, goldLine(), h('p', { class: 'small muted' }, '찍어 둔 능력 포인트를 모두 돌려받습니다. 다시 나누는 일은 메뉴 ▶ 지휘관에서 합니다.'));
+  s.cmd.forEach(c => {
+    const fee = c.lv * 100, used = (c.lv - 1) * 3 - c.sp;
+    frag.append(rowEl(faceCanvas(c, 32), c.name + ' · Lv.' + c.lv, '쓴 포인트 ' + used + ' · ' + fmt(fee) + 'G',
+      h('button', { class: 'btn sm', disabled: used <= 0 || s.gold < fee, onclick: () => { if (s.gold < fee) return; s.gold -= fee; c.st = Object.assign({}, CLASSES[c.cls].base); c.sp = (c.lv - 1) * 3; c.ai = 0; c.auto = false; refreshCmdUnits(); G.dirty = true; sfx('ui'); M.refresh(); uiLog(c.name + '의 능력 포인트를 돌려받았습니다.', 'tip'); } }, '재분배')));
+  });
+  return frag;
+}
+function npcTrainer() {
+  openModal({ title: NPCS.trainer.name, tabs: [{ id: 'tier', label: '전직' }, { id: 'rec', label: '영입' }, { id: 'reset', label: '능력 재분배' }], tab: 'tier', body: M => ({ tier: trTier, rec: trRecruit, reset: trReset }[M.o.tab])(M) });
+}
+function npcPet() {
+  openModal({
+    title: NPCS.pet.name, tabs: [{ id: 'egg', label: '알 구매' }, { id: 'my', label: '내 펫' }], tab: 'egg', body: M => {
+      if (M.o.tab === 'my') return tabPet(M);
+      const s = G.s, frag = h('div', null, goldLine(), h('p', { class: 'small muted' }, '알을 품은 채 몬스터를 ' + EGG_NEED + '마리 처치하면 부화합니다. 펫은 6레벨과 12레벨에 진화합니다.'));
+      PET_ORDER.forEach(k => {
+        const p = PETS[k];
+        frag.append(rowEl(iconEl(G.spr.icon['egg_' + k], 2), [p.egg + ' ▶ ' + p.names[0] + ' ', h('span', { class: 'muted small' }, '보유 ' + (s.eggs[k] || 0))], p.desc + ' · ' + fmt(p.price) + 'G',
+          h('button', { class: 'btn sm', disabled: s.gold < p.price, onclick: () => { if (s.gold < p.price) return; s.gold -= p.price; s.eggs[k] = (s.eggs[k] || 0) + 1; G.dirty = true; hudDirty(); sfx('coin'); M.refresh(); } }, '구매')));
+      });
+      return frag;
+    }
+  });
+}
+function npcInn() {
+  const s = G.s, base = s.cmd.reduce((a, c) => a + c.lv, 0) * 4, cost = s.gold < 100 ? 0 : Math.min(base, s.gold);
+  uiConfirm(NPCS.inn.name, '따뜻한 국과 잠자리가 있어요. 모든 지휘관의 HP와 MP를 채우고, 쓰러진 지휘관도 일으켜 드립니다. ' + (cost ? '(' + fmt(cost) + 'G)' : '(형편이 어려워 보이니 이번엔 그냥 쉬어요.)'), '쉬어 간다', () => {
+    s.gold -= cost; s.cmd.forEach(c => { const st = calcStats(c); c.hp = st.maxHp; c.mp = st.maxMp; });
+    for (const u of W.units) if (u.kind === 'cmd' && !u.dead) { u.hp = u.maxHp; u.mp = u.maxMp; }
+    fadeTo(() => { uiLog('푹 쉬었습니다. 모두 회복!', 'good'); sfx('heal'); hudDirty(); });
+    G.dirty = true; saveGame();
+  });
+}
+function scnOpen(id) { const i = SCN_ORDER.indexOf(id); return i === 0 || !!G.s.flags[SCN_ORDER[i - 1]]; }
+function npcBoard() {
+  openModal({
+    title: NPCS.board.name, body: () => {
+      const s = G.s, frag = h('div', null, h('p', { class: 'small muted' }, '시나리오에는 지휘관 모두가 함께 나섭니다. 한 명을 직접 조종하고 나머지는 스스로 싸웁니다. 출전할 때 모두 회복됩니다.'));
+      SCN_ORDER.forEach(id => {
+        const sc = SCN[id], open = scnOpen(id), done = !!s.flags[id];
+        frag.append(rowEl(null, [sc.name + ' ', h('span', { class: 'small ' + (done ? 'good' : 'muted') }, done ? '클리어' : (open ? '도전 가능' : '잠김'))], '권장 Lv.' + sc.rec + ' · 보스 ' + MON[sc.boss].name + (done ? ' · 재도전 보상 30%' : ''),
+          h('button', { class: 'btn sm gold', disabled: !open, onclick: () => { closeModal(); uiScnPrompt(id, false); } }, '살펴보기'), true));
+      });
+      return frag;
+    }
+  });
+}
+function uiScnPrompt(id, blocked) {
+  const sc = SCN[id], s = G.s; if (UI.stack.length) return;
+  W.intent = null;
+  if (!scnOpen(id)) { uiNotice(sc.name, ['아직 이곳에 도전할 수 없습니다. 앞선 시나리오를 먼저 끝내세요.'], '돌아간다'); return; }
+  const avg = Math.round(s.cmd.reduce((a, c) => a + c.lv, 0) / s.cmd.length);
+  openModal({
+    title: '시나리오 · ' + sc.name, cls: 'small', body: () => h('div', null,
+      blocked ? h('p', { class: 'bad' }, '길이 막혀 있습니다. 이 시나리오를 클리어해야 지나갈 수 있습니다.') : null,
+      h('p', null, sc.intro),
+      h('div', { class: 'note small' }, '권장 Lv.' + sc.rec + ' · 우리 부대 ' + s.cmd.length + '명, 평균 Lv.' + avg + (avg < sc.rec - 2 ? ' · 조금 버거울 수 있습니다.' : '')),
+      h('div', { class: 'm-foot' }, h('button', { class: 'btn', onclick: () => closeModal() }, '돌아간다'), h('button', { class: 'btn gold', id: 'btn-sortie', onclick: () => { closeModal(); startScenario(id); } }, '출전한다')))
+  });
+}
+function uiScnResult(win, sn, first, gold, exp) {
+  const sc = sn.sc;
+  openModal({
+    title: win ? '승리!' : '패배…', cls: 'small', noClose: true, body: () => h('div', null,
+      h('p', null, win ? josa(MON[sc.boss].name, '을', '를') + ' 쓰러뜨렸습니다.' : '부대가 전멸했습니다. 장비를 갖추고 레벨을 올려 다시 도전하세요.'),
+      win ? h('div', { class: 'note' }, h('div', { class: 'gold' }, '골드 +' + fmt(gold) + ' · 전원 경험치 +' + fmt(exp)),
+        (first && sc.reward.gear) ? h('div', null, '획득: ' + gearInfo(sc.reward.gear).name) : null,
+        first ? h('div', { class: 'good' }, sc.open) : h('div', { class: 'small muted' }, '재도전 보상(30%)입니다.')) : null,
+      h('div', { class: 'm-foot' }, h('button', { class: 'btn gold', id: 'btn-scn-ok', onclick: () => { closeModal(); const fin = win && first && sc.final; leaveScenario(); if (fin) setTimeout(uiEnding, 900); } }, '마을로 돌아간다')))
+  });
+}
+function uiEnding() {
+  uiNotice('새벽', ['칠흑의 군주가 쓰러지자, 백 년 동안 멈춰 있던 시간이 다시 흐르기 시작했습니다.', '해오름 마을의 지붕 위로 처음 보는 빛이 번집니다. 사람들은 그것을 새벽이라고 불렀습니다.',
+    h('div', { class: 'note small' }, '플레이 ' + fmtTime(G.s.play) + ' · 처치 ' + fmt(G.s.kills) + ' · 「여명의 문장」을 얻었습니다. 모험은 계속할 수 있습니다.')], '계속 모험하기');
+}
+function npcWay() {
+  openModal({
+    title: NPCS.way.name, cls: 'small', body: () => {
+      const s = G.s, frag = h('div', null, h('p', { class: 'small muted' }, '한 번 가 본 사냥터의 입구로 보내 줍니다.')); let any = false;
+      FIELD_ORDER.forEach(id => { if (!s.seen[id]) return; any = true; const z = ZONES[id]; frag.append(rowEl(null, z.name, '권장 Lv.' + z.lv, h('button', { class: 'btn sm gold', onclick: () => { closeModal(); travel(id); } }, '이동'), true)); });
+      if (!any) frag.append(h('p', null, '아직 가 본 사냥터가 없습니다. 마을 동쪽 문으로 나가 보세요.'));
+      return frag;
+    }
+  });
+}
+function uiIntro() {
+  uiNotice('긴 밤의 대륙', ['칠흑의 군주가 검은 성채에서 시간을 붙든 지 백 년. 해는 뜨지 않고, 사람들은 새벽이라는 말을 잊었습니다.',
+    '그러나 멈춘 시간 속에서도 맥박처럼 차오르는 힘이 남아 있었으니, 사람들은 그것을 「틱」이라 불렀습니다.',
+    '당신은 해오름 마을의 신참 지휘관입니다. 먼저 북쪽의 촌장을 찾아가세요.'], '눈을 뜬다');
+}
+function zoneTips(to) {
+  const s = G.s; if (to === 'town' || ZONES[to].scn) return;
+  if (!s.tips.battle) {
+    s.tips.battle = 1;
+    uiNotice('틱 전투 안내', [h('div', { class: 'keys' }, [['공격', '몬스터를 누르면 다가가서 계속 공격합니다.'], ['TICK', '노란 게이지가 차야 공격과 스킬을 쓸 수 있습니다. 달릴 때도 줄어듭니다.'], ['붉은 칸', '곧 공격이 떨어질 자리입니다. 바로 벗어나세요.'], ['상성', '검 ▶ 창 ▶ 기 ▶ 검. 대상 창에 유리·불리가 뜹니다.']]
+      .flatMap(([k, v]) => [h('kbd', null, k), h('span', null, v)])), h('p', { class: 'small muted', style: 'margin-top:8px' }, '적 머리 위 노란 줄은 그 적의 틱입니다. 다 차면 공격해 옵니다.')], '알겠다');
+  } else if (!s.tips[to]) { s.tips[to] = 1; uiLog(ZONES[to].name + ' · 권장 레벨 ' + ZONES[to].lv, 'tip'); }
+}
+
+/* ---------- 타이틀 ---------- */
+function paintTitleSoft() {      // 일러스트풍 타이틀: 같은 구도를 3배 해상도로 부드럽게
+  const cv = $('title-bg'), K = 3; cv.width = cv.height = 320 * K;
+  const g = cv.getContext('2d'), r = mulberry32(20260); g.setTransform(K, 0, 0, K, 0, 0); g.lineJoin = 'round'; g.lineCap = 'round';
+  let gr = g.createLinearGradient(0, 0, 0, 232); for (const [t, c] of [[0, '#13112f'], [.28, '#2c1d58'], [.5, '#6d2f70'], [.68, '#cf5a68'], [.84, '#f7a05a'], [1, '#ffe08a']]) gr.addColorStop(t, c);
+  g.fillStyle = gr; g.fillRect(0, 0, 320, 320);
+  for (let i = 0; i < 90; i++) { const x = r() * 320, y = r() * 112, s = .3 + r() * .6; g.globalAlpha = .35 + r() * .65; g.fillStyle = r() < .3 ? '#ffe9a0' : '#ffffff'; if (r() < .12) softStar(g, x, y, 1.6 + s); else { sEll(g, x, y, s, s); g.fill(); } }
+  g.globalAlpha = 1;
+  for (let i = 0; i < 9; i++) { sEll(g, r() * 320, 118 + r() * 58, 26 + r() * 44, 3 + r() * 4); g.fillStyle = 'rgba(255,186,160,' + (.1 + r() * .14).toFixed(2) + ')'; g.fill(); }
+  sGlow(g, 160, 200, 120, '#ffd27a', .6);
+  gr = g.createRadialGradient(160, 196, 4, 160, 196, 36); gr.addColorStop(0, '#fffdf0'); gr.addColorStop(.7, '#fff0a8'); gr.addColorStop(1, '#ffd27a'); sEll(g, 160, 196, 36, 36); g.fillStyle = gr; g.fill();
+  const hill = (base, amp, ph, c0, c1) => { g.beginPath(); g.moveTo(0, 320); for (let x = 0; x <= 320; x += 4) g.lineTo(x, base + Math.sin(x / 41 + ph) * amp + Math.sin(x / 15 + ph * 2) * amp * .35); g.lineTo(320, 320); g.closePath(); const q = g.createLinearGradient(0, base - amp, 0, base + 60); q.addColorStop(0, c0); q.addColorStop(1, c1); g.fillStyle = q; g.fill(); };
+  hill(190, 6, 1.2, '#6a3478', '#3a2258'); hill(202, 5, 3.1, '#44286a', '#2a1a4a');
+  // 검은 성채
+  g.fillStyle = '#19112e';
+  for (const [x, w, top] of [[203, 8, 158], [213, 11, 142], [226, 8, 164]]) { g.fillRect(x, top, w, 60); sPoly(g, [x - 1.2, top, x + w / 2, top - 9, x + w + 1.2, top]); g.fill(); }
+  g.fillRect(198, 184, 42, 30); for (let x = 198; x < 240; x += 6) g.fillRect(x, 181, 3.4, 4);
+  sLine(g, [218.5, 133, 218.5, 122], '#19112e', .8); sPoly(g, [218.8, 122, 225, 123.6, 218.8, 126]); g.fillStyle = '#e5484d'; g.fill();
+  for (const [x, y] of [[218.5, 154], [207, 170], [230, 176], [218.5, 172]]) { sGlow(g, x, y, 5, '#ff7a5a', .7); sPoly(g, [x - .9, y - 1.6, x + .9, y - 1.6, x + .9, y + 1.6, x - .9, y + 1.6], .6); g.fillStyle = '#ffb38a'; g.fill(); }
+  hill(226, 5, .4, '#2a1c4a', '#191230'); hill(264, 6, 2.2, '#191230', '#0f0b20');
+  for (let i = 0; i < 14; i++) { const x = r() * 320, y = 150 + r() * 90; sGlow(g, x, y, 2.6 + r() * 2, '#ffe9a0', .5); }
+  // 지휘관들
+  for (const [cls, tier, x] of [['arc', 4, 104], ['inf', 5, 131], ['cav', 3, 163], ['mage', 4, 197]]) {
+    const sp = softCmd(cls, tier).fr[0], y = 230 + Math.sin(x / 41 + .4) * 5;
+    sEll(g, x, y + .5, 12, 3.4); g.fillStyle = 'rgba(10,6,24,.45)'; g.fill();
+    g.drawImage(sp.c, x - sp.ax * 2, y - sp.ay * 2, sp.w * 2, sp.h * 2);
+  }
+  gr = g.createRadialGradient(160, 170, 90, 160, 170, 250); gr.addColorStop(0, 'rgba(12,8,28,0)'); gr.addColorStop(1, 'rgba(12,8,28,.5)'); g.fillStyle = gr; g.fillRect(0, 0, 320, 320);
+}
+function paintTitleBg() {
+  if (G.gfx === 'soft') return paintTitleSoft();
+  const cv = $('title-bg'); cv.width = cv.height = 320;
+  const g = cv.getContext('2d'), Wd = 320, Hd = 320, hz = 196, r = mulberry32(20260);
+  g.imageSmoothingEnabled = false;
+  const bands = ['#151233', '#1b1642', '#261c55', '#3a2366', '#562b70', '#7a3372', '#a4416e', '#cc5768', '#ee7a5d', '#f9a65a', '#fdd27a'];
+  for (let i = 0; i < bands.length; i++) {
+    const y0 = Math.round(i * hz / bands.length), y1 = Math.round((i + 1) * hz / bands.length);
+    g.fillStyle = bands[i]; g.fillRect(0, y0, Wd, y1 - y0);
+    if (i < bands.length - 1) { g.fillStyle = bands[i + 1]; for (let x = 0; x < Wd; x += 2) { g.fillRect(x, y1 - 1, 1, 1); g.fillRect(x + 1, y1 - 2, 1, 1); if (x % 4 === 0) g.fillRect(x, y1 - 3, 1, 1); } }
+  }
+  for (let i = 0; i < 70; i++) { const x = Math.floor(r() * Wd), y = Math.floor(r() * 96); g.fillStyle = r() < 0.3 ? '#ffe9a0' : '#ffffff'; g.fillRect(x, y, 1, 1); if (r() < 0.12) { g.fillRect(x - 1, y, 3, 1); g.fillRect(x, y - 1, 1, 3); } }
+  // 해
+  const sx = 160, sy = 194;
+  for (let y = -40; y <= 0; y++) for (let x = -40; x <= 40; x++) { const d = x * x + y * y; if (d <= 38 * 38) { g.fillStyle = d <= 30 * 30 ? '#fff7c2' : ((x + y) & 1 ? '#fff1a8' : '#fdd27a'); g.fillRect(sx + x, sy + y, 1, 1); } }
+  // 먼 산
+  const hill = (base, amp, col, seed, step) => { const rr = mulberry32(seed); let y = base; g.fillStyle = col; for (let x = 0; x < Wd; x += step) { y += (rr() - 0.5) * amp; y = clamp(y, base - amp * 2.2, base + amp); g.fillRect(x, Math.round(y), step, Hd - Math.round(y)); } };
+  hill(186, 7, '#4a2a62', 5, 4); hill(198, 5, '#2f1d4a', 9, 3);
+  // 검은 성채
+  g.fillStyle = '#16102a'; g.fillRect(212, 152, 8, 52); g.fillRect(222, 138, 11, 66); g.fillRect(235, 158, 8, 46); g.fillRect(208, 178, 40, 28);
+  g.fillRect(222, 132, 3, 6); g.fillRect(230, 132, 3, 6); g.fillRect(212, 147, 3, 5); g.fillRect(217, 147, 3, 5); g.fillRect(227, 122, 2, 12);
+  g.fillStyle = '#e5484d'; g.fillRect(226, 150, 2, 3); g.fillRect(215, 164, 2, 2); g.fillRect(238, 168, 2, 2); g.fillRect(229, 122, 5, 3);
+  // 앞 언덕
+  g.fillStyle = '#1c1434'; for (let x = 0; x < Wd; x++) { const y = 224 + Math.round(Math.sin(x / 38) * 5 + Math.sin(x / 13) * 2); g.fillRect(x, y, 1, Hd - y); }
+  g.fillStyle = '#120e24'; for (let x = 0; x < Wd; x++) { const y = 262 + Math.round(Math.sin(x / 24 + 2) * 6); g.fillRect(x, y, 1, Hd - y); }
+  // 지휘관들
+  const who = [['arc', 4, 102], ['inf', 5, 130], ['cav', 3, 164], ['mage', 4, 196]];
+  for (const [cls, tier, x] of who) { const sp = cmdSprite(cls, tier).fr[0], y = 226 + Math.round(Math.sin(x / 38) * 5); g.drawImage(sp.c, Math.round(x - sp.ax * 2), Math.round(y - sp.ay * 2), sp.w * 2, sp.h * 2); }
+}
+function buildTitleMenu() {
+  const el = $('t-menu'), sv = bestSave(), kids = [];
+  if (sv) {
+    const c = sv.cmd[0];
+    kids.push(h('button', { class: 'btn gold', id: 'btn-continue', onclick: () => { auInit(); continueGame(sv); } }, '이어하기',
+      h('small', null, c.name + ' · Lv.' + c.lv + ' ' + CLASSES[c.cls].tiers[c.tier - 1] + ' · ' + fmtTime(sv.play || 0))));
+  }
+  kids.push(h('button', { class: 'btn' + (sv ? '' : ' gold'), id: 'btn-new', onclick: () => { auInit(); if (sv) uiConfirm('새로 시작', '이어 하던 모험 기록을 지우고 처음부터 시작할까요?', '새로 시작', openCreate); else openCreate(); } }, '새로 시작'));
+  el.replaceChildren(...kids);
+}
+function showTitle() {
+  G.started = false; $('hud').hidden = true; $('title').hidden = false; paintTitleBg(); buildTitleMenu();
+}
+function openCreate() {
+  if (!UI.cr) UI.cr = { cls: 'inf', name: '' };
+  const st = UI.cr;
+  openModal({
+    title: '지휘관 만들기', body: M => h('div', null,
+      h('div', { class: 'field' }, h('label', { for: 'cmd-name' }, '이름'), h('input', { id: 'cmd-name', type: 'text', maxlength: '8', placeholder: '지휘관', autocomplete: 'off', value: st.name, oninput: e => { st.name = e.target.value; } })),
+      h('h3', null, '병종 고르기'), classCards(st.cls, k => { st.cls = k; M.refresh(); }), classNote(st.cls),
+      h('p', { class: 'small muted' }, '나중에 부지휘관을 셋까지 영입해 다른 병종도 함께 키울 수 있습니다.'),
+      h('div', { class: 'm-foot' }, h('button', { class: 'btn gold', id: 'btn-start', onclick: () => { const nm = (st.name || '').trim().slice(0, 8) || '지휘관'; closeModal(); newGame(nm, st.cls); } }, '모험 시작')))
+  });
+}

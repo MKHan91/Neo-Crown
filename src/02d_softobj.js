@@ -1,0 +1,292 @@
+/* ================= 02d soft objects · 일러스트풍 사물, 아이콘, 벽, 집, 바닥 =================
+   사물의 원점 (0,0) 은 타일 아래쪽 가운데. 타일 한 칸은 x -8~8, y -16~0. */
+function sFoliage(g, cs, col) {      // 겹친 원 무리를 한 덩어리 잎으로 칠한다
+  g.strokeStyle = ink(col); g.lineWidth = 1.1; for (const [x, y, r] of cs) { sEll(g, x, y, r, r); g.stroke(); }
+  g.fillStyle = col; for (const [x, y, r] of cs) { sEll(g, x, y, r, r); g.fill(); }
+  g.save(); g.beginPath(); let y0 = 1e9, y1 = -1e9; for (const [x, y, r] of cs) { g.moveTo(x + r, y); g.arc(x, y, r, 0, 6.2832); y0 = Math.min(y0, y - r); y1 = Math.max(y1, y + r); } g.clip();
+  const gr = g.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, 'rgba(255,255,220,.16)'); gr.addColorStop(.5, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(10,20,50,.34)'); g.fillStyle = gr; g.fillRect(-40, y0, 80, y1 - y0);
+  g.fillStyle = rgba(shade(col, 1.28), .55); for (const [x, y, r] of cs) { sEll(g, x - r * .28, y - r * .3, r * .6, r * .5, -.4); g.fill(); }
+  g.strokeStyle = rgba(shade(col, .62), .5); g.lineWidth = .45; for (const [x, y, r] of cs) { g.beginPath(); g.arc(x + r * .1, y + r * .2, r * .55, .4, 1.9); g.stroke(); }
+  g.restore();
+}
+function sTrunk(g, w, hgt, col) { sPoly(g, [-w - .5, .3, -w * .7, -hgt, w * .7, -hgt, w + .5, .3], .5); sTone(g, col, -hgt, .3); sLine(g, [-w * .2, -hgt + 1, -w * .3, -.8], rgba(shade(col, .6), .6), .35); }
+function sShard(g, x, y, hgt, w, a, col) { g.save(); g.translate(x, y); g.rotate(a); sPoly(g, [-w, 0, -w * .9, -hgt * .62, 0, -hgt, w * .9, -hgt * .62, w, 0], .2); sTone(g, col, -hgt, 0, .45); sPoly(g, [0, -hgt, w * .9, -hgt * .62, w, 0, .1, 0]); g.fillStyle = rgba(shade(col, .6), .35); g.fill(); sGloss(g, -w * .4, -hgt * .5, w * .18, hgt * .3, 0, .7); g.restore(); }
+function sFlame(g, f, y) {
+  const t = [-1.1, .9, 0][f % 3];
+  sGlow(g, 0, y - 3.5, 8, '#ffb347', .55);
+  g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(-4.2, y, -3.8, y - 4.2, -1.4, y - 5.6); g.quadraticCurveTo(-.2, y - 6.6, t, y - 9); g.quadraticCurveTo(t + 1.2, y - 6.4, 2, y - 5.4); g.bezierCurveTo(4, y - 3.8, 4.2, y, 0, y); g.closePath(); sTone(g, '#ff8a3c', y - 9, y, .4);
+  g.beginPath(); g.moveTo(0, y - .4); g.bezierCurveTo(-2.4, y - .4, -2.2, y - 2.8, -.7, y - 3.7); g.quadraticCurveTo(0, y - 4.4, t * .5, y - 5.8); g.quadraticCurveTo(.8, y - 4.2, 1.2, y - 3.6); g.bezierCurveTo(2.4, y - 2.6, 2.4, y - .4, 0, y - .4); g.closePath(); sFlat(g, '#ffe07a');
+}
+const LEAF = { n: ['#4f9a4a', '#7a5430'], l: ['#66b254', '#7a5430'], d: ['#2f6e4a', '#5a4030'] };
+const STONE = { n: '#9a97a6', d: '#635e70' };
+const SOBJ = {
+  tree: [[-11, -28, 11, 2], g => { sTrunk(g, 1.6, 9, LEAF.n[1]); sFoliage(g, [[0, -16.6, 7.4], [-5.3, -13, 5.2], [5.3, -13, 5.2], [-2.8, -21.2, 4.8], [3.2, -20.8, 4.6]], LEAF.n[0]); }],
+  tree2: [[-11, -28, 11, 2], g => { sTrunk(g, 1.6, 9, LEAF.l[1]); sFoliage(g, [[0, -17, 7], [-5.6, -13.6, 4.8], [5, -12.6, 5.4], [1.4, -21.6, 5]], LEAF.l[0]); for (const [x, y] of [[-4, -15], [3.6, -18.4], [5.4, -12]]) { sEll(g, x, y, .8, .8); sFlat(g, '#ff8a8a', .25); } }],
+  treeD: [[-11, -28, 11, 2], g => { sTrunk(g, 1.7, 9, LEAF.d[1]); sFoliage(g, [[0, -16.6, 7.4], [-5.3, -13, 5.2], [5.3, -13, 5.2], [-2.8, -21.2, 4.8], [3.2, -20.8, 4.6]], LEAF.d[0]); }],
+  pine: [[-10, -30, 10, 2], g => sPine(g, LEAF.d)], pine2: [[-10, -30, 10, 2], g => sPine(g, LEAF.n)],
+  bush: [[-9, -12, 9, 2], g => { sFoliage(g, [[-3.7, -3.5, 3.8], [3.7, -3.5, 3.8], [0, -5.8, 4.4]], LEAF.n[0]); for (const [x, y] of [[-3.4, -4.6], [1.4, -6.4], [4, -3.2], [-.6, -2.6]]) { sEll(g, x, y, .8, .8); sFlat(g, '#e5484d', .25); } }],
+  bushD: [[-9, -12, 9, 2], g => { sFoliage(g, [[-3.7, -3.5, 3.8], [3.7, -3.5, 3.8], [0, -5.8, 4.4]], LEAF.d[0]); for (const [x, y] of [[-3.4, -4.6], [1.4, -6.4], [4, -3.2]]) { sEll(g, x, y, .75, .75); sFlat(g, '#ffd23f', .25); } }],
+  rock: [[-9, -11, 9, 2], g => sRock(g, STONE.n)], rockD: [[-9, -11, 9, 2], g => sRock(g, STONE.d)],
+  stump: [[-7, -9, 7, 2], g => { sPoly(g, [-4.5, -4.8, 4.5, -4.8, 5.2, .2, -5.2, .2], 1); sTone(g, '#7a5430', -4.8, .2); sEll(g, 0, -4.9, 4.6, 1.9); sTone(g, '#d2aa74', -6.8, -3); g.strokeStyle = rgba('#8a6a40', .7); g.lineWidth = .3; sEll(g, 0, -4.9, 2.8, 1.1); g.stroke(); sEll(g, 0, -4.9, 1.2, .5); g.stroke(); }],
+  fence: [[-9, -12, 9, 2], g => { for (const y of [-7.8, -3.8]) { sPoly(g, [-8.6, y - .9, 8.6, y - .9, 8.6, y + .9, -8.6, y + .9], .6); sTone(g, '#b08a5a', y - .9, y + .9, .45); } for (const x of [-5.4, 5.4]) { sPoly(g, [x - 1.2, .2, x - 1.2, -9.6, x, -10.8, x + 1.2, -9.6, x + 1.2, .2], .5); sTone(g, '#c29a66', -10.8, .2, .45); } }],
+  lamp: [[-10, -27, 10, 2], g => { sGlow(g, 0, -18.4, 9.5, '#ffe9a0', .6); sEll(g, 0, -.3, 2.4, 1); sTone(g, '#3a3648', -1.3, .7, .45); sLimb(g, 0, -.4, 0, -15.6, 1.1, '#4a4658'); sPoly(g, [-3, -20.4, 0, -23.4, 3, -20.4], .5); sTone(g, '#3a3648', -23.4, -20.4, .45); sPoly(g, [-2.4, -20.4, 2.4, -20.4, 1.9, -15.6, -1.9, -15.6], .5); sTone(g, '#ffe07a', -20.4, -15.6, .5); sGloss(g, -.6, -18.4, .6, 1.4, 0, .7); }],
+  well: [[-11, -24, 11, 2], g => {
+    sPoly(g, [-7, -6.6, 7, -6.6, 7.5, .2, -7.5, .2], 1.4); sTone(g, '#9a9faa', -6.6, .2);
+    for (const [x, y, w] of [[-5.6, -4.4, 3.4], [-1.4, -4.4, 3.8], [3.2, -4.4, 3.2], [-3.8, -1.8, 3.6], [.6, -1.8, 3.6]]) { sPoly(g, [x, y, x + w, y, x + w, y + 1.9, x, y + 1.9], .6); g.strokeStyle = rgba('#5c6170', .55); g.lineWidth = .3; g.stroke(); }
+    sEll(g, 0, -6.7, 7.2, 2.6); sTone(g, '#b8bdc8', -9.3, -4.1); sEll(g, 0, -6.5, 5.3, 1.7); sFlat(g, '#3d7fd6', .35); sGloss(g, -1.6, -6.9, 1.6, .4, 0, .5);
+    sLimb(g, -6, -6.8, -6, -17.4, 1.2, '#7a5430'); sLimb(g, 6, -6.8, 6, -17.4, 1.2, '#7a5430'); sLimb(g, -6, -14.8, 6, -14.8, .8, '#7a5430');
+    sLine(g, [0, -14.8, 0, -10.6], '#d9c08a', .35); sPoly(g, [-1.5, -10.8, 1.5, -10.8, 1.2, -8.2, -1.2, -8.2], .4); sTone(g, '#a8783f', -10.8, -8.2, .4);
+    sPoly(g, [-9.4, -16.4, 0, -22.4, 9.4, -16.4], 1); sTone(g, '#b85a40', -22.4, -16.4);
+  }],
+  crate: [[-8, -14, 8, 2], g => { sPoly(g, [-6, -12, 6, -12, 6, .2, -6, .2], 1); sTone(g, '#b0803f', -12, .2); g.strokeStyle = ink('#b0803f'); g.lineWidth = .45; sPoly(g, [-4.5, -10.5, 4.5, -10.5, 4.5, -1.3, -4.5, -1.3], .5); g.stroke(); sLine(g, [-4.5, -10.5, 4.5, -1.3], ink('#b0803f'), .5); sLine(g, [4.5, -10.5, -4.5, -1.3], ink('#b0803f'), .5); sGloss(g, -3, -11, 2, .4, 0, .3); }],
+  board: [[-9, -19, 9, 2], g => {
+    sLimb(g, -4.8, 0, -4.8, -8, 1.1, '#7a5430'); sLimb(g, 4.8, 0, 4.8, -8, 1.1, '#7a5430');
+    sPoly(g, [-7.2, -15.4, 7.2, -15.4, 7.2, -5.2, -7.2, -5.2], .9); sTone(g, '#b0803f', -15.4, -5.2);
+    for (const [x, y, a] of [[-3.6, -11.6, -.1], [.6, -10.2, .08], [4, -12.2, -.05]]) { g.save(); g.translate(x, y); g.rotate(a); sPoly(g, [-1.6, -2.2, 1.6, -2.2, 1.6, 2.2, -1.6, 2.2], .3); sFlat(g, '#f4ead2', .3); sLine(g, [-.9, -.4, .9, -.4], '#a59a80', .3); sLine(g, [-.9, .7, .5, .7], '#a59a80', .3); sEll(g, 0, -1.6, .45, .45); sFlat(g, '#e5484d'); g.restore(); }
+    sPoly(g, [-8, -16.8, 8, -16.8, 7.5, -15, -7.5, -15], .4); sTone(g, '#7a5430', -16.8, -15, .45);
+  }],
+  way: [[-10, -21, 10, 2], g => { sGlow(g, 0, -10, 10, '#59d0ff', .5); sEll(g, 0, -.9, 5.4, 1.9); sTone(g, '#8d8a99', -2.8, 1); sEll(g, 0, -2.4, 3.8, 1.4); sTone(g, '#a4a1b0', -3.8, -1); sShard(g, 0, -2.6, 15, 3, 0, '#59d0ff'); }],
+  crystal: [[-9, -15, 9, 2], g => sCrystals(g, '#59d0ff')], crystalV: [[-9, -15, 9, 2], g => sCrystals(g, '#b07aff')],
+  stal: [[-6, -13, 6, 2], g => { sPoly(g, [-3.8, .2, -1.3, -6, 0, -10.8, 1.7, -5, 4, .2], .5); sTone(g, '#6e6880', -10.8, .2); sLine(g, [-.6, -8, -1.6, -2], rgba('#a39eb6', .7), .4); }],
+  dead: [[-9, -19, 9, 2], g => { const c = '#6a6070'; sLimb(g, 0, -8, -5, -14, 1.1, c); sLimb(g, -3.4, -12, -7, -12.6, .7, c); sLimb(g, 0, -8.5, 4.8, -13.6, 1, c); sLimb(g, 3, -11.8, 7, -10.8, .7, c); sLimb(g, 0, -9, .7, -16.8, .9, c); sLimb(g, .4, -13.6, -1.9, -16.6, .6, c); sTrunk(g, 1.5, 9.4, c); }],
+  reed: [[-6, -14, 6, 2], g => { for (const [x, tx, hh] of [[-2, -3.6, 9], [0, .6, 11.6], [2, 3.8, 8.4]]) { g.beginPath(); g.moveTo(x, 0); g.quadraticCurveTo(x, -hh * .6, tx, -hh); g.strokeStyle = ink('#6f9a5a'); g.lineWidth = 1.2; g.stroke(); g.strokeStyle = '#7fae66'; g.lineWidth = .6; g.stroke(); } for (const [x, y] of [[.5, -10.6], [-3.3, -8.2]]) { sPoly(g, [x - .8, y - 2, x + .8, y - 2, x + .8, y + 1, x - .8, y + 1], .7); sTone(g, '#8a5a2f', y - 2, y + 1, .4); } }],
+  pillar: [[-8, -24, 8, 2], g => { sPoly(g, [-5.4, -2.6, 5.4, -2.6, 6.2, .2, -6.2, .2], .6); sTone(g, '#5e6380', -2.6, .2); sPoly(g, [-3.8, -18.4, 3.8, -18.4, 3.8, -2.6, -3.8, -2.6], .4); sTone(g, '#6c7190', -18.4, -2.6); for (const x of [-1.6, 0, 1.6]) sLine(g, [x, -17.4, x, -3.6], rgba('#3a3d52', .45), .35); sGloss(g, -2.6, -10.4, .45, 6.4, 0, .22); sPoly(g, [-5.8, -21, 5.8, -21, 4.7, -18.2, -4.7, -18.2], .6); sTone(g, '#7a7f9e', -21, -18.2); }],
+  dummy: [[-8, -18, 8, 2], g => { sEll(g, 0, -.2, 3, 1); sTone(g, '#7a5430', -1.2, .8, .4); sLimb(g, 0, -.4, 0, -6, 1.2, '#7a5430'); sLimb(g, -5.8, -9.8, 5.8, -9.8, 1.1, '#7a5430'); sEll(g, 0, -7.4, 3.7, 4); sTone(g, '#dcc48e', -11.4, -3.4); sEll(g, 0, -7.2, 2, 2); sFlat(g, '#ffffff', .3); sEll(g, 0, -7.2, 1, 1); sFlat(g, '#e5484d'); sEll(g, 0, -13.4, 2.9, 2.7); sTone(g, '#dcc48e', -16.1, -10.7); for (const s of [-1, 1]) { sLine(g, [s * 1.1 - .45, -14.1, s * 1.1 + .45, -13.2], '#3a2a1a', .35); sLine(g, [s * 1.1 + .45, -14.1, s * 1.1 - .45, -13.2], '#3a2a1a', .35); } }],
+  nest: [[-9, -10, 9, 2], g => { sEll(g, 0, -2.2, 7.2, 3); sTone(g, '#b89a5a', -5.2, .8); sEll(g, 0, -2.8, 5.4, 1.9); sFlat(g, '#7a6030'); for (const [x, c] of [[-3, '#ffb38a'], [0, '#a8d8ff'], [3, '#d2cde0']]) { sEll(g, x, -4.4 - (x ? 0 : .5), 1.9, 2.3); sTone(g, c, -7, -2, .4); sGloss(g, x - .6, -5.4, .5, .7, 0, .6); } g.beginPath(); g.ellipse(0, -2.2, 7.2, 3, 0, 0, Math.PI); g.closePath(); sTone(g, '#c2a466', -2.2, .8); for (const x of [-4.6, -1.6, 1.8, 4.6]) sLine(g, [x, -1.6, x + 1.2, -.2], rgba('#7a6030', .7), .35); }],
+  bones: [[-6, -7, 6, 2], g => { const b = (x0, y0, x1, y1) => { sLimb(g, x0, y0, x1, y1, .9, '#e9e2cf'); for (const [x, y] of [[x0, y0], [x1, y1]]) { sEll(g, x, y, .9, .9); sFlat(g, '#e9e2cf', .3); } }; b(-3.2, -1, 3.2, -3.4); b(-2.8, -3.6, 3, -.9); }],
+  mush: [[-5, -8, 5, 2], g => { sPoly(g, [-1.2, -3.4, 1.2, -3.4, 1.5, .1, -1.5, .1], .6); sTone(g, '#f4e9cf', -3.4, .1, .4); sBlob(g, [-4, -2.8, -3.4, -5.8, 0, -7.4, 3.4, -5.8, 4, -2.8, 0, -2.2]); sTone(g, '#dd4b43', -7, -2.4, .45); sEll(g, -1.2, -5, .7, .5); sFlat(g, '#fff4e0'); sEll(g, 1.6, -4.2, .5, .4); sFlat(g, '#fff4e0'); }],
+};
+function sPine(g, L) {
+  sTrunk(g, 1.4, 6, L[1]);
+  for (const [w, yb, yt, k] of [[8.6, -3.6, -15.5, .86], [7, -9.8, -21.4, 1], [5.2, -15.8, -27.4, 1.14]]) { sPoly(g, [-w, yb, 0, yt, w, yb], 1.6); sTone(g, shade(L[0], k), yt, yb); sLine(g, [-w * .45, yb - 1.2, -w * .1, yb - (yb - yt) * .55], rgba(shade(L[0], 1.4), .5), .5); }
+}
+function sRock(g, col) {
+  sEll(g, 6.4, -.7, 1.7, 1.1); sTone(g, col, -1.8, .4, .4);
+  sBlob(g, [-6.6, .3, -7.2, -4.8, -2.8, -9, 3.6, -8.2, 7.2, -3.8, 6.4, .3, 0, 1]); sTone(g, col, -8.6, .8);
+  sBlob(g, [-4.8, -5.4, -2.4, -7.9, 2.8, -7.3, 1.1, -4.8, -3.2, -3.9]); sFlat(g, shade(col, 1.22));
+  sLine(g, [1.6, -4.6, 3, -2.4, 2.4, -.8], rgba(shade(col, .5), .6), .35);
+}
+function sCrystals(g, col) {
+  sGlow(g, 0, -5, 9, col, .4);
+  sBlob(g, [-6, .3, -6.4, -2.2, 0, -3.4, 6.4, -2.2, 6, .3, 0, .9]); sTone(g, '#5a5468', -3, .8);
+  sShard(g, -3.4, -1.4, 7.4, 1.7, -.38, col); sShard(g, 3.6, -1.2, 6.2, 1.6, .42, col); sShard(g, 0, -1.6, 11.4, 2.2, .04, col);
+}
+function sPortal(g, f, c1, c2) {
+  sGlow(g, 0, -9, 13, c1, .45);
+  const inner = () => { g.beginPath(); g.moveTo(-5, .2); g.lineTo(-5, -10); g.arc(0, -10, 5, Math.PI, 0); g.lineTo(5, .2); g.closePath(); };
+  inner(); const gr = g.createRadialGradient(0, -8.5, .5, 0, -8.5, 9.5); gr.addColorStop(0, '#ffffff'); gr.addColorStop(.35, c1); gr.addColorStop(1, c2); g.fillStyle = gr; g.fill();
+  g.save(); inner(); g.clip(); g.strokeStyle = 'rgba(255,255,255,.65)'; g.lineWidth = .7; for (let i = 0; i < 3; i++) { const a = f * 2.094 + i * 2.094; g.beginPath(); g.arc(0, -8.5, 2 + i * 1.7, a, a + 2.5); g.stroke(); } g.restore();
+  g.beginPath(); g.moveTo(-7.8, .2); g.lineTo(-7.8, -10); g.arc(0, -10, 7.8, Math.PI, 0); g.lineTo(7.8, .2); g.lineTo(5, .2); g.lineTo(5, -10); g.arc(0, -10, 5, 0, Math.PI, true); g.lineTo(-5, .2); g.closePath(); sTone(g, '#9a97a6', -17.8, .2);
+  g.strokeStyle = rgba('#55506a', .6); g.lineWidth = .35; for (const y of [-3, -6.4, -9.8]) { sLine(g, [-7.8, y, -5, y], g.strokeStyle, .35); sLine(g, [5, y, 7.8, y], g.strokeStyle, .35); } for (const a of [-2.5, -2, -1.571, -1.14, -.64]) sLine(g, [Math.cos(a) * 5, -10 + Math.sin(a) * 5, Math.cos(a) * 7.8, -10 + Math.sin(a) * 7.8], g.strokeStyle, .35);
+}
+/* ---------- 벽 블록: 윗면 16 + 앞면 8. 이음매가 보이지 않게 가장자리는 평평하게 둔다 ---------- */
+const WALLC = { cwall: ['#6c6682', '#3c3749', '#8a84a0'], kwall: ['#5a5f7a', '#363a50', '#7a809e'] };
+function sWallTop(g, key, v) {      // (-8,-24)~(8,-8)
+  const c = WALLC[key]; g.fillStyle = c[0]; g.fillRect(-8, -24, 16, 16);
+  const r = mulberry32(900 + v * 31 + key.length);
+  for (let i = 0; i < 3; i++) { const x = -5 + r() * 10, y = -21.5 + r() * 11, w = .7 + r() * 1.1; sEll(g, x, y, w, w * .6); g.fillStyle = rgba(i % 2 ? c[2] : c[1], .2); g.fill(); }
+  if (key === 'cwall') sLine(g, [-3 + v * 2, -19, -1 + v * 2, -16.5, -2.4 + v * 2, -13.6], rgba(c[1], .3), .3);
+  else { g.strokeStyle = rgba(c[1], .3); g.lineWidth = .3; g.strokeRect(-6.5, -22.5, 13, 13); }
+}
+function sWallFront(g, key, v) {      // (-8,-8)~(8,0)
+  const c = WALLC[key], gr = g.createLinearGradient(0, -8, 0, 0); gr.addColorStop(0, shade(c[1], 1.15)); gr.addColorStop(1, shade(c[1], .72)); g.fillStyle = gr; g.fillRect(-8, -8, 16, 8);
+  g.strokeStyle = rgba('#1d1a28', .5); g.lineWidth = .35;
+  if (key === 'kwall') { sLine(g, [-8, -4, 8, -4], g.strokeStyle, .35); for (const x of [-4, 4]) sLine(g, [x, -8, x, -4], g.strokeStyle, .35); for (const x of [-8, 0, 8]) sLine(g, [x, -4, x, 0], g.strokeStyle, .35); }
+  else { sLine(g, [-8, -4.4, -2, -3.6, 3, -4.6, 8, -4], g.strokeStyle, .35); sLine(g, [-3 + v, -8, -2, -3.6], g.strokeStyle, .35); sLine(g, [3, -4.6, 4 - v, 0], g.strokeStyle, .35); }
+  g.fillStyle = rgba(c[2], .8); g.fillRect(-8, -8.5, 16, 1);
+  if (v === 2 && key === 'kwall') { sPoly(g, [-3, -8.4, 3, -8.4, 3, -1.4, 0, -2.8, -3, -1.4], .3); sTone(g, '#8e2a3a', -8.4, -1.4, .4); sEll(g, 0, -5.6, 1.1, 1.1); sFlat(g, '#f0c75a', .25); }
+}
+function softWall(key, front) { return [0, 1, 2].map(v => sprS(-8, -24, 8, 0, g => { sWallTop(g, key, v % 2); if (front) sWallFront(g, key, v); })); }
+/* ---------- 집 (가로 3칸) ---------- */
+function sHouse(g, roof, wall, sign) {
+  const tim = '#6a4423';
+  sPoly(g, [10, -45.6, 15.4, -45.6, 15.4, -52.4, 10, -52.4], .5); sTone(g, '#9a97a6', -52.4, -45.6); sPoly(g, [9.2, -53.6, 16.2, -53.6, 16.2, -51.8, 9.2, -51.8], .5); sTone(g, '#77748a', -53.6, -51.8);
+  sPoly(g, [-21, -27, 21, -27, 21, .2, -21, .2], 1); sTone(g, wall, -27, .2);
+  g.fillStyle = 'rgba(40,24,50,.16)'; g.fillRect(-20.6, -26.6, 41.2, 4.6);
+  sPoly(g, [-21.8, -3.6, 21.8, -3.6, 21.8, .2, -21.8, .2], .8); sTone(g, '#a2a7b2', -3.6, .2); for (const x of [-15, -8, -1, 6, 13]) sLine(g, [x, -3.4, x, 0], rgba('#5c6170', .5), .3);
+  for (const x of [-20.2, 0, 20.2]) { sPoly(g, [x - .9, -26.6, x + .9, -26.6, x + .9, -3.6, x - .9, -3.6], .2); sFlat(g, tim, .3); }
+  sLine(g, [-19.4, -4.4, -17, -10], tim, 1); sLine(g, [19.4, -4.4, 17, -10], tim, 1);
+  // 창문과 꽃 상자
+  sPoly(g, [-16, -21.6, -5.4, -21.6, -5.4, -10.8, -16, -10.8], .9); sTone(g, tim, -21.6, -10.8);
+  sPoly(g, [-14.8, -20.4, -6.6, -20.4, -6.6, -12, -14.8, -12], .5); const wg = g.createLinearGradient(0, -20.4, 0, -12); wg.addColorStop(0, '#cdeeff'); wg.addColorStop(1, '#6fb6e8'); g.fillStyle = wg; g.fill();
+  sLine(g, [-10.7, -20.4, -10.7, -12], tim, .6); sLine(g, [-14.8, -16.2, -6.6, -16.2], tim, .6); sGloss(g, -13, -18.6, 1.1, .5, -.6, .6);
+  sPoly(g, [-16.8, -10.6, -4.6, -10.6, -5.2, -8, -16.2, -8], .5); sTone(g, '#8a5a2f', -10.6, -8, .45);
+  for (const [x, c] of [[-14.6, '#e5484d'], [-12.2, '#ffd23f'], [-9.6, '#ff8aa8'], [-7, '#ffd23f']]) { sEll(g, x, -11.3, 1.2, 1); sFlat(g, '#5fa55a', .25); sEll(g, x, -12.2, .85, .85); sFlat(g, c, .25); }
+  // 문
+  sPoly(g, [4.6, .3, 17.4, .3, 17.4, 1.6, 4.6, 1.6], .5); sTone(g, '#b8bdc8', .3, 1.6, .4);
+  g.beginPath(); g.moveTo(6, .2); g.lineTo(6, -13.6); g.arc(11, -13.6, 5, Math.PI, 0); g.lineTo(16, .2); g.closePath(); sTone(g, '#96633a', -18.6, .2);
+  for (const x of [8.4, 11, 13.6]) sLine(g, [x, -17.4, x, 0], rgba('#5a3d24', .5), .35); sEll(g, 14.2, -7.4, .7, .7); sFlat(g, '#f0c75a', .25);
+  // 지붕
+  const rp = [-25.6, -24.4, -17.4, -47.2, 17.4, -47.2, 25.6, -24.4];
+  sPoly(g, rp, 2.2); sTone(g, roof, -47.2, -24.4);
+  g.save(); sPoly(g, rp, 2.2); g.clip(); g.strokeStyle = rgba(shade(roof, .55), .45); g.lineWidth = .4;
+  for (let y = -43, k = 0; y < -24; y += 4.4, k++) for (let x = -28 + (k % 2) * 2.4; x < 28; x += 4.8) { g.beginPath(); g.arc(x, y - 2.2, 2.6, .3, 2.84); g.stroke(); }
+  g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(-26, -47.2, 52, 5); g.restore();
+  sPoly(g, [-18, -48.8, 18, -48.8, 17.2, -46.2, -17.2, -46.2], .9); sTone(g, shade(roof, .8), -48.8, -46.2);
+  // 간판
+  if (sign) {
+    sLine(g, [0, -25, 0, -22.6], tim, .7);
+    sPoly(g, [-4.6, -22.8, 4.6, -22.8, 4.6, -14.6, -4.6, -14.6], 1.1); sTone(g, '#ecdcae', -22.8, -14.6, .6);
+    g.save(); g.translate(0, -18.7);
+    if (sign === 'shop') { sPoly(g, [-.6, -3, .6, -3, .6, -1.6, -.6, -1.6], .2); sFlat(g, '#8a5a2f'); sEll(g, 0, .3, 2.1, 2); sFlat(g, '#e5484d', .35); sGloss(g, -.7, -.4, .6, .4, 0, .7); }
+    else if (sign === 'smith') { sPoly(g, [-2.6, -2.2, 2.6, -2.2, 1.6, -.4, .9, -.4, .9, 1.2, 2, 2.2, -2, 2.2, -.9, 1.2, -.9, -.4, -1.6, -.4], .2); sFlat(g, '#55506a', .3); }
+    else if (sign === 'trainer') { g.rotate(.7); sPoly(g, [-.5, -3.2, 0, -3.8, .5, -3.2, .5, 1, -.5, 1]); sFlat(g, '#8a92a4', .3); sPoly(g, [-1.4, 1, 1.4, 1, 1.4, 1.6, -1.4, 1.6]); sFlat(g, '#b0762a'); sPoly(g, [-.35, 1.6, .35, 1.6, .35, 3, -.35, 3]); sFlat(g, '#6a4423'); }
+    else if (sign === 'inn') { g.beginPath(); g.arc(0, 0, 2.5, .6, 5.2); g.arc(1.2, -.4, 1.9, 4.7, 1, true); g.closePath(); sFlat(g, '#f0b541', .3); }
+    else { g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * .6283 - 1.571, rr = i % 2 ? 1.2 : 2.8; g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } g.closePath(); sFlat(g, '#f0b541', .3); }
+    g.restore();
+  }
+}
+/* ---------- 아이콘 (12×12 칸, 원점은 왼쪽 위) ---------- */
+function sIcoWeapon(g, k) {
+  g.translate(6, 6); g.scale(.82, .82);
+  if (k === 'bow') { g.beginPath(); g.arc(-3, 0, 6.4, -.95, .95); g.strokeStyle = ink('#8a5a34'); g.lineWidth = 1.9; g.stroke(); g.strokeStyle = '#a8703a'; g.lineWidth = 1.1; g.stroke(); const x = -3 + Math.cos(.95) * 6.4, y = Math.sin(.95) * 6.4; sLine(g, [x, -y, x, y], '#f4ead2', .35); sLine(g, [-3.6, 0, 4.4, 0], '#c9a06a', .45); sPoly(g, [4.2, -.9, 5.8, 0, 4.2, .9]); sFlat(g, '#dfe7f2', .25); return; }
+  g.rotate(.7854);
+  if (k === 'sword') { sPoly(g, [-.9, -1.6, -.9, -5.8, 0, -7.4, .9, -5.8, .9, -1.6]); sTone(g, '#dfe7f2', -7.4, -1.6, .45); sPoly(g, [-2.3, -1.7, 2.3, -1.7, 2.3, -.8, -2.3, -.8], .3); sTone(g, '#f0b541', -1.7, -.8, .4); sPoly(g, [-.6, -.8, .6, -.8, .6, 3.4, -.6, 3.4], .3); sTone(g, '#7a4a2b', -.8, 3.4, .4); sEll(g, 0, 4, .9, .9); sTone(g, '#f0b541', 3.1, 4.9, .35); }
+  else if (k === 'spear' || k === 'lance') { sLimb(g, 0, 6.6, 0, -3.6, .9, '#8a5a34'); sPoly(g, [0, -7.6, 1.5, -4.4, 0, -3, -1.5, -4.4]); sTone(g, '#dfe7f2', -7.6, -3, .45); if (k === 'lance') { g.beginPath(); g.moveTo(.4, -2.6); g.quadraticCurveTo(3.6, -3.4, 5.2, -.6); g.quadraticCurveTo(2.6, -.6, .4, .8); g.closePath(); sTone(g, '#e5484d', -3.4, .8, .4); } else { sPoly(g, [-.8, -2.8, .8, -2.8, 1.1, -1, 0, -1.6, -1.1, -1]); sTone(g, '#e5484d', -2.8, -1, .35); } }
+  else if (k === 'staff') { sLimb(g, 0, 6.6, 0, -3.4, 1, '#8a5a34'); sGlow(g, 0, -5, 4.6, '#7ad7ff', .5); sEll(g, 0, -5, 2.1, 2.1); sTone(g, '#7ad7ff', -7.1, -2.9, .45); sGloss(g, -.6, -5.8, .7, .5, 0, .8); }
+  else { sLimb(g, 0, 6.6, 0, -2.6, 1, '#8a5a34'); for (const a of [-1.2, 0, 1.2]) { sPoly(g, [Math.sin(a) * 1.4, -4.8 - Math.cos(a) * 1.4, Math.sin(a) * 3.5, -4.8 - Math.cos(a) * 3.5, Math.sin(a + .5) * 1.6, -4.8 - Math.cos(a + .5) * 1.6]); sFlat(g, '#f0b541', .3); } sEll(g, 0, -4.8, 2.3, 2.3); sTone(g, '#f0c75a', -7.1, -2.5, .45); }
+}
+const SICO = {
+  pot(g, liq, cork) { sPoly(g, [4.9, .9, 7.1, .9, 7.1, 2.4, 4.9, 2.4], .3); sTone(g, cork, .9, 2.4, .4); sPoly(g, [5, 2.3, 7, 2.3, 7, 4.4, 5, 4.4], .2); sFlat(g, '#e8f1fb', .4); sEll(g, 6, 7.6, 4, 3.7); sFlat(g, '#e8f1fb', .5); g.save(); sEll(g, 6, 7.6, 3.4, 3.1); g.clip(); const gr = g.createLinearGradient(0, 5.4, 0, 11); gr.addColorStop(0, shade(liq, 1.25)); gr.addColorStop(1, shade(liq, .8)); g.fillStyle = gr; g.fillRect(2, 5.9, 8, 6); g.restore(); sGloss(g, 4.4, 6.6, .8, 1.3, .5, .75); },
+  fruit(g) { sLine(g, [6, 3.2, 6.6, 1.4], '#7a5230', .6); sBlob(g, [6.6, 1.8, 8.6, .6, 9.8, 2, 8, 3.2]); sTone(g, '#5fc46a', .6, 3.2, .4); sEll(g, 6, 7, 4.2, 4); sTone(g, '#ffd23f', 3, 11); sEll(g, 7.6, 8.4, 1.6, 1.5); g.fillStyle = rgba('#f08a3c', .5); g.fill(); sGloss(g, 4.4, 5.6, 1.1, .8, -.5, .7); },
+  scroll(g) { sPoly(g, [2.4, 2.4, 9.6, 2.4, 9.6, 9.6, 2.4, 9.6], .5); sTone(g, '#f4ead2', 2.4, 9.6); for (const y of [4.6, 6, 7.4]) sLine(g, [3.8, y, 8.2 - (y > 7 ? 1.6 : 0), y], '#a59a80', .35); for (const y of [2, 10]) { sPoly(g, [1.4, y - 1, 10.6, y - 1, 10.6, y + 1, 1.4, y + 1], .9); sTone(g, '#d9c8a0', y - 1, y + 1, .45); } sEll(g, 8.4, 8.6, 1.1, 1.1); sFlat(g, '#e5484d', .3); },
+  ring(g) { g.beginPath(); g.ellipse(6, 7.6, 3.5, 3.1, 0, 0, 6.2832); g.strokeStyle = ink('#f0b541'); g.lineWidth = 2; g.stroke(); g.strokeStyle = '#f0c75a'; g.lineWidth = 1.2; g.stroke(); sPoly(g, [4.4, 3.6, 6, 1.6, 7.6, 3.6, 6, 5.2], .3); sTone(g, '#59d0ff', 1.6, 5.2, .4); sGloss(g, 5.5, 2.9, .5, .4, 0, .8); },
+  amulet(g) { g.beginPath(); g.arc(6, 2.2, 3.9, .25, 2.9); g.strokeStyle = ink('#f0b541'); g.lineWidth = 1.2; g.stroke(); g.strokeStyle = '#f0c75a'; g.lineWidth = .6; g.stroke(); sEll(g, 6, 8, 2.9, 2.9); sTone(g, '#f0c75a', 5.1, 10.9); sEll(g, 6, 8, 1.6, 1.6); sTone(g, '#e5484d', 6.4, 9.6, .35); sGloss(g, 5.4, 7.4, .5, .4, 0, .8); },
+  feather(g) { g.beginPath(); g.moveTo(2, 10.4); g.quadraticCurveTo(2.4, 4.4, 9.8, 1.4); g.quadraticCurveTo(10, 7.2, 3.6, 10); g.closePath(); sTone(g, '#f4ead2', 1.4, 10.4); sLine(g, [1.6, 10.8, 8.6, 2.8], '#a8926a', .4); for (const [x, y] of [[4.4, 7.4], [6, 5.6], [7.4, 4.2]]) sLine(g, [x, y, x + 1.6, y + .6], rgba('#a8926a', .6), .3); },
+  egg(g, c, sp) { g.beginPath(); g.moveTo(6, 1.4); g.bezierCurveTo(9.6, 1.4, 10.4, 7, 9.6, 8.6); g.bezierCurveTo(8.6, 11.2, 3.4, 11.2, 2.4, 8.6); g.bezierCurveTo(1.6, 7, 2.4, 1.4, 6, 1.4); g.closePath(); sTone(g, c, 1.4, 10.8); for (const [x, y, r] of [[4.4, 6.4, .9], [7.4, 4.6, .7], [7, 8.4, .8]]) { sEll(g, x, y, r, r); sFlat(g, sp); } sGloss(g, 4.4, 3.8, .9, 1.2, .4, .6); },
+  coin(g) { sEll(g, 6, 6, 4.4, 4.4); sTone(g, '#f0c75a', 1.6, 10.4); g.beginPath(); g.arc(6, 6, 3, 0, 6.2832); g.strokeStyle = rgba('#b0762a', .7); g.lineWidth = .45; g.stroke(); sLine(g, [6, 4.2, 6, 7.8], '#b0762a', .8); sGloss(g, 4.4, 4.2, 1, .6, -.6, .6); },
+  armor(g, a, b) { sPoly(g, [1.6, 2.6, 4.2, 1.6, 6, 3, 7.8, 1.6, 10.4, 2.6, 9.6, 5.2, 8.8, 5, 9, 10.6, 3, 10.6, 3.2, 5, 2.4, 5.2], .7); sTone(g, a, 1.6, 10.6); sPoly(g, [3.4, 7.4, 8.6, 7.4, 8.6, 8.6, 3.4, 8.6], .2); sFlat(g, b, .3); sLine(g, [6, 3.4, 6, 7.2], rgba(shade(a, .5), .6), .35); sGloss(g, 4.2, 4.4, .8, 1.2, .3, .4); },
+};
+const ICON_KEYS = ['potR', 'potR2', 'potR3', 'potB', 'potB2', 'fruit', 'scroll', 'ring', 'amulet', 'feather', 'egg_ember', 'egg_dew', 'egg_pebble', 'coin', 'w_sword', 'w_spear', 'w_bow', 'w_staff', 'w_mace', 'w_lance', 'a_heavy', 'a_light', 'a_robe'];
+function softIcon(k) {
+  const mk = fn => sprS(0, 0, 12, 12, fn);
+  const pots = { potR: ['#e5484d', '#8a5a2f'], potR2: ['#c7343f', '#f0b541'], potR3: ['#ff7a9a', '#f0b541'], potB: ['#4c8dff', '#8a5a2f'], potB2: ['#3f5fc0', '#f0b541'] };
+  if (pots[k]) return mk(g => SICO.pot(g, pots[k][0], pots[k][1]));
+  const eggs = { egg_ember: ['#ffb38a', '#e5484d'], egg_dew: ['#a8d8ff', '#4c8dff'], egg_pebble: ['#d2cde0', '#77718a'] };
+  if (eggs[k]) return mk(g => SICO.egg(g, eggs[k][0], eggs[k][1]));
+  const arm = { a_heavy: ['#aeb9c9', '#f0b541'], a_light: ['#96703f', '#4e9a63'], a_robe: ['#6a4fb0', '#f0b541'] };
+  if (arm[k]) return mk(g => SICO.armor(g, arm[k][0], arm[k][1]));
+  if (k.slice(0, 2) === 'w_') return mk(g => sIcoWeapon(g, k.slice(2)));
+  return SICO[k] ? mk(g => SICO[k](g)) : undefined;
+}
+const OBJ_KEYS = Object.keys(SOBJ).concat(['brazier', 'portal', 'portalR', 'cwall', 'kwall', 'cwallT', 'kwallT', 'house_shop', 'house_smith', 'house_inn', 'house_trainer', 'house_chief']);
+function softObj(k) {
+  const d = SOBJ[k]; if (d) return sprS(d[0][0], d[0][1], d[0][2], d[0][3], d[1]);
+  if (k === 'brazier') return [0, 1, 2].map(f => sprS(-9, -20, 9, 2, g => { sLimb(g, -2.8, 0, -1.2, -5, .8, '#4a4658'); sLimb(g, 2.8, 0, 1.2, -5, .8, '#4a4658'); sFlame(g, f, -7.4); sPoly(g, [-4.6, -8.6, 4.6, -8.6, 3.1, -4.8, -3.1, -4.8], .9); sTone(g, '#55506a', -8.6, -4.8); }));
+  if (k === 'portal') return [0, 1, 2].map(f => sprS(-13, -23, 13, 2, g => sPortal(g, f, '#7ad7ff', '#6a4fd0')));
+  if (k === 'portalR') return [0, 1, 2].map(f => sprS(-13, -23, 13, 2, g => sPortal(g, f, '#ff8a6a', '#8a1f3a')));
+  if (k === 'cwall' || k === 'kwall') return softWall(k, true);
+  if (k === 'cwallT' || k === 'kwallT') return softWall(k.slice(0, 5), false);
+  const hs = { house_shop: ['#c7563f', '#f1e6cc', 'shop'], house_smith: ['#5e6a80', '#e6dac0', 'smith'], house_inn: ['#4e8f6e', '#f1e6cc', 'inn'], house_trainer: ['#90403f', '#e6dac0', 'trainer'], house_chief: ['#6e54a0', '#f6ecd6', 'chief'] }[k];
+  if (hs) return sprS(-27, -55, 27, 3, g => sHouse(g, hs[0], hs[1], hs[2]));
+  return undefined;
+}
+function buildSoftSprites() {
+  const lazy = make => new Proxy({}, { get(t, k) { if (typeof k !== 'string') return undefined; if (!(k in t)) t[k] = make(k); return t[k]; } });
+  return { soft: 1, mon: lazy(softMon), pet: lazy(softPet), npc: lazy(softNpc), icon: lazy(softIcon), obj: lazy(softObj) };
+}
+
+/* ---------- 바닥: 타일 경계가 드러나지 않게 넓은 붓질로 겹쳐 칠한다 ---------- */
+const GS = 3;      // 바닥 텍스처 배율
+function bakeGroundSoft(m) {
+  const w = m.w, h = m.h, c = mkCanvas(w * 16 * GS, h * 16 * GS), g = c.getContext('2d'), th = m.theme, T = m.tiles;
+  g.scale(GS, GS); g.lineJoin = 'round'; g.lineCap = 'round';
+  const r = mulberry32(m.def.seed * 7 + 3), at = (x, y) => tileAt(m, x, y);
+  const baseSet = th.grass || th.cave || th.floor, isG = t => t === T_GRASS || t === T_GRASS2;
+  g.fillStyle = baseSet[0]; g.fillRect(0, 0, w * 16, h * 16);
+  const each = (type, fn) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (T[y * w + x] === type) fn(x, y, x * 16, y * 16); };
+  // 같은 지형끼리는 반듯하게 잇고, 바깥으로 드러난 모서리만 둥글린다. 드러난 변에는 붓 자국을 얹어 선이 살짝 울게 한다.
+  const pad = (px, py, gr, rad, col) => {
+    const x = px >> 4, y = py >> 4, t = T[y * w + x], L = at(x - 1, y) === t, Rt = at(x + 1, y) === t, U = at(x, y - 1) === t, D = at(x, y + 1) === t;
+    const x0 = px - (L ? .3 : gr), x1 = px + 16 + (Rt ? .3 : gr), y0 = py - (U ? .3 : gr), y1 = py + 16 + (D ? .3 : gr), tl = !L && !U, tr = !Rt && !U, br = !Rt && !D, bl = !L && !D;
+    g.beginPath(); g.moveTo(x0 + (tl ? rad : 0), y0);
+    g.lineTo(x1 - (tr ? rad : 0), y0); if (tr) g.quadraticCurveTo(x1, y0, x1, y0 + rad);
+    g.lineTo(x1, y1 - (br ? rad : 0)); if (br) g.quadraticCurveTo(x1, y1, x1 - rad, y1);
+    g.lineTo(x0 + (bl ? rad : 0), y1); if (bl) g.quadraticCurveTo(x0, y1, x0, y1 - rad);
+    g.lineTo(x0, y0 + (tl ? rad : 0)); if (tl) g.quadraticCurveTo(x0, y0, x0 + rad, y0);
+    g.closePath(); g.fillStyle = col; g.fill();
+    const bump = (cx, cy, hz) => { if (r() < .6) { const a = 2 + r() * 3.4, b = gr * .55 + r() * gr * .5; sEll(g, cx, cy, hz ? a : b, hz ? b : a); g.fill(); } };
+    if (!U) bump(px + 4 + r() * 8, y0 + .3, 1); if (!D) bump(px + 4 + r() * 8, y1 - .3, 1); if (!L) bump(x0 + .3, py + 4 + r() * 8, 0); if (!Rt) bump(x1 - .3, py + 4 + r() * 8, 0);
+  };
+  const mottle = (n, cols, a0, a1, r0, r1) => { for (let i = 0; i < n; i++) { const x = r() * w * 16, y = r() * h * 16, rad = r0 + r() * (r1 - r0); sGlow(g, x, y, rad, cols[Math.floor(r() * cols.length)], a0 + r() * (a1 - a0)); } };
+  // 풀밭의 얼룩
+  if (th.grass) {
+    mottle(Math.round(w * h / 2.2), [th.grass[1], th.grass[2], th.grass[2]], .12, .3, 9, 26);
+    each(T_GRASS2, (x, y, px, py) => sGlow(g, px + 8, py + 8, 15, th.grass2[1], .55));
+  } else mottle(Math.round(w * h / 2.6), [baseSet[1], baseSet[2]], .14, .32, 8, 22);
+  // 풀 포기와 꽃
+  if (th.grass) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (!isG(T[y * w + x])) continue;
+    const n = r() < .55 ? 1 + (r() < .3 ? 1 : 0) : 0;
+    for (let i = 0; i < n; i++) { const tx = x * 16 + 2 + r() * 12, ty = y * 16 + 4 + r() * 11, col = rgba(shade(th.grass[1], .86), .75); g.strokeStyle = col; g.lineWidth = .5; for (const d of [-1.3, 0, 1.3]) { g.beginPath(); g.moveTo(tx + d * .4, ty); g.quadraticCurveTo(tx + d * .6, ty - 1.8, tx + d * 1.1, ty - 2.6 - (d ? 0 : .8)); g.stroke(); } }
+    if (th.flowers && r() < .13) { const fx = x * 16 + 3 + r() * 10, fy = y * 16 + 3 + r() * 10, fc = ['#ffffff', '#ffd86a', '#ffa8c4', '#cfc0ff'][Math.floor(r() * 4)]; for (let k = 0; k < 5; k++) { sEll(g, fx + Math.cos(k * 1.257) * .9, fy + Math.sin(k * 1.257) * .9, .7, .7); g.fillStyle = fc; g.fill(); } sEll(g, fx, fy, .55, .55); g.fillStyle = '#f0b541'; g.fill(); }
+    else if (!th.flowers && r() < .05) { sEll(g, x * 16 + 3 + r() * 10, y * 16 + 4 + r() * 9, 1.6 + r(), .8 + r() * .4); g.fillStyle = rgba(shade(baseSet[1], .8), .5); g.fill(); }
+  }
+  // 길: 어두운 테두리를 넓게 깔고 그 위에 밝은 흙
+  if (th.path) {
+    each(T_PATH, (x, y, px, py) => pad(px, py, 2.2, 6.5, rgba(shade(th.path[1], .8), .9)));
+    each(T_PATH, (x, y, px, py) => pad(px, py, .9, 6, th.path[0]));
+    each(T_PATH, (x, y, px, py) => { sGlow(g, px + 3 + r() * 10, py + 3 + r() * 10, 5 + r() * 4, th.path[2], .3); for (let i = 0; i < 2; i++) if (r() < .6) { sEll(g, px + 2 + r() * 12, py + 2 + r() * 12, .6 + r() * .7, .4 + r() * .4, r() * 3); g.fillStyle = rgba(r() < .5 ? th.path[1] : th.path[2], .8); g.fill(); } });
+  }
+  // 돌바닥(마을 광장)
+  if (th.stone) {
+    each(T_STONE, (x, y, px, py) => pad(px, py, 1.4, 4, shade(th.stone[1], .82)));
+    each(T_STONE, (x, y, px, py) => {      // 줄마다 반 칸씩 어긋난 돌
+      for (let j = 0; j < 2; j++) {
+        const oy = py + j * 8 + .7, segs = ((y * 2 + j) & 1) ? [-4, 4, 12] : [0, 8];
+        for (const sx of segs) {
+          let a = px + sx + .7, b = px + sx + 8 - .7;
+          if (sx < 0) { if (at(x - 1, y) === T_STONE) continue; a = px + .7; }
+          if (sx > 8 && at(x + 1, y) !== T_STONE) b = px + 16 - .7;
+          const col = [th.stone[0], th.stone[2], shade(th.stone[0], .93), shade(th.stone[2], .95)][Math.floor(r() * 4)];
+          sPoly(g, [a, oy, b, oy, b, oy + 6.6, a, oy + 6.6], Math.min(2, (b - a) / 2.2)); g.fillStyle = col; g.fill(); g.fillStyle = 'rgba(255,255,255,.13)'; sEll(g, a + (b - a) * .36, oy + 2, (b - a) * .24, 1); g.fill();
+        }
+      }
+    });
+  }
+  // 동굴 바닥의 금과 자갈
+  if (th.cave) each(T_CAVE, (x, y, px, py) => { if (r() < .16) { const cx = px + 3 + r() * 8, cy = py + 3 + r() * 8; sLine(g, [cx, cy, cx + 2 + r() * 2, cy + 1.2, cx + 3 + r() * 2, cy + 3.4], rgba(shade(th.cave[1], .7), .7), .4); } if (r() < .3) { sEll(g, px + 2 + r() * 12, py + 2 + r() * 12, .9 + r(), .6 + r() * .5); g.fillStyle = rgba(th.cave[2], .7); g.fill(); } });
+  // 성채 바닥: 큰 석판
+  if (th.floor) each(T_FLOOR, (x, y, px, py) => {
+    sPoly(g, [px + .5, py + .5, px + 15.5, py + .5, px + 15.5, py + 15.5, px + .5, py + 15.5], 1.2); const gr = g.createLinearGradient(px, py, px + 16, py + 16); gr.addColorStop(0, shade(th.floor[2], .92)); gr.addColorStop(.5, th.floor[0]); gr.addColorStop(1, th.floor[1]); g.fillStyle = gr; g.fill();
+    g.strokeStyle = rgba('#14121f', .5); g.lineWidth = .5; g.stroke();
+    if (r() < .12) { const cx = px + 4 + r() * 6, cy = py + 4 + r() * 6; sLine(g, [cx, cy, cx + 2.4, cy + 1.4, cx + 2.8, cy + 3.6], rgba('#14121f', .5), .35); }
+  });
+  if (th.carpet) each(T_CARPET, (x, y, px, py) => {
+    g.fillStyle = th.carpet[0]; g.fillRect(px, py, 16, 16); sGlow(g, px + 8, py + 8, 9, shade(th.carpet[0], 1.25), .25);
+    g.fillStyle = th.carpet[2];
+    if (at(x - 1, y) !== T_CARPET) { g.fillRect(px + 1.2, py, 1, 16); g.fillStyle = th.carpet[1]; g.fillRect(px, py, .8, 16); g.fillStyle = th.carpet[2]; }
+    if (at(x + 1, y) !== T_CARPET) { g.fillRect(px + 13.8, py, 1, 16); g.fillStyle = th.carpet[1]; g.fillRect(px + 15.2, py, .8, 16); g.fillStyle = th.carpet[2]; }
+    if ((y & 1) === 0) { const cx = at(x - 1, y) !== T_CARPET ? px + 9 : px + 7; sPoly(g, [cx, py + 5.4, cx + 2.6, py + 8, cx, py + 10.6, cx - 2.6, py + 8]); g.fillStyle = rgba(th.carpet[2], .7); g.fill(); }
+  });
+  each(T_WOOD, (x, y, px, py) => { g.fillStyle = '#5a3d24'; g.fillRect(px, py, 16, 16); for (let i = 0; i < 4; i++) { sPoly(g, [px + .3, py + i * 4 + .3, px + 15.7, py + i * 4 + .3, px + 15.7, py + i * 4 + 3.7, px + .3, py + i * 4 + 3.7], .8); const gr = g.createLinearGradient(0, py + i * 4, 0, py + i * 4 + 4); gr.addColorStop(0, '#c08a55'); gr.addColorStop(1, '#96673c'); g.fillStyle = gr; g.fill(); } });
+  // 물: 젖은 기슭 → 물 → 얕은 가운데 → 반짝임
+  if (th.water) {
+    each(T_WATER, (x, y, px, py) => pad(px, py, 2.4, 6.5, rgba(mixHex(th.water[1], (th.path || th.grass)[1], .5), .95)));
+    each(T_WATER, (x, y, px, py) => pad(px, py, 1, 6, th.water[0]));
+    each(T_WATER, (x, y, px, py) => { sGlow(g, px + 8, py + 8, 10, th.water[2], .3); if (at(x, y - 1) !== T_WATER) { g.fillStyle = rgba(th.water[1], .55); g.fillRect(px - .5, py - .6, 17, 2.4); } });
+    each(T_WATER, (x, y, px, py) => { for (let i = 0; i < 2; i++) if (r() < .55) { const wx = px + 2 + r() * 9, wy = py + 4 + r() * 9; g.beginPath(); g.moveTo(wx, wy); g.quadraticCurveTo(wx + 1.6, wy - .9, wx + 3.2, wy); g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = .45; g.stroke(); } });
+  }
+  // 벽: 윗면은 반 칸 올려 이어 붙이고, 아래가 트인 곳에만 앞면을 세운다
+  if (m.wallKey) {
+    const key = m.wallKey, cw = WALLC[key];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (T[y * w + x] !== T_WALL) continue;
+      const v = m.wallVar[y * w + x] || 0; g.save(); g.translate(x * 16 + 8, y * 16 + 16); sWallTop(g, key, v % 2); if (at(x, y + 1) < 0) { g.fillStyle = cw[0]; g.fillRect(-8, -8, 16, 8); } else if (at(x, y + 1) !== T_WALL) sWallFront(g, key, v); g.restore();
+    }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {      // 윗면 가장자리 선
+      if (T[y * w + x] !== T_WALL) continue; const px = x * 16, py = y * 16 - 8;
+      if (at(x, y - 1) !== T_WALL && at(x, y - 1) >= 0) sLine(g, [px, py + .4, px + 16, py + .4], rgba(cw[2], .9), .9);
+      if (at(x - 1, y) !== T_WALL && at(x - 1, y) >= 0) sLine(g, [px + .3, py, px + .3, py + 16], rgba(cw[1], .8), .6);
+      if (at(x + 1, y) !== T_WALL && at(x + 1, y) >= 0) sLine(g, [px + 15.7, py, px + 15.7, py + 16], rgba(cw[1], .8), .6);
+    }
+  }
+  // 사물 그림자
+  g.fillStyle = 'rgba(22,14,44,.2)';
+  for (let y = 0; y < h; y++) for (const ob of m.objs[y]) {
+    const k = ob.k; if (k === m.wallKey || k === 'portal' || k === 'portalR' || k === 'bones' || k === 'mush' || k === 'reed') continue;
+    const rx = k.startsWith('house') ? 25 : (k.startsWith('tree') || k.startsWith('pine') ? 7 : (k === 'well' ? 8.5 : 5.6));
+    sEll(g, ob.x * 16 + 8, y * 16 + 15.4, rx, rx * .32); g.fill();
+  }
+  m.groundS = c;
+}
