@@ -4,7 +4,7 @@ const DX = [1, -1, 0, 0], DY = [0, 0, 1, -1];
 const PROJ_COL = { arrow: '#f4ead2', fire: '#ff8a3c', bolt: '#7ad7ff', holy: '#fff1a8', dark: '#b07aff', wisp: '#7fd4f5' };
 const W = {
   map: null, units: [], occ: null, danger: null, fx: [], proj: [], casts: [], texts: [], timers: [], respawns: [], parts: [], t: 0, frame: 0, mode: 'town',
-  ctrl: null, target: null, intent: null, pet: null, scn: null, auto: false, zoneKills: 0, eliteAt: 25, benchT: 0, grace: 0, potionCd: 0
+  ctrl: null, target: null, intent: null, pet: null, scn: null, auto: false, zoneKills: 0, eliteAt: 25, grace: 0, potionCd: 0
 };
 /* 타격감: 히트스톱·흔들림·줌은 여기 한곳에 모아 두고, 그리기 쪽이 읽어 쓴다 */
 const FEEL = { stop: 0, trauma: 0, slowT: 0, punch: 0, dark: 0, cut: null, calm: false, n: 0, log: null };
@@ -115,7 +115,7 @@ function mkUnit(o) {
 function applyCmdStats(u) {
   const c = u.c, st = calcStats(c), cl = CLASSES[c.cls];
   u.maxHp = st.maxHp; u.maxMp = st.maxMp; u.atk = st.atk; u.matk = st.matk; u.def = st.def; u.mdef = st.mdef; u.crit = st.crit; u.maxTick = st.maxTick;
-  u.range = cl.range; u.arm = cl.arm; u.dtype = cl.dtype; u.mvc = cl.mv; u.ac = ATK_COST; u.name = c.name; u.lv = c.lv; u.spr = cmdSprite(c.cls, c.tier);
+  u.range = cl.range; u.arm = cl.arm; u.dtype = cl.dtype; u.mvc = cl.mv; u.ac = ATK_COST; u.name = c.name; u.lv = c.lv; u.spr = cmdSprite(c.cls, c.tier, c.who);
   if (W.pet && W.pet.p.kind === 'pebble' && u === W.ctrl) u.def *= 1 + 0.1 * petStage(W.pet.p) + 0.004 * W.pet.p.lv;
   if (u.hp > u.maxHp) u.hp = u.maxHp; if (u.mp > u.maxMp) u.mp = u.maxMp;
 }
@@ -165,10 +165,9 @@ function enterMap(id, x, y) {
     const u = mkUnit({ side: 'npc', kind: 'npc', nid: n.id, name: NPCS[n.id].name, role: NPCS[n.id].role, isObj: !!n.obj, nobj: n.obj || null, spr: o ? { fr: [o], mode: 'one', h: o.h } : G.spr.npc[n.id] });
     place(u, n.x, n.y); W.units.push(u);
   }
-  if (W.mode === 'scn') s.cmd.forEach(c => { const st = calcStats(c); c.hp = st.maxHp; c.mp = st.maxMp; });
   if (!(s.cmd[s.active] && s.cmd[s.active].hp > 0)) {
     let i = s.cmd.findIndex(c => c.hp > 0);
-    if (i < 0) { s.cmd.forEach(c => { const st = calcStats(c); c.hp = Math.round(st.maxHp * 0.5); c.mp = Math.round(st.maxMp * 0.5); }); i = 0; }
+    if (i < 0) { s.cmd.forEach(c => { c.hp = 1; }); i = 0; }
     s.active = i;
   }
   const u = cmdUnit(s.active);
@@ -314,16 +313,16 @@ function gainExp(base, mlv) {
 }
 function addExp(c, e) {
   if (c.lv >= MAXLV) return;
-  c.exp += e; let up = false;
+  const st0 = calcStats(c); c.exp += e; let up = false;
   while (c.lv < MAXLV && c.exp >= expNeed(c.lv)) { c.exp -= expNeed(c.lv); c.lv++; c.sp += 3; up = true; }
   if (c.lv >= MAXLV) c.exp = 0;
-  if (up) onLevelUp(c);
+  if (up) onLevelUp(c, st0);
 }
-function onLevelUp(c) {
+function onLevelUp(c, st0) {      // 회복은 없다: 늘어난 한도만큼만 더해진다
   if (c.auto) autoAlloc(c);
   const u = W.units.find(x => x.kind === 'cmd' && x.c === c && !x.dead), st = calcStats(c);
-  if (u) { applyCmdStats(u); u.hp = u.maxHp; u.mp = u.maxMp; fx('levelup', u.x, u.y, { dur: 1.0, u }); floatText(u.x, u.y - 1.3, 'LEVEL UP!', 'lv', 0, { pop: 1 }); }
-  else if (c.hp > 0) { c.hp = st.maxHp; c.mp = st.maxMp; }
+  if (u) { applyCmdStats(u); u.hp += st.maxHp - st0.maxHp; u.mp += st.maxMp - st0.maxMp; fx('levelup', u.x, u.y, { dur: 1.0, u }); floatText(u.x, u.y - 1.3, 'LEVEL UP!', 'lv', 0, { pop: 1 }); }
+  else if (c.hp > 0) { c.hp += st.maxHp - st0.maxHp; c.mp += st.maxMp - st0.maxMp; }
   uiLog(c.name + ' 레벨 ' + c.lv + ' 달성!', 'good'); sfx('level'); hudDirty();
   if (c.tier < NT && c.lv === TIER_LV[c.tier]) uiLog(c.name + ' 전직 가능! 마을의 교관 한울을 찾아가세요.', 'gold');
   const s = G.s;
@@ -382,9 +381,9 @@ function defeat() {
   uiBanner('전멸…', '마을에서 정신을 차립니다'); G.paused++;
   setTimeout(() => {
     G.paused--; const s = G.s, loss = Math.floor(s.gold * 0.05); s.gold -= loss;
-    s.cmd.forEach(c => { const st = calcStats(c); c.hp = Math.round(st.maxHp * 0.5); c.mp = Math.round(st.maxMp * 0.5); });
+    s.cmd.forEach(c => { c.hp = 1; });
     W.units = []; W.auto = false;
-    fadeTo(() => { enterMap('town'); if (loss > 0) uiLog('골드 ' + loss + 'G를 잃었습니다.', 'bad'); saveGame(); });
+    fadeTo(() => { enterMap('town'); if (loss > 0) uiLog('골드 ' + loss + 'G를 잃었습니다.', 'bad'); uiLog('모두 만신창이입니다. 여관에서 쉬어 가세요.', 'tip'); saveGame(); });
   }, 1500);
 }
 
@@ -538,9 +537,9 @@ function fieldCtl(u) {
     if (!walkTo(u, it, (x, y) => cheb(x, y, n.x, n.y) <= 1, n.x, n.y) && !it.path) W.intent = null;
   }
 }
-function autoHunt(u) {      // 자동 사냥: 다친 데가 아물면 가장 가까운 몬스터에게 걸어간다
-  const s = G.s;
-  if (u.hp < u.maxHp * 0.6 || s.cmd.some((c, i) => i !== u.ci && c.hp > 0 && c.hp < calcStats(c).maxHp * 0.6)) return;
+function autoHunt(u) {      // 자동 사냥: 가장 가까운 몬스터에게 걸어간다. 지친 사람이 있으면 멈춘다
+  const s = G.s; syncCmd(u);
+  if (s.cmd.some(c => c.hp < calcStats(c).maxHp * 0.4)) { W.auto = false; hudDirty(); uiLog('지친 지휘관이 있어 자동 사냥을 멈췄습니다. 물약을 쓰거나 여관에서 쉬세요.', 'bad'); return; }
   let best = null, bd = 1e9;
   const top = Math.max(...s.cmd.map(c => c.lv));
   for (const m of W.units) { if (m.kind !== 'mon' || m.dead || m.lv > top + 4) continue; const d = cheb(u.x, u.y, m.x, m.y) + (m.d.elite ? 4 : 0) + (m.lv < top - 6 ? 40 : 0); if (d < bd) { bd = d; best = m; } }      // 너무 약한 놈은 멀리 돌아서라도 피한다
@@ -583,21 +582,22 @@ function monField(m, dt) {      // 필드의 몬스터: 어슬렁거리다가, �
 }
 
 /* ---------- 물약과 도구 ---------- */
-function usePotion(type, auto, unit) {
-  const u = unit || (B.on ? B.sel : W.ctrl), s = G.s; if (!u || u.dead) { if (!auto && B.on) uiDeny('먼저 지휘관을 고르세요'); return false; }
-  if (!B.on && !unit && W.potionCd > 0) return false;
-  const ids = type === 'hp' ? ['hp1', 'hp2', 'hp3'] : ['mp1', 'mp2'];
-  const cur = type === 'hp' ? u.hp : u.mp, max = type === 'hp' ? u.maxHp : u.maxMp;
-  if (cur >= max) { if (!auto) uiDeny(type === 'hp' ? '체력이 가득합니다' : '마력이 가득합니다'); return false; }
-  const miss = max - cur; let id = null;
-  for (const k of ids) { if ((s.inv[k] || 0) > 0) { id = k; if (Math.max(ITEMS[k][type], ITEMS[k].pct * max) >= Math.min(miss, max * 0.45)) break; } }
-  if (!id) { if (!auto) uiDeny(type === 'hp' ? '빨간 물약이 없습니다' : '파란 물약이 없습니다'); return false; }
-  return useItem(id, u, auto);
+function patient(k) {      // 필드에서 물약은 가장 지친 지휘관에게 간다
+  syncCmd(W.ctrl);
+  return G.s.cmd.map(c => ({ c, max: calcStats(c)[k === 'hp' ? 'maxHp' : 'maxMp'] })).sort((a, b) => a.c[k] / a.max - b.c[k] / b.max)[0];
 }
-function useItem(id, u, auto) {
-  const s = G.s, it = ITEMS[id]; u = u || (B.on ? B.sel : W.ctrl);
+function usePotion(k) {
+  const u = B.on ? B.sel : W.ctrl, s = G.s; if (!u || u.dead) { if (B.on) uiDeny('먼저 지휘관을 고르세요'); return false; }
+  if (!B.on && W.potionCd > 0) return false;
+  const p = B.on ? null : patient(k), max = p ? p.max : (k === 'hp' ? u.maxHp : u.maxMp), miss = max - (p ? p.c[k] : u[k]); let id = null;
+  if (miss <= 0) { uiDeny(k === 'hp' ? '체력이 가득합니다' : '마력이 가득합니다'); return false; }
+  for (const i of k === 'hp' ? ['hp1', 'hp2', 'hp3'] : ['mp1', 'mp2']) { if ((s.inv[i] || 0) > 0) { id = i; if (Math.max(ITEMS[i][k], ITEMS[i].pct * max) >= Math.min(miss, max * 0.45)) break; } }
+  if (!id) { uiDeny(k === 'hp' ? '빨간 물약이 없습니다' : '파란 물약이 없습니다'); return false; }
+  return useItem(id);
+}
+function useItem(id) {
+  const s = G.s, it = ITEMS[id], inB = B.on, u = inB ? B.sel : W.ctrl;
   if (!it || !(s.inv[id] > 0) || !u || u.dead) return false;
-  const inB = B.on;
   if (id === 'scroll') {
     if (W.mode === 'town') { uiDeny('이미 마을입니다'); return false; }
     if (inB) { uiDeny('전투 중에는 쓸 수 없습니다'); return false; }
@@ -605,15 +605,22 @@ function useItem(id, u, auto) {
   }
   if (inB) {
     if (B.phase !== 'player' || battleBusy() || u.side !== 'ally') return false;
-    if (u.tick < ITEM_TICK) { if (!auto) uiDeny('틱이 모자랍니다 (도구는 ' + ITEM_TICK + ')'); return false; }
+    if (u.tick < ITEM_TICK) { uiDeny('틱이 모자랍니다 (도구는 ' + ITEM_TICK + ')'); return false; }
   }
-  if (it.hp) { if (u.hp >= u.maxHp) { if (!auto) uiDeny('체력이 가득합니다'); return false; } healUnit(u, Math.max(it.hp, it.pct * u.maxHp)); }
-  else if (it.mp) { if (u.mp >= u.maxMp) { if (!auto) uiDeny('마력이 가득합니다'); return false; } const v = Math.round(Math.max(it.mp, it.pct * u.maxMp)); u.mp = Math.min(u.maxMp, u.mp + v); floatText(u.x, u.y - 0.7, '+' + v, 'mp'); }
-  else if (it.buff) {
+  const k = it.hp ? 'hp' : (it.mp ? 'mp' : null);
+  if (k) {
+    const p = inB ? null : patient(k), max = p ? p.max : (k === 'hp' ? u.maxHp : u.maxMp), cur = p ? p.c[k] : u[k], v = Math.round(Math.max(it[k], it.pct * max));
+    if (cur >= max) { uiDeny(k === 'hp' ? '체력이 가득합니다' : '마력이 가득합니다'); return false; }
+    if (p) {
+      p.c[k] = Math.min(max, cur + v); const me = p.c === u.c; if (me) u[k] = p.c[k];
+      floatText(u.x, u.y - 0.7, (me ? '' : p.c.name + ' ') + '+' + v, k === 'hp' ? 'heal' : 'mp'); fx('heal', u.x, u.y, { dur: 0.6, u });
+    } else if (k === 'hp') healUnit(u, v);
+    else { u.mp = Math.min(max, cur + v); floatText(u.x, u.y - 0.7, '+' + v, 'mp'); }
+  } else if (it.buff) {
     if (!inB) { uiDeny('전투 중에만 쓸 수 있습니다'); return false; }
     u.tick = Math.min(u.maxTick + 50, u.tick + 50 + ITEM_TICK); u.done = false; floatText(u.x, u.y - 1.1, '틱 +50', 'adv', 0); fxBuff(u, '#ffd23f');
   }
-  s.inv[id]--; if (inB) { u.tick -= ITEM_TICK; B.undo = null; bRefresh(); } else W.potionCd = 0.6;
+  s.inv[id]--; if (inB) { u.tick -= ITEM_TICK; B.undo = null; bRefresh(); } else W.potionCd = 0.25;
   sfx('heal'); hudDirty(); G.dirty = true; return true;
 }
 
@@ -771,6 +778,7 @@ function scnBegin(id) {
     const boss = put(sc.boss, 10, 3, 2);
     W.scn = { id, sc, boss, done: false, t: 0 };
     battleStart(null, { scn: true, rect: { x0: 2, y0: 2, x1: m.w - 3, y1: m.h - 3 }, title: '시나리오 · ' + sc.name, sub: '보스를 쓰러뜨리면 승리' });
+    const st = STORY.find(x => x.id === 'pre_' + id); if (st && !G.s.story[st.id]) storyPlay(st);      // 처음 마주한 보스와의 대화
     sfx('boss');
   }
 }
@@ -792,12 +800,12 @@ function scnEnd(win) {
 }
 function leaveScenario() {
   const s = G.s;
-  s.cmd.forEach(c => { const st = calcStats(c); c.hp = Math.max(c.hp, Math.round(st.maxHp * 0.5)); c.mp = Math.max(c.mp, Math.round(st.maxMp * 0.5)); });
+  s.cmd.forEach(c => { c.hp = Math.max(c.hp, 1); });
   W.units = []; W.scn = null; B.on = false; uiBattle(false);
   fadeTo(() => { enterMap('town'); saveGame(); });
 }
 
-/* ---------- 리젠·스폰·회복 ---------- */
+/* ---------- 리젠·스폰 ---------- */
 function spawnUpdate() {
   if (W.mode !== 'field' || B.on) return;
   for (let i = W.respawns.length - 1; i >= 0; i--) {
@@ -811,18 +819,6 @@ function spawnUpdate() {
     for (let k = 0; k < 80 && !p; k++) { const a = Math.random() * 6.283, d = 6 + Math.random() * 3, x = Math.round(c.x + Math.cos(a) * d), y = Math.round(c.y + Math.sin(a) * d); if (freeTile(x, y) && W.map.reach[y * W.map.w + x]) p = { x, y }; }
     if (p) { const e = spawnMon(el, -1, p); if (e) { uiBanner('강적 출현!', e.name + ' Lv.' + e.lv); sfx('boss'); fxPuff(p.x, p.y, '#ffd23f'); } }
   }
-}
-function regenUpdate(dt) {      // 전투 밖에서는 조금씩 아문다(마을에서는 금방)
-  const u = W.ctrl, s = G.s; if (!u || B.on) return;
-  const safe = W.map.safe, k = safe ? 0.1 : 0.022;
-  if (!u.dead) { if (u.hp < u.maxHp) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * k * dt); if (u.mp < u.maxMp) u.mp = Math.min(u.maxMp, u.mp + u.maxMp * k * dt); }
-  W.benchT += dt;
-  if (W.benchT >= 1) {
-    W.benchT = 0;
-    s.cmd.forEach((c, i) => { if (c.hp > 0 && i !== u.ci) { const st = calcStats(c); c.hp = Math.min(st.maxHp, Math.round(c.hp + st.maxHp * k)); c.mp = Math.min(st.maxMp, Math.round(c.mp + st.maxMp * k)); } });
-    hudDirty();
-  }
-  if (!u.dead && (s.opt.autoPot || W.auto) && W.potionCd <= 0 && !safe && u.hp < u.maxHp * 0.38) usePotion('hp', true);
 }
 function projUpdate(dt) {
   for (let i = W.proj.length - 1; i >= 0; i--) {
@@ -876,7 +872,7 @@ function worldUpdate(dt) {
     const c = W.ctrl; if (c && !c.dead) fieldCtl(c);
     if (W.mode === 'field' && !B.on) for (let i = 0; i < us.length && !B.on; i++) { const u = us[i]; if (u.kind === 'mon' && !u.dead) monField(u, sdt); }
   }
-  petFollow(dt); projUpdate(sdt); fxUpdate(sdt); spawnUpdate(); regenUpdate(dt);
+  petFollow(dt); projUpdate(sdt); fxUpdate(sdt); spawnUpdate();
   if (W.units.some(u => u.gone)) W.units = W.units.filter(u => !u.gone);
   if (W.target && (W.target.dead || W.target.gone)) setTarget(null);
 }

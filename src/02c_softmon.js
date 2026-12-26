@@ -183,9 +183,9 @@ function softMon(id) {
 }
 function softNpc(id) { return SNPC[id] ? softHumanoid(SNPC[id]) : undefined; }
 const _cmdSprS = {};
-function softCmd(cls, tier) {
-  const k = cls + tier;
-  if (!_cmdSprS[k]) { const o = cmdLook(cls, tier); _cmdSprS[k] = o.rider ? softRider(o) : softHumanoid(o); }
+function softCmd(cls, tier, who) {
+  const k = cls + tier + (who || '');
+  if (!_cmdSprS[k]) { const o = cmdLook(cls, tier, who); _cmdSprS[k] = o.rider ? softRider(o) : softHumanoid(o); }
   return _cmdSprS[k];
 }
 

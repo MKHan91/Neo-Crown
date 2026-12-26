@@ -199,7 +199,8 @@ function migrate(s) {
   if (!ZONES[s.map] || ZONES[s.map].scn) s.map = 'town';
   s.active = clamp(s.active | 0, 0, s.cmd.length - 1); s.gold = Math.max(0, Math.floor(+s.gold || 0)); s.play = Math.max(0, +s.play || 0); s.kills = Math.max(0, s.kills | 0);
   if (!s.q || typeof s.q.i !== 'number') s.q = { i: 0, n: 0 };
-  for (const k of ['opt', 'tips', 'flags', 'seen', 'inv', 'eggs']) if (!s[k] || typeof s[k] !== 'object') s[k] = d[k];
+  s.cmd[0].who = 'hero';
+  for (const k of ['opt', 'tips', 'flags', 'seen', 'inv', 'eggs', 'story']) if (!s[k] || typeof s[k] !== 'object') s[k] = d[k];
   for (const k in d.opt) if (s.opt[k] === undefined) s.opt[k] = d.opt[k];
   s.v = 2;
   return s;
@@ -277,9 +278,10 @@ async function cloudInit() {
 /* ---------- 게임 시작·종료 ---------- */
 function startGame(isNew) {
   while (UI.stack.length) { const M = UI.stack.pop(); M.wrap.remove(); }
+  storyHide();
   G.paused = 0; $('title').hidden = true; $('hud').hidden = false; G.started = true; G.saveT = 0; W.auto = false;
   resize(); enterMap(G.s.map || 'town', G.s.x, G.s.y); questCheck(); hudDirty();
-  if (isNew) uiIntro();
+  if (isNew) { W.grace = 0; storyCheck(); }
   saveGame(true, !isNew);
 }
 function newGame(name, cls) { G.s = freshSave(name, cls); G.fresh = !SAVE.ready; UI.cr = null; startGame(true); }
@@ -357,6 +359,7 @@ function bindInput() {
   const cv = R.cv;
   cv.addEventListener('pointerdown', e => {
     auInit(); if (!G.started) return;
+    B.endLeft = B.endMax;      // 화면에 손을 대면 저절로 넘어가는 시간을 다시 센다
     IN.down = true; IN.id = e.pointerId; IN.sx = IN.lx = e.clientX; IN.sy = IN.ly = e.clientY; IN.t0 = performance.now(); IN.hold = false; IN.holdT = 0; IN.drag = false;
     try { cv.setPointerCapture(e.pointerId); } catch (_) { }
     e.preventDefault();
@@ -373,11 +376,13 @@ function bindInput() {
   cv.addEventListener('pointercancel', () => { IN.down = false; IN.hold = false; });
   cv.addEventListener('contextmenu', e => e.preventDefault());
   $('evo').addEventListener('pointerdown', e => { evoClose(); e.preventDefault(); });
+  $('story').addEventListener('click', e => { auInit(); if (e.target.id === 'st-skip') storyEnd(); else storyNext(); });
   window.addEventListener('keydown', e => {
     const tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA') { if (e.key === 'Enter') e.target.blur(); return; }
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; auInit();
     if (EVO.on) { if (k === 'Enter' || k === ' ' || k === 'Escape') evoClose(); e.preventDefault(); return; }      // 전직 연출 중에는 넘기기만 받는다
+    if (STY.on) { if (k === 'Enter' || k === ' ' || k === 'ArrowRight') { if (!e.repeat) storyNext(); } else if (k === 'Escape') storyEnd(); e.preventDefault(); return; }
     if (k === 'Escape') { if (UI.stack.length) { if (!UI.stack[UI.stack.length - 1].o.noClose) closeModal(); } else if (B.on && B.mode === 'skill') bCancel(); else if (G.started) openMenu('cmd'); e.preventDefault(); return; }
     if (!G.started || UI.stack.length) return;
     if (k.startsWith('Arrow') || k === ' ' || k === 'Tab') e.preventDefault();
@@ -414,6 +419,7 @@ function frame(ts) {
     for (let i = 0, n = (G.speed || 1) * ((B.on || W.auto) && G.s.opt.fast ? 2 : 1); i < n; i++) worldUpdate(dt);
     G.s.play += dt; G.saveT += dt;
     if (G.saveT > 20) { G.saveT = 0; if (G.dirty) saveGame(); else cloudPush(false); }
+    if (!G.paused) storyCheck();
   } else IN.keys = {};
   render(); hudUpdate(dt);
   // 이 기기에서 버거우면(3초 넘게 초당 25장 아래) 해상도를 한 단계씩 낮춘다

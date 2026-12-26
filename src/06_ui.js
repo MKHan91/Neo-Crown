@@ -9,7 +9,7 @@ function iconEl(spr, scale) {
 }
 function gearIcon(g) { return iconEl(G.spr.icon[g.icon] || G.spr.icon.ring, 2); }
 function faceCanvas(c, css) {
-  const spec = cmdSprite(c.cls, c.tier), sp = spec.fr[0], cv = mkCanvas(96, 96), g = cv.getContext('2d');
+  const spec = cmdSprite(c.cls, c.tier, c.who), sp = spec.fr[0], cv = mkCanvas(96, 96), g = cv.getContext('2d');
   const f = spec.face, r = f[2] * 1.1; g.drawImage(sp.c, (sp.ax + f[0] - r) * SK, (sp.ay + f[1] - .8 - r) * SK, r * 2 * SK, r * 2 * SK, 0, 0, 96, 96);
   if (css) { cv.style.width = css + 'px'; cv.style.height = css + 'px'; cv.style.background = '#3a3560'; }
   return cv;
@@ -57,7 +57,7 @@ function hudRebuild() {
   const inB = B.on, my = inB && B.phase === 'player' && !W.auto;
   $('hud').classList.toggle('battle', inB);
   $('me-name').textContent = c.name; $('me-lv').textContent = 'Lv.' + c.lv + ' ' + tierName(c);
-  const fk = c.cls + c.tier; if (HUD.faceKey !== fk) { HUD.faceKey = fk; $('me-face').replaceChildren(faceCanvas(c)); }
+  const fk = c.cls + c.tier + c.who; if (HUD.faceKey !== fk) { HUD.faceKey = fk; $('me-face').replaceChildren(faceCanvas(c)); }
   $('exp-fill').style.width = (c.lv >= MAXLV ? 100 : Math.floor(c.exp / expNeed(c.lv) * 100)) + '%';
   $('gold').textContent = fmt(s.gold) + ' G';
   $('zone').textContent = W.map ? W.map.name + (W.map.def.lv ? ' · Lv.' + W.map.def.lv : '') : '';
@@ -81,7 +81,7 @@ function hudRebuild() {
   $('mp-n').textContent = (s.inv.mp1 || 0) + (s.inv.mp2 || 0);
   const ab = $('btn-auto'); ab.classList.toggle('on', W.auto); ab.textContent = inB ? (W.auto ? '자동 전투 중' : '자동 전투') : (W.auto ? '자동 사냥 중' : '자동 사냥');
   $('btn-undo').disabled = !(my && B.undo); $('btn-wait').disabled = !(my && B.sel && !B.sel.done); $('btn-end').disabled = !my; $('btn-flee').disabled = !my;
-  $('btn-end').classList.toggle('pulse', !!my && !allies().some(a => !a.done && a.tick >= ATK_COST));
+  $('btn-end').classList.toggle('pulse', !!my && !!B.endMax); $('btn-end').textContent = my && B.endMax ? '턴 종료 ' + Math.max(1, Math.ceil(B.endLeft)) : '턴 종료';
   $('turn').textContent = inB ? ((B.turn || 1) + '턴 · ' + (B.phase === 'enemy' ? '적 차례' : (W.auto ? '자동 전투' : (B.mode === 'skill' ? B.sk.name + (B.sk.tgt === 'enemy' ? ' · 대상을 누르세요' : ' · 한 번 더 누르면 시전') : '아군 차례')))) : '';
   const t = W.target, te = $('target');
   if (t && !t.dead && u && t.kind === 'mon') {
@@ -208,7 +208,7 @@ function tabCmd(M) {
   const unit = W.units.find(v => v.kind === 'cmd' && v.ci === i && !v.dead), hp = unit ? Math.ceil(unit.hp) : c.hp, mp = unit ? Math.floor(unit.mp) : c.mp;
   if (s.cmd.length > 1) frag.append(h('div', { class: 'cmds' }, s.cmd.map((cm, k) => h('button', { class: 'cmd-chip' + (k === i ? ' on' : ''), onclick: () => { UI.sel = k; M.refresh(); sfx('ui'); } },
     faceCanvas(cm, 32), h('span', null, cm.name, h('small', null, 'Lv.' + cm.lv + ' ' + tierName(cm)))))));
-  frag.append(h('div', { class: 'hero' }, h('div', { class: 'pic' }, iconEl(cmdSprite(c.cls, c.tier).fr[0], 2)), h('div', null,
+  frag.append(h('div', { class: 'hero' }, h('div', { class: 'pic' }, iconEl(cmdSprite(c.cls, c.tier, c.who).fr[0], 2)), h('div', null,
     h('div', null, h('b', null, c.name), ' ', h('span', { class: 'tag' }, cl.name + ' · ' + ARM_FULL[cl.arm])),
     h('div', { class: 'small muted' }, 'Lv.' + c.lv + ' ' + cl.tiers[c.tier - 1] + (c.lv >= MAXLV ? ' · 최고 레벨' : ' · 다음 레벨까지 ' + fmt(expNeed(c.lv) - c.exp))),
     h('div', { class: 'mbar' }, h('i', { style: 'width:' + (c.lv >= MAXLV ? 100 : Math.floor(c.exp / expNeed(c.lv) * 100)) + '%' })),
@@ -252,7 +252,7 @@ function equipPicker(ci, slot, M) {
 function sellPrice(it) { const g = gearInfo(it.id); return Math.round(g.price * 0.35 * (1 + 0.2 * (it.plus || 0))); }
 function tabBag(M) {
   const s = G.s, frag = h('div', null);
-  frag.append(h('p', null, h('b', { class: 'gold' }, fmt(s.gold) + ' G'), h('span', { class: 'muted small' }, ' · 물약은 지금 조종하는 지휘관에게 씁니다')));
+  frag.append(h('p', null, h('b', { class: 'gold' }, fmt(s.gold) + ' G'), h('span', { class: 'muted small' }, ' · 물약은 가장 지친 지휘관에게 씁니다. 저절로 낫지는 않으니 여관도 들르세요')));
   frag.append(h('h3', null, '소모품'));
   let any = false;
   for (const id of ITEM_ORDER) {
@@ -314,7 +314,7 @@ function tabQuest() {
 }
 function helpBlock() {
   return h('div', null,
-    h('div', { class: 'keys' }, [['필드', '빈 땅 = 이동 · 몬스터 = 다가가 전투 · 사람 = 대화'], ['내 차례', '지휘관을 고르고 파란 칸 = 이동 · 적 = 공격'], ['스킬', '아래 단추를 누르고 대상을 누른다 (자기·주변 스킬은 한 번 더)'], ['턴 종료', '적이 움직인다. 붉은 칸은 다음 적 턴에 터진다'], ['방향키·WASD', '한 칸씩 이동'], ['1~5', '스킬'], ['Q E', '빨간 물약 · 파란 물약 (전투 중 틱 20)'], ['Tab', '다음 지휘관'], ['Enter', '턴 종료'], ['Z · X', '이동 되돌리기 · 대기'], ['F', '자동'], ['M · Esc', '메뉴 열기 · 닫기']]
+    h('div', { class: 'keys' }, [['필드', '빈 땅 = 이동 · 몬스터 = 다가가 전투 · 사람 = 대화'], ['내 차례', '지휘관을 고르고 파란 칸 = 이동 · 적 = 공격'], ['스킬', '아래 단추를 누르고 대상을 누른다 (자기·주변 스킬은 한 번 더)'], ['턴 종료', '할 일이 끝나면 저절로 넘어간다(화면을 누르면 더 기다린다). 붉은 칸은 다음 적 턴에 터진다'], ['방향키·WASD', '한 칸씩 이동'], ['1~5', '스킬'], ['Q E', '빨간 물약 · 파란 물약 (전투 중 틱 20)'], ['Tab', '다음 지휘관'], ['Enter', '턴 종료'], ['Z · X', '이동 되돌리기 · 대기'], ['F', '자동'], ['M · Esc', '메뉴 열기 · 닫기']]
       .flatMap(([k, v]) => [h('kbd', null, k), h('span', { class: 'small' }, v)])),
     h('div', { class: 'note small' }, h('b', null, '틱 '), '지휘관마다 턴마다 틱 100쯤을 받아 나눠 씁니다. 이동은 한 칸에 15(기병 8, 마법사 20), 공격은 40, 스킬은 그보다 많이 듭니다.'),
     h('div', { class: 'tri' }, h('b', null, '검'), '▶', h('b', null, '창'), '▶', h('b', null, '기'), '▶', h('b', null, '검')),
@@ -327,7 +327,7 @@ function tabSys(M) {
     h('div', { class: 'm-foot', style: 'justify-content:flex-start;margin:0 0 6px' },
       h('button', { class: 'btn sm gold', onclick: () => { saveGame(true); M.refresh(); uiLog('저장했습니다.', 'good'); } }, '지금 저장'),
       W.mode === 'field' ? h('button', { class: 'btn sm', onclick: () => { if ((s.inv.scroll || 0) > 0) { closeModal(); useItem('scroll'); } else uiDeny('귀환 주문서가 없습니다'); } }, '마을로 귀환 (주문서 ' + (s.inv.scroll || 0) + ')') : null));
-  frag.append(h('h3', null, '소리와 편의'), tog('효과음', 'sfx'), tog('배경 음악', 'bgm', () => bgmPlay(W.map && W.map.def.bgm)), tog('필드에서 HP가 38% 아래면 물약 자동 사용', 'autoPot'), tog('타격 때 화면 흔들림', 'shake'), tog('타격 때 번쩍임', 'flash'), tog('전투 2배속', 'fast'));
+  frag.append(h('h3', null, '소리와 편의'), tog('효과음', 'sfx'), tog('배경 음악', 'bgm', () => bgmPlay(W.map && W.map.def.bgm)), tog('타격 때 화면 흔들림', 'shake'), tog('타격 때 번쩍임', 'flash'), tog('전투 2배속', 'fast'));
   frag.append(h('h3', null, '조작법'), helpBlock());
   // 공유·댓글 단추는 뷰어가 내어 줄 때만 그려진다. 그려졌을 때만 제목을 보여서 빈 칸이 남지 않게 한다
   const shareRow = h('div', { style: 'display:flex;gap:8px;align-items:center' }, h('claude-share'), h('claude-comment')), shareHead = h('h3', { hidden: true }, '공유');
@@ -351,7 +351,7 @@ function uiNpc(id) {
 function npcChief() {
   const q0 = curQuest(), first = q0 && q0.type === 'talk'; if (first) questEvent('talk', 'chief');
   const q = curQuest(), s = G.s, lines = [];
-  if (first) lines.push('어서 오게, 젊은 지휘관. 백 년째 해가 뜨지 않는 이 땅에서 틱의 맥박을 다룰 줄 아는 이는 이제 자네뿐일세.');
+  if (first) lines.push('신전의 아이가 정말로 용사를 데려왔구먼. 떨고 있나? 괜찮네. 백 년 동안 이 마을에서 안 떨어 본 사람은 없으니. 우선 가까운 초원부터 천천히 둘러보게.');
   else lines.push(s.flags.s4 ? '하늘을 보게. 자네가 되찾아 준 새벽일세.' : '검은 성채의 군주가 시간을 붙든 뒤로 밤이 끝나질 않네. 서두르지 말고, 한 턴 한 턴 틱을 아껴 쓰며 나아가게.');
   lines.push(q ? questNote(q) : '자네에게 더 맡길 일은 없네. 고맙네.');
   uiNotice(NPCS.chief.name, lines, '알겠습니다');
@@ -441,9 +441,8 @@ function doTierUp(i) {
 /* ---------- 전직 연출: 빛이 모여들고 → 번쩍 → 새 모습 ---------- */
 const EVO = { on: false, t: 0, raf: 0, last: 0, g: null, w: 0, h: 0, dpr: 1, A: null, B: null, parts: [], sparks: [], swapped: false, canClose: false, closing: false, calm: false, col: '#ffd23f', u: 6, up: 10 };
 const EVO_T1 = 1.15;      // 빛을 모으는 시간(초)
-function evoSprite(cls, tier, res) {
-  let sp; if (G.gfx === 'soft') sp = softBig(cmdLook(cls, tier), res); else { const f = cmdSprite(cls, tier).fr[0]; sp = { c: f.c, w: f.w, h: f.h, ax: f.ax, ay: f.ay }; }
-  const c = mkCanvas(sp.c.width, sp.c.height), g = c.getContext('2d'); g.drawImage(sp.c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height); sp.wh = c;
+function evoSprite(c0, tier, res) {
+  const sp = softBig(cmdLook(c0.cls, tier, c0.who), res), c = mkCanvas(sp.c.width, sp.c.height), g = c.getContext('2d'); g.drawImage(sp.c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height); sp.wh = c;
   return sp;
 }
 function evoSize() {
@@ -458,7 +457,7 @@ function evoStart(c, oldTier) {
   const m = Math.min(EVO.w, EVO.h), r = Math.random;
   const fit = Math.min(EVO.w * .62, EVO.h * (EVO.h < 480 ? .4 : .44));      // 가운데 그림이 차지할 높이
   EVO.u = pix ? Math.max(3, Math.round(fit / 30)) : clamp(fit / 38, 3.2, 13); EVO.up = (pix ? 9 : 11.5) + (rider ? 4 : 0);
-  EVO.A = evoSprite(c.cls, oldTier, EVO.u * EVO.dpr); EVO.B = evoSprite(c.cls, c.tier, EVO.u * EVO.dpr);
+  EVO.A = evoSprite(c, oldTier, EVO.u * EVO.dpr); EVO.B = evoSprite(c, c.tier, EVO.u * EVO.dpr);
   EVO.col = cmdLook(c.cls, c.tier).cloth || '#ffd23f';
   EVO.calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);      // 움직임 줄이기를 켠 사람에게는 번쩍임 없이 결과만
   EVO.parts = []; EVO.sparks = [];
@@ -614,7 +613,7 @@ function scnOpen(id) { const i = SCN_ORDER.indexOf(id); return i === 0 || !!G.s.
 function npcBoard() {
   openModal({
     title: NPCS.board.name, body: () => {
-      const s = G.s, frag = h('div', null, h('p', { class: 'small muted' }, '시나리오는 전장 전체에서 치르는 큰 전투입니다. 멀리 있는 무리는 다가가기 전까지 움직이지 않습니다. 출전할 때 모두 회복됩니다.'));
+      const s = G.s, frag = h('div', null, h('p', { class: 'small muted' }, '시나리오는 전장 전체에서 치르는 큰 전투입니다. 멀리 있는 무리는 다가가기 전까지 움직이지 않습니다. 떠나기 전에 여관에서 쉬고 물약을 챙기세요.'));
       SCN_ORDER.forEach(id => {
         const sc = SCN[id], open = scnOpen(id), done = !!s.flags[id];
         frag.append(rowEl(null, [sc.name + ' ', h('span', { class: 'small ' + (done ? 'good' : 'muted') }, done ? '클리어' : (open ? '도전 가능' : '잠김'))], '권장 Lv.' + sc.rec + ' · 보스 ' + MON[sc.boss].name + (done ? ' · 재도전 보상 30%' : ''),
@@ -634,6 +633,7 @@ function uiScnPrompt(id, blocked) {
       blocked ? h('p', { class: 'bad' }, '길이 막혀 있습니다. 이 시나리오를 클리어해야 지나갈 수 있습니다.') : null,
       h('p', null, sc.intro),
       h('div', { class: 'note small' }, '권장 Lv.' + sc.rec + ' · 우리 부대 ' + s.cmd.length + '명, 평균 Lv.' + avg + (avg < sc.rec - 2 ? ' · 조금 버거울 수 있습니다.' : '')),
+      s.cmd.some(c => c.hp < calcStats(c).maxHp * 0.9) ? h('p', { class: 'bad small' }, '지친 지휘관이 있습니다. 쉬거나 물약을 쓰고 가세요.') : null,
       h('div', { class: 'm-foot' }, h('button', { class: 'btn', onclick: () => closeModal() }, '돌아간다'), h('button', { class: 'btn gold', id: 'btn-sortie', onclick: () => { closeModal(); startScenario(id); } }, '출전한다')))
   });
 }
@@ -645,11 +645,11 @@ function uiScnResult(win, sn, first, gold, exp) {
       win ? h('div', { class: 'note' }, h('div', { class: 'gold' }, '골드 +' + fmt(gold) + ' · 전원 경험치 +' + fmt(exp)),
         (first && sc.reward.gear) ? h('div', null, '획득: ' + gearInfo(sc.reward.gear).name) : null,
         first ? h('div', { class: 'good' }, sc.open) : h('div', { class: 'small muted' }, '재도전 보상(30%)입니다.')) : null,
-      h('div', { class: 'm-foot' }, h('button', { class: 'btn gold', id: 'btn-scn-ok', onclick: () => { closeModal(); const fin = win && first && sc.final; leaveScenario(); if (fin) setTimeout(uiEnding, 900); } }, '마을로 돌아간다')))
+      h('div', { class: 'm-foot' }, h('button', { class: 'btn gold', id: 'btn-scn-ok', onclick: () => { closeModal(); leaveScenario(); } }, '마을로 돌아간다')))
   });
 }
 function uiEnding() {
-  uiNotice('새벽', ['칠흑의 군주가 쓰러지자, 백 년 동안 멈춰 있던 시간이 다시 흐르기 시작했습니다.', '해오름 마을의 지붕 위로 처음 보는 빛이 번집니다. 사람들은 그것을 새벽이라고 불렀습니다.',
+  uiNotice('새벽', ['백 년 동안 멈춰 있던 시간이 다시 흐르기 시작했습니다. 하지만 검은 성채 북동쪽에서, 심연으로 가는 문이 열렸습니다.',
     h('div', { class: 'note small' }, '플레이 ' + fmtTime(G.s.play) + ' · 처치 ' + fmt(G.s.kills) + ' · 「여명의 문장」을 얻었습니다. 모험은 계속할 수 있습니다.')], '계속 모험하기');
 }
 function npcWay() {
@@ -662,16 +662,12 @@ function npcWay() {
     }
   });
 }
-function uiIntro() {
-  uiNotice('긴 밤의 대륙', ['칠흑의 군주가 검은 성채에서 시간을 붙든 지 백 년. 해는 뜨지 않고, 사람들은 새벽이라는 말을 잊었습니다.',
-    '그러나 멈춘 시간 속에서도 맥박처럼 차오르는 힘이 남아 있었으니, 사람들은 그것을 「틱」이라 불렀습니다.',
-    '당신은 해오름 마을의 신참 지휘관입니다. 먼저 북쪽의 촌장을 찾아가세요.'], '눈을 뜬다');
-}
 function zoneTips(to) {
   const s = G.s; if (to === 'town' || ZONES[to].scn) return;
   if (!s.tips.battle) {
+    if (!s.story.first) return;      // 첫 필드 장면이 끝나면 다시 불린다
     s.tips.battle = 1;
-    uiNotice('전투 안내', [h('div', { class: 'keys' }, [['시작', '필드의 몬스터를 누르면 다가가서 전투가 벌어지고, 지휘관 모두가 나옵니다.'], ['내 차례', '지휘관을 고르고 파란 칸을 눌러 이동, 적을 눌러 공격합니다.'], ['TICK', '행동마다 틱이 줄어듭니다. 이동은 한 칸에 15, 공격은 40. 다 쓰면 「턴 종료」.'], ['붉은 칸', '적이 예고한 공격입니다. 다음 적 턴에 터지니 그 전에 벗어나세요.'], ['상성', '검 ▶ 창 ▶ 기 ▶ 검. 적 옆에 아군이 붙어 있으면 포위로 더 아픕니다.']]
+    uiNotice('전투 안내', [h('div', { class: 'keys' }, [['시작', '필드의 몬스터를 누르면 다가가서 전투가 벌어지고, 지휘관 모두가 나옵니다.'], ['내 차례', '지휘관을 고르고 파란 칸을 눌러 이동, 적을 눌러 공격합니다.'], ['TICK', '행동마다 틱이 줄어듭니다. 이동은 한 칸에 15, 공격은 40. 더 칠 적이 없으면 차례가 저절로 넘어갑니다.'], ['붉은 칸', '적이 예고한 공격입니다. 다음 적 턴에 터지니 그 전에 벗어나세요.'], ['상성', '검 ▶ 창 ▶ 기 ▶ 검. 적 옆에 아군이 붙어 있으면 포위로 더 아픕니다.']]
       .flatMap(([k, v]) => [h('kbd', null, k), h('span', null, v)])), h('p', { class: 'small muted', style: 'margin-top:8px' }, '적을 눌렀는데 닿지 않으면, 그 적이 다음 차례에 닿을 수 있는 칸이 붉게 보입니다.')], '알겠다');
   } else if (!s.tips[to]) { s.tips[to] = 1; uiLog(ZONES[to].name + ' · 권장 레벨 ' + ZONES[to].lv, 'tip'); }
 }
@@ -696,9 +692,9 @@ function paintTitleSoft() {      // 타이틀 그림: 새벽 하늘, 검은 성�
   for (const [x, y] of [[218.5, 154], [207, 170], [230, 176], [218.5, 172]]) { sGlow(g, x, y, 5, '#ff7a5a', .7); sPoly(g, [x - .9, y - 1.6, x + .9, y - 1.6, x + .9, y + 1.6, x - .9, y + 1.6], .6); g.fillStyle = '#ffb38a'; g.fill(); }
   hill(226, 5, .4, '#2a1c4a', '#191230'); hill(264, 6, 2.2, '#191230', '#0f0b20');
   for (let i = 0; i < 14; i++) { const x = r() * 320, y = 150 + r() * 90; sGlow(g, x, y, 2.6 + r() * 2, '#ffe9a0', .5); }
-  // 지휘관들
-  for (const [cls, tier, x] of [['arc', 7, 100], ['inf', 9, 130], ['cav', 6, 166], ['mage', 8, 204]]) {
-    const sp = softCmd(cls, tier).fr[0], y = 230 + Math.sin(x / 41 + .4) * 5;
+  // 이야기의 세 사람
+  for (const [cls, tier, x, who] of [['pike', 5, 116, 'kai'], ['priest', 8, 200, 'girl'], ['inf', 9, 158, 'hero']]) {
+    const sp = softCmd(cls, tier, who).fr[0], y = 230 + Math.sin(x / 41 + .4) * 5;
     sEll(g, x, y + .5, 12, 3.4); g.fillStyle = 'rgba(10,6,24,.45)'; g.fill();
     g.drawImage(sp.c, x - sp.ax * 2, y - sp.ay * 2, sp.w * 2, sp.h * 2);
   }
@@ -722,10 +718,10 @@ function openCreate() {
   if (!UI.cr) UI.cr = { cls: 'inf', name: '' };
   const st = UI.cr;
   openModal({
-    title: '지휘관 만들기', body: M => h('div', null,
-      h('div', { class: 'field' }, h('label', { for: 'cmd-name' }, '이름'), h('input', { id: 'cmd-name', type: 'text', maxlength: '8', placeholder: '지휘관', autocomplete: 'off', value: st.name, oninput: e => { st.name = e.target.value; } })),
-      h('h3', null, '병종 고르기'), classCards(st.cls, k => { st.cls = k; M.refresh(); }), classNote(st.cls),
-      h('p', { class: 'small muted' }, '나중에 부지휘관을 셋까지 영입해 다른 병종도 함께 키울 수 있습니다.'),
-      h('div', { class: 'm-foot' }, h('button', { class: 'btn gold', id: 'btn-start', onclick: () => { const nm = (st.name || '').trim().slice(0, 8) || '지휘관'; closeModal(); newGame(nm, st.cls); } }, '모험 시작')))
+    title: '주인공 정하기', body: M => h('div', null,
+      h('div', { class: 'field' }, h('label', { for: 'cmd-name' }, '이름 (성은 빼고)'), h('input', { id: 'cmd-name', type: 'text', maxlength: '8', placeholder: '한별', autocomplete: 'off', value: st.name, oninput: e => { st.name = e.target.value; } })),
+      h('p', { class: 'small muted' }, '열일곱 살, 고등학교 2학년. 겁이 많고 목소리가 작은 소년입니다.'), h('h3', null, '이세계에서 쥐게 될 무기'), classCards(st.cls, k => { st.cls = k; M.refresh(); }), classNote(st.cls),
+      h('p', { class: 'small muted' }, '이야기를 따라 동료 둘이 합류하고, 한 명은 직접 골라 영입할 수 있습니다.'),
+      h('div', { class: 'm-foot' }, h('button', { class: 'btn gold', id: 'btn-start', onclick: () => { const nm = (st.name || '').trim().slice(0, 8) || '한별'; closeModal(); newGame(nm, st.cls); } }, '모험 시작')))
   });
 }

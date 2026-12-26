@@ -244,9 +244,9 @@ function freshCmd(name, cls, lv) {
 }
 function freshSave(name, cls) {
   return {
-    v: 2, savedAt: Date.now(), play: 0, gold: 120, inv: { hp1: 5, mp1: 2 }, gear: [], cmd: [freshCmd(name, cls, 1)], active: 0,
+    v: 2, savedAt: Date.now(), play: 0, gold: 120, inv: { hp1: 5, mp1: 2 }, gear: [], cmd: [Object.assign(freshCmd(name, cls, 1), { who: 'hero' })], active: 0, story: {},
     pets: [], petActive: -1, egg: null, eggs: {}, q: { i: 0, n: 0 }, flags: {}, seen: { town: 1 }, kills: 0, map: 'town', x: 15, y: 13,
-    opt: { sfx: true, bgm: true, autoPot: true, shake: true, flash: true, fast: false }, tips: {}
+    opt: { sfx: true, bgm: true, shake: true, flash: true, fast: false }, tips: {}
   };
 }
 
@@ -403,7 +403,7 @@ const SCN = {
     name: '칠흑의 군주', map: 'scn4', rec: 86, boss: 'darklord',
     intro: '백 년의 밤을 붙든 자가 옥좌에서 기다린다. 틱의 맥박을 믿고, 새벽을 되찾아라.',
     packs: [[['dkS', 2], ['dkP', 2], ['dkA', 1]], [['dkR', 2], ['dkH', 2], ['dkA', 1]]], guards: [['dkS', 2], ['dkH', 1]],
-    reward: { gold: 40000, expK: 2, gear: 'c_dawn' }, open: '긴 밤이 끝나고, 대륙에 새벽이 찾아옵니다.', final: 1
+    reward: { gold: 40000, expK: 2, gear: 'c_dawn' }, open: '긴 밤이 끝나고, 대륙에 새벽이 찾아옵니다.'
   },
 };
 const SCN_ORDER = ['s1', 's2', 's3', 's4'];
@@ -413,8 +413,8 @@ const QUESTS = [
   { t: '촌장에게 인사', d: '해오름 마을 북쪽의 촌장 마루와 대화하기', type: 'talk', npc: 'chief', rw: { gold: 60, items: { hp1: 5 } } },
   { t: '초원 정리', d: '동쪽 문 너머 이슬 초원에서 몬스터 처치', type: 'kill', zone: 'meadow', n: 6, rw: { gold: 150, items: { hp1: 5 }, egg: 'ember' } },
   { t: '알 품기', d: '메뉴 ▸ 펫에서 알을 품고 전투로 부화시키기', type: 'pet', rw: { gold: 120, items: { mp1: 3 } } },
-  { t: '부지휘관 영입', d: '레벨 4가 되면 교관 한울에게서 부지휘관 영입', type: 'recruit', n: 2, rw: { gold: 200, items: { hp1: 5 } } },
-  { t: '첫 전직', d: '레벨 6이 되면 교관 한울에게서 전직', type: 'tier', n: 2, rw: { gold: 400, items: { hp2: 3, mp1: 3 } } },
+  { t: '첫 전직', d: '레벨 6이 되면 교관 한울에게서 전직', type: 'tier', n: 2, rw: { gold: 400, items: { hp1: 5, mp1: 3 } } },
+  { t: '숲의 비명', d: '초원 동쪽 속삭임 숲에서 들려온 소리 따라가기', type: 'recruit', n: 3, rw: { gold: 200, items: { hp2: 3 } } },
   { t: '숲의 위협', d: '초원 동쪽 속삭임 숲에서 몬스터 처치', type: 'kill', zone: 'forest', n: 15, rw: { gold: 700, items: { hp2: 5, fruit: 1 } } },
   { t: '족장 토벌', d: '시나리오 「숲의 족장」 클리어 (마을 게시판)', type: 'scn', id: 's1', rw: { gold: 800, items: { hp2: 5 } } },
   { t: '폐광 조사', d: '숲 북동쪽 잿빛 폐광에서 몬스터 처치', type: 'kill', zone: 'mine', n: 20, rw: { gold: 1800, items: { hp2: 8, mp2: 3 } } },

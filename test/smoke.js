@@ -1,7 +1,7 @@
 // 실제 페이지를 띄워 처음부터 눌러 보는 스모크 테스트: 타이틀 → 지휘관 만들기 → 마을 → 초원 → 손으로 치르는 전투 → 메뉴
 const { open } = require('./lib');
 (async () => {
-  const t = await open({ raw: true });
+  const t = await open({ story: true });
   const { page, step, shot, sleep, errors } = t;
   const tap = async (x, y) => { const p = await page.evaluate(([x, y]) => t2s(x, y), [x, y]); await page.touchscreen.tap(p[0], p[1]); };
   const waitFor = async (fn, ms, what, arg) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await page.evaluate(fn, arg)) return; await sleep(120); } throw new Error('timeout: ' + what); };
@@ -9,7 +9,7 @@ const { open } = require('./lib');
   await step('create', async () => { await page.click('#btn-new'); await sleep(250); await shot('02_create'); });
   await step('start', async () => {
     await page.fill('#cmd-name', '한명규'); await page.click('.card:nth-child(1)'); await page.click('#btn-start'); await sleep(500); await shot('03_intro');
-    await page.click('.modal .btn.gold'); await sleep(300); await shot('04_town');
+    await page.click('#st-skip'); await sleep(300); await shot('04_town');
   });
   await step('npc chief', async () => { await page.evaluate(() => uiNpc('chief')); await sleep(200); await page.click('.modal .btn.gold'); await sleep(200); });
   await step('walk in town (touch)', async () => {
@@ -17,7 +17,7 @@ const { open } = require('./lib');
     await tap(to[0], to[1]); await waitFor(([x, y]) => W.ctrl.x === x && W.ctrl.y === y && !W.ctrl.mv, 4000, 'arrive', to);
   });
   await step('to meadow', async () => {
-    await page.evaluate(() => travel('meadow')); await sleep(700); await shot('05_tips');
+    await page.evaluate(() => travel('meadow')); await sleep(1900); await page.click('#st-skip'); await sleep(250); await shot('05_tips');
     await page.click('.modal .btn.gold'); await sleep(300); await shot('06_meadow');
     const st = await page.evaluate(() => ({ map: W.map.id, mons: W.units.filter(u => u.kind === 'mon').length, mode: W.mode }));
     if (st.mons < 20) throw new Error('few monsters ' + JSON.stringify(st));
@@ -42,7 +42,7 @@ const { open } = require('./lib');
     if (b.pos[0] !== r.from[0] || b.tick !== r.tick) throw new Error('undo ' + JSON.stringify(b));
   });
   await step('attack by touching an enemy: every hit cue starts on the same frame', async () => {
-    const e = await page.evaluate(() => { const e = foes()[0]; window._hp0 = e.hp; window._n0 = FEEL.n; return [e.x, e.y]; });
+    const e = await page.evaluate(() => { const e = B.hl.now[0] || B.hl.move[0] || foes()[0]; window._hp0 = e.hp; window._n0 = FEEL.n; return [e.x, e.y]; });
     await tap(e[0], e[1]);
     await waitFor(() => FEEL.n > window._n0, 5000, 'hit'); await shot('09_hit');
     const L = await page.evaluate(() => Object.assign({ hp: foes().length ? foes()[0].hp : 0, hp0: window._hp0 }, FEEL.log));
@@ -60,6 +60,7 @@ const { open } = require('./lib');
     const s = await page.evaluate(() => { G.speed = 1; W.auto = false; return { cmds: W.units.filter(u => u.kind === 'cmd').length, kills: G.s.kills, lv: G.s.cmd[0].lv, hud: document.getElementById('hud').className, paused: G.paused }; });
     console.log('     ', JSON.stringify(s)); if (s.cmds !== 1 || s.kills < 1 || /battle/.test(s.hud)) throw new Error('after battle ' + JSON.stringify(s));
   });
+  await step('a scene follows the first win', async () => { await waitFor(() => STY.on && STY.sc.id === 'win1', 5000, 'win1'); await page.click('#st-skip'); });
   await step('menu tabs', async () => {
     await page.evaluate(() => { W.auto = false; W.intent = null; while (UI.stack.length) closeModal(); openMenu('cmd'); }); await sleep(250); await shot('12_menu_cmd');
     for (const [i, n] of [[2, 'bag'], [3, 'pet'], [4, 'quest'], [5, 'sys']]) { await page.click('.m-tabs .tab:nth-child(' + i + ')'); await sleep(200); await shot('12_menu_' + n); }

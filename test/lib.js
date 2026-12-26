@@ -20,9 +20,11 @@ async function open(opts) {
   });
   if (opts.init) await page.addInitScript(opts.init);      // 페이지가 뜨기 전에 돌릴 것 (예: 예전 저장 심기)
   await page.goto(URL); await sleep(900);
-  await page.evaluate(() => {
+  await page.evaluate((keepStory) => {
     // 화면을 그리지 않고 시뮬레이션만 빠르게 돌린다
     window.sim = (sec) => { const n = Math.round(sec / 0.05); let i = 0; for (; i < n; i++) { if (G.paused || !W.map || !G.started) break; worldUpdate(0.05); } return +(i * 0.05).toFixed(2); };
+    window.seenAll = s => { s.story = Object.fromEntries(STORY.map(x => [x.id, 1])); return s; };
+    if (!keepStory) { const f = freshSave; freshSave = (n, c) => seenAll(f(n, c)); }      // 이야기를 보는 테스트가 아니면 이미 본 것으로 친다
     window.dbgParty = (lv, classes, extra) => {
       const s = freshSave('한별', classes[0]);
       s.cmd = classes.map((c, i) => {
@@ -48,7 +50,7 @@ async function open(opts) {
     window.settle = (max) => { let t = 0; while (t < (max || 10) && B.on && (battleBusy() || B.phase !== 'player')) { const d = sim(0.1); if (!d) break; t += d; } return +t.toFixed(1); };
     window.go = (zone, x, y) => { W.units.forEach(syncCmd); enterMap(zone, x, y); return W.map.id; };
     window.snap = () => ({ map: W.map && W.map.id, mode: W.mode, lv: G.s.cmd.map(c => c.lv), hp: G.s.cmd.map(c => Math.round(c.hp)), ctrl: W.ctrl ? [W.ctrl.c.name, Math.round(W.ctrl.hp), W.ctrl.maxHp, Math.round(W.ctrl.tick)] : null, gold: G.s.gold, kills: G.s.kills, mons: W.units.filter(u => u.kind === 'mon' && !u.dead).length, paused: G.paused, modal: UI.stack.length ? UI.stack[UI.stack.length - 1].o.title : null });
-  });
+  }, !!opts.story);
   const shot = async n => { await page.screenshot({ path: path.join(OUT, n + '.png') }); };
   const step = async (name, fn) => { try { const r = await fn(); console.log('ok  ', name, r === undefined ? '' : JSON.stringify(r)); } catch (e) { console.log('FAIL', name, '\n    ', String(e.message).split('\n')[0]); errors.push('STEP ' + name + ': ' + e.message); } };
   const done = async () => { console.log(errors.length ? '\nERRORS(' + errors.length + '):\n' + errors.slice(0, 12).join('\n') : '\nno errors'); await browser.close(); };

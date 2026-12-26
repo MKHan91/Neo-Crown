@@ -60,7 +60,7 @@ const path = require('path');
     return await page.evaluate(() => {
       const out = {};
       dbgParty(40, ['inf', 'arc'], { pets: [{ kind: 'dew', lv: 7, exp: 0 }, { kind: 'pebble', lv: 12, exp: 0 }, { kind: 'ember', lv: 6, exp: 0 }], petActive: 0 }); go('mine'); W.auto = false;
-      fight(); settle(8); const u = allies().find(a => a.ci === 0); u.hp = Math.round(u.maxHp * .4); const h0 = u.hp;
+      fight(); settle(8); const u = allies().find(a => a.ci === 0); u.hp = Math.round(u.maxHp * .4); const h0 = u.hp; foes().forEach(e => { e.atk = 1; });
       bEndTurn(); settle(25); out.dew = [petName(W.pet.p), h0, Math.round(u.hp)];      // 다음 아군 턴이 시작되면 물결이가 채워 준다
       const f0 = G.s.inv.fruit, t0 = u.tick; bSelect(u); out.fruitInBattle = [useItem('fruit'), f0 - G.s.inv.fruit, u.tick - t0];
       bFlee(); const d1 = W.ctrl.def; G.s.petActive = 1; setupPet(); out.pebble = [petName(W.pet.p), Math.round(d1), Math.round(W.ctrl.def)];

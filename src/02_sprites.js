@@ -72,7 +72,12 @@ const CLASS_LOOK = {
     head: [[], ['circlet'], ['mitre'], ['mitre'], ['circlet', 'halo'], ['crown', 'halo']]
   },
 };
-function cmdLook(cls, tier) {
+const WHO_LOOK = {      // 이야기의 세 사람은 병종이 달라도 같은 얼굴이다
+  hero: { hair: '#2f2833', hairStyle: 'spiky', eye: '#7a5236' },
+  girl: { hair: '#f2b0c6', hairStyle: 'long', eye: '#8a5fd0', lash: 1 },
+  kai: { hair: '#dc6a2e', hairStyle: 'spiky', eye: '#3f8f5c' },
+};
+function cmdLook(cls, tier, who) {
   const t = clamp(tier | 0, 1, NT) - 1, L = CLASS_LOOK[cls] || CLASS_LOOK.inf, T = TIER_GEAR[t], ci = TIER_COL[t], at = a => a ? a[ci] : undefined;
   const o = {
     hair: L.hair, hairStyle: L.hairStyle, eye: L.eye, weapon: L.weapon, robe: L.robe, rider: L.rider, hero: 1, tier: t + 1,
@@ -86,6 +91,8 @@ function cmdLook(cls, tier) {
   if (L.rider) { o.barding = T.arm >= 4; o.capar = T.arm >= 3 ? at(L.saddle) : null; }
   if (t === 10) { o.metal = mixHex(o.metal, '#f0c040', .5); o.capeIn = '#ffd23f'; if (o.cape) o.cape = mixHex(o.cape, '#1a1430', .25); }      // 11단 레전드마스터: 금빛으로 물든 갑옷
   if (T.arm >= 6) { o.trim = '#f0c75a'; o.capeIn = '#f0c75a'; o.legs = '#d9d2bc'; }
+  Object.assign(o, WHO_LOOK[who]);
+  if (who === 'girl') o.head = o.head.map(k => k === 'mitre' ? 'circlet' : k).concat('ribbon');
   return o;
 }
-function cmdSprite(cls, tier) { return softCmd(cls, tier); }
+function cmdSprite(cls, tier, who) { return softCmd(cls, tier, who); }

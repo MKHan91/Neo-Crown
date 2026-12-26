@@ -2,7 +2,7 @@
 # 조각 파일을 그대로 이어 붙여 한 장의 index.html 로 만든다 (압축·번들 없음)
 set -e
 cd "$(dirname "$0")"
-cat src/01_core.js src/02_sprites.js src/02b_softkit.js src/02c_softmon.js src/02d_softobj.js src/03_maps.js src/04_engine.js src/04b_battle.js src/05_render.js src/06_ui.js src/07_main.js > build/game.js
+cat src/01_core.js src/02_sprites.js src/02b_softkit.js src/02c_softmon.js src/02d_softobj.js src/03_maps.js src/04_engine.js src/04b_battle.js src/05_render.js src/06_ui.js src/06b_story.js src/07_main.js > build/game.js
 { cat src/head.html; echo '<script>'; cat build/game.js; echo '</script>'; echo '</body>'; echo '</html>'; } > build/index.html
 node --check build/game.js
 wc -c build/index.html | awk '{print "index.html bytes:", $1}'
