@@ -360,6 +360,7 @@ function drawRider(g, o, st, i) {
 /* ---------- 동작 프레임: 처음 쓰일 때 한 장씩 굽는다 ---------- */
 const BX = { n: [-17, -36, 19, 4], a: [-26, -42, 31, 9], rn: [-20, -44, 24, 4], ra: [-23, -48, 34, 5] };
 function rigSprite(o, k) {
+  if (o.art) return artSprite(o.art, o.weapon, o.rider, o.wglow);
   k = k || 1; const cache = {}, R = o.rider, tall = (o.head || []).some(h => h === 'hat' || h === 'mitre' || h === 'halo' || h === 'crown' || h === 'horns');
   const sp = {
     rig: 1, n: RIG_N, mode: R ? 'ride' : 'walk', big: k > 1, h: (R ? 33 : (tall ? 28.5 : 25)) * k, face: R ? [0, -23.4 * k, 7.4 * k] : [1, -17 * k, 7.6 * k], bow: o.weapon === 'bow',
@@ -374,5 +375,6 @@ function rigSprite(o, k) {
   return sp;
 }
 function rigBig(o, res) {      // 전직 연출·대화 장면용 큰 그림
+  if (o.art) return sprS(-27, -o.art.h - 8, 27, 4, g => artDraw(g, o.art, artPose('idle', 0)), 1, res);
   const b = BX[o.rider ? 'rn' : 'n']; return sprS(b[0], b[1], b[2], b[3], g => { if (o.rider) drawRider(g, o, 'idle', 0); else drawRig(g, o, poseOf(o, 'idle', 0)); }, 1, res);
 }

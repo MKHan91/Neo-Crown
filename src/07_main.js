@@ -450,5 +450,6 @@ function boot(d) {
 {
   const hot = window.claude && window.claude.hot;
   try { if (hot && hot.snapshot) hot.snapshot(() => ({ save: (G.started && G.s) ? JSON.stringify(serialize()) : null })); } catch (e) { }
-  if (hot && hot.ready) hot.ready(boot); else boot((hot && hot.data) || {});
+  const start = d => artLoad().then(() => boot(d));
+  if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
 }
