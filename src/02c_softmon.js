@@ -149,12 +149,21 @@ const SMON = {
     else { g.beginPath(); g.moveTo(-6, -5.6); g.quadraticCurveTo(1, -3.4, 8, -5.7); g.strokeStyle = P.m; g.lineWidth = .6; g.stroke(); } sEll(g, .5, -7.6, .35, .3); sFlat(g, P.G); sEll(g, 1.9, -7.6, .35, .3); sFlat(g, P.G);
     if (P.crown) { g.save(); g.translate(1, -11.4); g.rotate(-.05); celPoly(g, [-3.6, 0, -4.8, -5.2, -2, -2.6, 0, -6.8, 2, -2.6, 4.8, -5.2, 3.6, 0], .2, GOLD, .45); celEll(g, 0, -1.4, .9, .9, '#e5484d', .3); g.restore(); for (const [x, a] of [[-7.8, -.7], [9, .5]]) { g.save(); g.translate(x, -7); g.rotate(a); cel(g, () => { g.beginPath(); g.moveTo(-1.4, 0); g.quadraticCurveTo(-1.8, -4, .6, -6.4); g.quadraticCurveTo(1.8, -3, 1.4, 0); g.closePath(); }, '#7fae66', .4); g.restore(); } }
   },
+  nox(g, P, A) {      // 밤을 먹는 자: 어둠의 덩이 한가운데 커다란 눈
+    const t = Math.sin(A.f), op = A.eye === 'shut' ? .08 : (A.eye === 'half' || A.eye === 'squint' ? .5 : 1), hit = A.hit || 0; sGlow(g, 0, -10, 17 + A.glow * 6, P.C, .5 + A.glow * .3);
+    for (let i = 0; i < 9; i++) { const a = i * .698 + .3, L = 9.5 + (i % 3) * 2.2 + Math.sin(A.f + i * 1.7) * 1.4 + hit * 3, x = Math.cos(a), y = Math.sin(a) * .9; g.beginPath(); g.moveTo(x * 5 - y * 2.4, -10 + y * 5 + x * 2.4); g.quadraticCurveTo(x * L * .8 - y * 3 * Math.sin(A.f + i), -10 + y * L * .8, x * L, -10 + y * L); g.quadraticCurveTo(x * L * .7, -10 + y * L * .7, x * 5 + y * 2.4, -10 + y * 5 - x * 2.4); g.closePath(); g.fillStyle = i % 2 ? P.b : P.B; g.fill(); g.strokeStyle = ink(P.b); g.lineWidth = .4; g.stroke(); }
+    celEll(g, 0, -10, 7.6 + A.glow, 7.2 + A.glow, P.b, .55); for (const [x, y, r] of [[-4.4, -13.4, 1], [4.6, -7.2, .8], [3.8, -14, .7]]) { sEll(g, x, y, r, r); g.fillStyle = '#ffffff'; g.fill(); sGlow(g, x, y, r * 3, P.C, .8); }
+    g.save(); g.beginPath(); g.moveTo(-6, -10); g.quadraticCurveTo(0, -10 - 8.4 * op, 6, -10); g.quadraticCurveTo(0, -10 + 8 * op, -6, -10); g.closePath(); g.fillStyle = '#fff3d8'; g.fill(); g.strokeStyle = '#120820'; g.lineWidth = .6; g.stroke(); g.clip(); sEll(g, .6 + hit, -10, 3.4, 3.7); g.fillStyle = P.r; g.fill(); sEll(g, .6 + hit, -10, 2.2, 3.4); g.fillStyle = mixHex(P.r, '#ffd23f', .6); g.fill(); sEll(g, .6 + hit, -10, .9 + .2 * t, 3.2); g.fillStyle = '#120820'; g.fill(); sEll(g, -.8, -12, .9, .7); g.fillStyle = '#ffffff'; g.fill(); g.restore();
+    celPoly(g, [-5, -16.4, -6.4, -21.4, -3, -18.8, 0, -23.6, 3, -18.8, 6.4, -21.4, 5, -16.4, 0, -17.4], .2, P.g, .5); sGlow(g, 0, -19.4, 3.6, P.r, .8); celEll(g, 0, -18.9, 1, 1.1, P.r, .3);
+  },
 };
 /* ---------- 몬스터 정의표: [그리는 함수, 팔레트, (안 씀), 모드, 영역, 높이, 배율] ---------- */
 const SBOX = { s: [-21, -31, 31, 5], w: [-27, -31, 27, 6] };
 const SMDEF = {
   blob: ['blob', { b: '#5fc46a', B: '#b6f2a8', m: '#2f6b3a' }, 1, 'two', 's', 13],
   kingblob: ['blob', { b: '#f2c14e', B: '#fff1b0', m: '#8a5a1a', crown: 1 }, 1, 'two', 's', 13, 2],
+  slimelord: ['blob', { b: '#f07a5a', B: '#ffd0b0', m: '#7a2a1a', crown: 1 }, 1, 'two', 's', 14, 3],
+  nox: ['nox', { b: '#2a1a4a', B: '#46307a', C: '#8a5aff', r: '#e5384a', g: '#6a5a9a' }, 2, 'fly', 's', 22, 2.3],
   rabbit: ['rabbit', { w: '#f6f1e8', p: '#f29bb0', y: '#f0b541' }, 1, 'two', 's', 18],
   acorn: ['acorn', { C: '#6b4423', c: '#8f5f33', n: '#e6c084' }, 1, 'two', 's', 15],
   bee: ['bee', { y: '#f7d046', k: '#2a2230' }, 2, 'fly', 's', 15],

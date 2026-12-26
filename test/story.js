@@ -45,5 +45,15 @@ const { open } = require('./lib');
     const r = await page.evaluate(() => ({ cmd: G.s.cmd.map(c => c.name + '/' + c.cls + '/Lv' + c.lv), who: G.s.cmd[0].who }));
     if (seen.join() !== 'pro,first,win1,tier2,kai,pre_s1,post_s1' || r.cmd.length !== 3 || r.who !== 'hero') throw new Error(JSON.stringify([seen, r])); return [seen, r];
   });
+  await step('companions: level 1, four go out, the bench earns nothing, EXP % and catching up', async () => {
+    const r = await page.evaluate(() => {
+      while (UI.stack.length) closeModal(); storyHide(); G.paused = 0; if (B.on) bFlee(); const s = G.s = freshSave('한별', 'inf'); s.story = Object.fromEntries(STORY.map(x => [x.id, 1])); s.cmd[0].lv = 60; s.cmd[0].tier = 7; autoAlloc(s.cmd[0]); W.units = []; startGame(false);
+      const o = {}; for (const w of ['girl', 'kai', 'fin', 'noa', 'leon', 'siel']) storyJoin(w); o.lv = s.cmd.slice(1).map(c => c.lv).join(''); o.cls = s.cmd.map(c => c.cls).join(); o.out = crew().map(c => c.who).join();
+      o.full = setBench(4, false); o.hero = setBench(0, true); o.swap = [setBench(3, true), setBench(4, false), crew().map(c => c.who).join()]; o.exp = [expPct({ lv: 1, exp: expNeed(1) * .999 }), expPct({ lv: 5, exp: expNeed(5) * .17254 }, 2), expPct({ lv: MAXLV, exp: 0 })];
+      go('marsh', 6, 20); const b0 = s.cmd[5].exp; let n = 0; while (s.cmd[1].lv < 35 && n < 70) { fight(); settle(8); foes().forEach(e => { e.hp = 1; }); W.auto = true; allies().forEach(a => { a.hp = a.maxHp = 9e6; }); let t = 0; while (B.on && t < 90) { t += sim(1) || 90; if (EVO.on) evoEnd(); EVO.wait = false; } while (UI.stack.length) closeModal(); if (EVO.on) evoEnd(); W.auto = false; W.grace = 0; G.paused = 0; s.gear = []; n++; if (!W.units.some(u => u.kind === 'mon' && !u.dead)) go('marsh', 6, 20); }
+      o.bench = s.cmd[5].exp === b0 && s.cmd[5].lv === 1; o.catchUp = [n, s.cmd[1].lv]; return o;
+    });
+    if (r.lv !== '111111' || r.out !== 'hero,girl,kai,fin' || r.full || r.hero || r.swap.join() !== 'true,true,hero,girl,kai,noa' || r.exp.join() !== '99,17.25,100' || !r.bench || r.catchUp[1] < 30) throw new Error(JSON.stringify(r)); return r;
+  });
   await T.done();
 })();

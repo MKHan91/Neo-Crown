@@ -1,4 +1,4 @@
-// 스킬 점검: 여섯 병종의 스킬 73개를 하나씩 실제 전투에서 써서 표에 적힌 효과가 나는지, 상태 이상·보조 효과의 규칙, 다섯 칸 장착: node test/skills.js
+// 스킬 점검: 여섯 병종의 액티브 스킬 133개와 변환형을 하나씩 실제 전투에서 써서 표에 적힌 효과가 나는지, 상태 이상·보조 효과의 규칙, 스킬 레벨·포인트·아홉 칸 장착, 평타와 자동 전투 비율: node test/skills.js
 const { open } = require('./lib');
 (async () => {
   const T = await open(), { page, shot, step, sleep } = T;
@@ -9,13 +9,13 @@ const { open } = require('./lib');
       const r = B.rect, m = W.map; W.casts.slice().forEach(endCast);
       foes().slice(spots.length).forEach(e => { freeOcc(e); e.gone = true; }); W.units = W.units.filter(x => !x.gone);
       while (foes().length < spots.length) { const p = nearFree(u.x, u.y, 8, r), e = monUnit('dkS' in MON ? 'dkS' : Object.keys(MON).find(k => !MON[k].boss && !MON[k].elite && !MON[k].fly), 78); place(e, p.x, p.y); e.ai.home = { x: p.x, y: p.y }; W.units.push(e); }
-      const cx = r.x0 + 4, cy = r.y0 + 4; for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) m.solid[y * m.w + x] = 0;
+      const cx = r.x0 + 4, cy = r.y0 + 4; for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) { m.solid[y * m.w + x] = 0; if (m.reach) m.reach[y * m.w + x] = 1; }
       const all = [u].concat(foes(), allies().filter(a => a !== u)); all.forEach(freeOcc); place(u, cx, cy); foes().forEach((e, i) => place(e, cx + spots[i][0], cy + spots[i][1])); allies().filter(a => a !== u).forEach((a, i) => place(a, cx - 2, cy + i));
       foes().forEach(e => { Object.assign(e, { maxHp: 9e5, hp: 9e5, buffs: {}, dot: {}, tickLoss: 0, undead: false, fly: false, sleep: false }); }); allies().forEach(a => { Object.assign(a, { hp: Math.round(a.maxHp / 2), buffs: {}, done: false, tick: a.maxTick, chg: 0 }); });
       u.mp = u.maxMp; u.cd = {}; u.crit = 0; W.fx = []; bSelect(u);
     };
     window.cast = (u, sk, t) => { u.act = null; bCast(u, sk, t); let w = 0; while (w < 8 && battleBusy()) w += sim(0.05); };
-    window.skill = id => CLASSES[Object.keys(CLASSES).find(k => CLASSES[k].skills.some(s => s.id === id))].skills.find(s => s.id === id);
+    window.raw = id => CLASSES[Object.keys(CLASSES).find(k => CLASSES[k].skills.some(s => s.id === id))].skills.find(s => s.id === id); window.skill = id => skForm(raw(id), 1);
   });
 
   await step('every skill does what its table says', async () => {
@@ -23,28 +23,29 @@ const { open } = require('./lib');
     for (const cls of ['inf', 'pike', 'cav', 'arc', 'mage', 'priest']) {
       const r = await page.evaluate(cls => {
         const u = arena(cls, 110), bad = [], ok = [];
-        for (const sk of CLASSES[cls].skills) {
-          stage(u, [[1, 0], [2, 0], [1, 1]].concat(sk.back ? [] : [[-1, 0]])); const [a, b] = foes(), hp = foes().map(e => e.hp), ally = allies().reduce((s, x) => s + x.hp, 0), tk = u.tick, mp = u.mp, x = u.x, y = u.y;
+        for (const sk of CLASSES[cls].skills.filter(b => b.br !== 'p').flatMap(b => [skForm(b, 1)].concat(b.alt ? [skForm(b, b.max, 1)] : []))) {
+          stage(u, (sk.push && sk.tgt === 'enemy' && !sk.line ? [[1, 0], [1, 1]] : [[1, 0], [2, 0], [1, 1]]).concat(sk.back ? [] : [[-1, 0]])); const [a, b] = foes(), hp = foes().map(e => e.hp), ally = allies().reduce((s, x) => s + x.hp, 0), tk = u.tick, mp = u.mp, x = u.x, y = u.y;
           const t = sk.tgt === 'enemy' ? a : (sk.tgt === 'tile' ? { x: u.x - 3, y: u.y - 3 } : null), area = skillArea(u, sk, t).map(foeAt).filter(Boolean);
           const st0 = Math.random; if (sk.p) Math.random = () => .01 + st0() * .001; const h0 = afflict; const seen = {}; afflict = (d, k, n, m) => { (seen[k] = seen[k] || []).push(d); return h0(d, k, n, m); };
-          cast(u, sk, t); Math.random = st0; afflict = h0;
+          let drawn = 0; const seenFx = new Set(), upd = worldUpdate; worldUpdate = d => { upd(d); W.fx.concat(W.proj).forEach(f => seenFx.add(f)); }; W.fx.forEach(f => seenFx.add(f)); cast(u, sk, t); worldUpdate = upd; drawn = seenFx.size; Math.random = st0; afflict = h0;
           const lost = foes().filter(e => e.hp < 9e5);
-          if (tk - u.tick !== sk.cost && sk.id !== 'quick') bad.push(sk.name + ' tick ' + (tk - u.tick)); if (mp - u.mp !== sk.mp) bad.push(sk.name + ' mp ' + (mp - u.mp));
+          if (tk - u.tick !== sk.cost && sk.id !== 'quick') bad.push(sk.name + ' tick ' + (tk - u.tick)); if (mp - u.mp !== sk.mp && sk.id !== 'h_sacrifice') bad.push(sk.name + ' mp ' + (mp - u.mp));
           if (sk.mult) {
             if (!area.length) bad.push(sk.name + ' covers nobody'); for (const e of area) if (e.hp >= 9e5) bad.push(sk.name + ' missed someone in its tiles');
-            for (const e of lost) if (!area.includes(e) && sk.id !== 'skycharge') bad.push(sk.name + ' hit outside its tiles');
+            for (const e of lost) if (!area.includes(e) && !/^(skycharge|[cm]_chain|a_multi)$/.test(sk.id)) bad.push(sk.name + ' hit outside its tiles');
             for (const k in sk.st) if (!seen[k]) bad.push(sk.name + ' never gives ' + k);
           }
           if (sk.buff && !u.buffs[sk.buff]) bad.push(sk.name + ' gave no buff'); if (sk.buff && !ST[sk.buff]) bad.push(sk.name + ' unknown buff'); if (sk.chg && u.chg !== sk.chg) bad.push(sk.name + ' charge');
           if (/^(heal|cure|sanctuary)$/.test(sk.id) && allies().reduce((s, x) => s + x.hp, 0) <= ally) bad.push(sk.name + ' healed nobody');
           if (sk.id === 'quick' && u.tick !== tk) bad.push('quick tick ' + u.tick); if (sk.id === 'teleport' && (u.x !== t.x || u.y !== t.y || unitAt(x, y))) bad.push('teleport');
-          if (sk.back && !(u.x < x)) bad.push(sk.name + ' did not step back'); if (sk.push && !(b.x > x + 2)) bad.push(sk.name + ' did not push'); if (sk.drain && a.tickLoss !== 50) bad.push(sk.name + ' drain ' + a.tickLoss); if (sk.pay && u.hp >= u.maxHp / 2) bad.push(sk.name + ' was free');
+          if (sk.back && !(u.x < x)) bad.push(sk.name + ' did not step back'); if (sk.push && !(b.x > x + 2 || a.x > x + 1)) bad.push(sk.name + ' did not push'); if (sk.drain && a.tickLoss !== 50) bad.push(sk.name + ' drain ' + a.tickLoss); if (sk.pay && u.hp >= u.maxHp / 2) bad.push(sk.name + ' was free');
           if (!(sk.mv in ART_N)) bad.push(sk.name + ' motion'); if (/undefined|NaN/.test(sk.desc)) bad.push(sk.desc);
+          if (drawn < 3) bad.push(sk.name + ' draws only ' + drawn); if (sk.buff && sk.buff !== 'clone' && !AURA[sk.buff]) bad.push(sk.name + ' shows nothing on the body');      // 분신은 05_render 가 따로 그린다
           ok.push(sk.id);
         }
-        return { n: ok.length, bad };
+        return { n: new Set(ok).size, bad };
       }, cls);
-      if (r.bad.length || r.n !== (cls === 'priest' ? 13 : 12)) throw new Error(cls + ' ' + JSON.stringify(r)); out[cls] = r.n;
+      if (r.bad.length || r.n !== (cls === 'priest' ? 23 : 22)) throw new Error(cls + ' ' + JSON.stringify(r)); out[cls] = r.n;
     }
     return out;
   });
@@ -87,23 +88,38 @@ const { open } = require('./lib');
     if (JSON.stringify(r) !== JSON.stringify({ chain: [31, 8], range: [6, true], back: 4, cure: [false, true, false, true] })) throw new Error(JSON.stringify(r)); return r;
   });
 
-  await step('five slots: default, swap, save, broken save', async () => {
+  await step('levels, points, conversion, passives, nine slots, save', async () => {
     const r = await page.evaluate(() => {
-      const o = {}, ids = c => skLoad(c).map(s => s.id).join(); o.rec = CLASS_ORDER.filter(k => { const all = CLASSES[k].skills.map(s => s.id).sort().join(); return SK_REC[k].slice().sort().join() !== all; });
-      dbgParty(1, ['inf']); const c = G.s.cmd[0]; o.t1 = [ids(c), skSlots(c).map(s => s.tier).join()]; c.lv = 110; c.tier = 12; o.t12 = ids(c);
-      go('town'); UI.sel = 0; openMenu('cmd'); return o;
+      const o = {}; dbgParty(40, ['inf'], { raw: 1 }); const c = G.s.cmd[0], b = raw('smash'), n = raw('i_blow'), late = raw('i_storm'); o.pts = [skPts(c), skLv(c, b), skLv(c, n), skLv(c, late)];      // 라피스 계열은 저절로 1레벨, 구 계열은 0, 아직 안 열린 것은 0
+      const m1 = skOf(c, b).mult; for (let i = 0; i < 9; i++) skRaise(c, b); o.up = [skLv(c, b), skPts(c), +(skOf(c, b).mult / m1).toFixed(2), skRaise(c, late), skRaise(c, n), skPts(c)];
+      const P = freshCmd('창', 'pike', 40), tw = raw('twin'); P.tier = 5; P.sl = { twin: tw.max }; P.alt = { twin: 1 }; o.alt = [skOf(P, tw).name, skOf(P, tw).line]; P.sl.twin = 2; o.early = skOf(P, tw).name;
+      dbgParty(90, ['inf'], { raw: 1 }); const d = G.s.cmd[0], hp = calcStats(d).maxHp; d.sl = { [CLASSES.inf.skills.find(x => x.pas === 'hp').id]: 5 }; o.pas = calcStats(d).maxHp > hp * 1.05;
+      const old = JSON.parse(JSON.stringify(serialize())); Object.assign(old.cmd[0], { sl: { smash: 99, nope: 3, guard: 'x', i_storm: 2 }, alt: { nope: 1 } }); const q = migrate(old).cmd[0]; o.junk = [skLv(q, raw('smash')), skLv(q, raw('guard')), 'nope' in q.sl, 'nope' in (q.alt || {})];
+      const ids = c => skLoad(c).map(s => s.id); d.sk = ['i_storm', 'smash']; d.sl = { i_storm: 1 }; const a = ids(d), t = ids(migrate(JSON.parse(JSON.stringify(serialize()))).cmd[0]); d.sk = ['nope', 5, null, 'smash', 'smash']; const e = ids(d); d.sk = 'junk'; o.slots = [a.length, a[0], a[1], a.join() === t.join(), e[0], new Set(e).size === e.length, skLoad(d).length]; delete d.sk;
+      go('town'); UI.sel = 0; openMenu('tree'); o.nodes = document.querySelectorAll('.modal .node').length; return o;
     });
-    await sleep(200); await page.evaluate(() => { const h = [...document.querySelectorAll('.modal .m-body h3')].find(x => /스킬/.test(x.textContent)); h.scrollIntoView(); }); await sleep(200); await shot('60_skill_list');
-    await page.evaluate(() => { [...document.querySelectorAll('.modal .row')].find(x => /1단 · 파워 스매시/.test(x.textContent)).querySelector('button').click(); }); await sleep(200); await shot('61_skill_picker');
-    await page.evaluate(() => { [...document.querySelectorAll('.modal')].pop().querySelectorAll('.row button')[4].click(); }); await sleep(200);
-    const r2 = await page.evaluate(() => { const c = G.s.cmd[0], a = skLoad(c).map(s => s.id), s = migrate(JSON.parse(JSON.stringify(serialize()))), b = skLoad(s.cmd[0]).map(x => x.id); c.sk = ['nope', 5, null, 'smash', 'smash']; const d = skLoad(c).map(x => x.id); c.sk = 'junk'; const e = skLoad(c).length; delete c.sk; closeModal(); return { a, b, d, e }; });
-    if (r.rec.length || r.t1[0] !== 'smash' || r.t1[1] !== '1,2,3,4,5' || r2.a.length !== 5 || r2.a[4] !== 'smash' || !r.t12.includes('awake') || r2.a.join() !== r2.b.join() || r2.d.length !== 5 || r2.d[0] !== 'smash' || new Set(r2.d).size !== 5 || r2.e !== 5) throw new Error(JSON.stringify([r, r2]));
-    return [r, r2];
+    await sleep(200); await shot('60_skill_tree'); const p0 = await page.evaluate(() => { const c = G.s.cmd[0], p = skPts(c); document.querySelector('.node[data-id=smash]').click(); return p; }); await sleep(200); await shot('61_skill_detail'); await page.click('#btn-raise'); await sleep(100);
+    r.tap = await page.evaluate(p0 => { const c = G.s.cmd[0], o = [p0 - skPts(c), skLv(c, raw('smash'))]; while (UI.stack.length) closeModal(); return o; }, p0);
+    const want = { pts: [40, 1, 0, 0], up: [6, 35, 1.35, false, true, 34], alt: ['삼단 찌르기', 3], early: '이단 찌르기', pas: true, junk: [6, 1, false, false], slots: [9, 'i_storm', 'smash', true, 'smash', true, 9], nodes: 24, tap: [1, 2] };
+    if (JSON.stringify(r) !== JSON.stringify(want)) throw new Error(JSON.stringify(r)); return r;
+  });
+
+  await step('basic attack leads for weapon classes; the auto rate is kept', async () => {
+    const r = await page.evaluate(() => {
+      const o = { def: CLASS_ORDER.map(k => autoPct(freshCmd('x', k, 1))) }, share = (cls, ar) => {      // 회복·보조까지 포함한 스킬 비율: 넉넉한 마력으로 오래 때리게 한다
+        dbgParty(60, [cls, cls === 'priest' ? 'inf' : 'priest']); if (ar) G.s.cmd[0].ar = ar; go('citadel'); fight(); settle(20); let sk = 0, at = 0; const c0 = castSkill, b0 = basicAttack, me = u => u.side === 'ally' && u.ci === 0;
+        castSkill = (u, s, t) => { if (me(u) && s.mult) sk++; return c0(u, s, t); }; basicAttack = (u, t) => { if (me(u)) at++; return b0(u, t); }; W.auto = true;
+        for (let i = 0; i < 900 && B.on; i++) { for (const e of foes()) { e.hp = e.maxHp = 9e5; e.atk = e.matk = 1; } for (const a of allies()) { a.hp = a.maxHp; a.mp = a.maxMp; a.cd = {}; for (const k in a.buffs) a.buffs[k] = Math.max(a.buffs[k], 3); } sim(.2); }
+        castSkill = c0; basicAttack = b0; W.auto = false; bFlee(); return Math.round(sk / Math.max(1, sk + at) * 100);
+      };
+      o.inf = [10, 20, 30, 40, 50].map(v => share('inf', v)); o.mage = share('mage'); return o;
+    });
+    if (r.def.join() !== '20,20,20,20,50,50' || r.inf.some((v, i) => Math.abs(v - (i + 1) * 10) > 9) || Math.abs(r.mage - 50) > 10) throw new Error(JSON.stringify(r)); return r;
   });
 
   await step('teleport by touch', async () => {
     await page.evaluate(() => { const u = arena('mage', 110); G.s.cmd[0].sk = ['teleport']; stage(u, [[4, 4]]); B.cam.x = u.x + .5; B.cam.y = u.y + .5; hudDirty(); }); await sleep(500);
-    await page.evaluate(() => bSkill(0)); await sleep(250); await shot('62_teleport'); const p = await page.evaluate(() => { const u = B.sel; return t2s(u.x - 2, u.y - 1).concat(u.x - 2, u.y - 1); });
+    await page.evaluate(() => bSkill(skLoad(B.sel.c).findIndex(x => x.id === 'teleport'))); await sleep(250); await shot('62_teleport'); const p = await page.evaluate(() => { const u = B.sel; return t2s(u.x - 2, u.y - 1).concat(u.x - 2, u.y - 1); });
     await page.touchscreen.tap(p[0], p[1]); await sleep(1100); const at = await page.evaluate(() => { const u = allies().find(a => a.ci === 0); return [u.x, u.y]; });
     if (at[0] !== p[2] || at[1] !== p[3]) throw new Error(JSON.stringify([p, at])); return at;
   });

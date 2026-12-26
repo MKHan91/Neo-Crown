@@ -45,7 +45,7 @@ const { open } = require('./lib');
   await step('job change keeps grade, plus and rarity; story companions stay as they are', async () => {
     const r = await page.evaluate(() => {
       dbgParty(40, ['inf', 'priest'], { gold: 90000 }); const c = G.s.cmd[0]; G.s.cmd[1].who = 'girl'; c.eq.w = { id: 'w_sword_4', plus: 5, q: 2, op: [['atk', 5], ['str', 4], ['crit', .02]] }; c.eq.l = { id: 'c_str_4', plus: 1 }; const lv = c.lv, t = c.tier; changeClass(0, 'mage'); EVO.wait = false; if (EVO.on) evoEnd();
-      const o = { cls: c.cls, w: JSON.stringify(c.eq.w), wear: SLOTS.every(sl => !c.eq[sl] || canEquip(c, gearInfo(c.eq[sl].id))), l: c.eq.l.id, sp: c.sp, base: JSON.stringify(c.st) === JSON.stringify(CLASSES.mage.base), same: c.lv === lv && c.tier === t, sk: skLoad(c).every(s => CLASSES.mage.skills.includes(s)), unit: W.ctrl.range }; go('town'); UI.sel = 1; uiNpc('trainer'); o.girl = !document.querySelector('.modal .cards'); closeModal(); UI.sel = 0; return o;
+      const o = { cls: c.cls, w: JSON.stringify(c.eq.w), wear: SLOTS.every(sl => !c.eq[sl] || canEquip(c, gearInfo(c.eq[sl].id))), l: c.eq.l.id, sp: c.sp, base: JSON.stringify(c.st) === JSON.stringify(CLASSES.mage.base), same: c.lv === lv && c.tier === t, sk: skLoad(c).every(s => CLASSES.mage.skills.some(b => b.id === s.id)), unit: W.ctrl.range }; go('town'); UI.sel = 1; uiNpc('trainer'); o.girl = !document.querySelector('.modal .cards'); closeModal(); UI.sel = 0; return o;
     });
     if (r.cls !== 'mage' || r.w !== '{"id":"w_staff_4","plus":5,"q":2,"op":[["matk",5],["int",4],["crit",0.02]]}' || !r.wear || r.l !== 'c_str_4' || r.sp !== 117 || !r.base || !r.same || !r.sk || r.unit !== 4 || !r.girl) throw new Error(JSON.stringify(r)); return r;
   });

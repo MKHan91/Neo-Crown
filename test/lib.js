@@ -29,7 +29,7 @@ async function open(opts) {
     window.dbgParty = (lv, classes, extra) => {
       const s = freshSave('한별', classes[0]);
       s.cmd = classes.map((c, i) => {
-        const cm = freshCmd(['한별', '도윤', '서아', '지호'][i], c, lv); autoAlloc(cm);
+        const cm = freshCmd(['한별', '도윤', '서아', '지호'][i], c, lv); autoAlloc(cm); if (!(extra && extra.raw)) skAuto(cm);      // 스킬도 추천대로 찍은 부대
         const st = calcStats(cm); cm.hp = st.maxHp; cm.mp = st.maxMp; return cm;
       });
       s.gold = 50000; s.inv = { hp1: 30, hp2: 30, hp3: 30, mp1: 30, mp2: 30, scroll: 3, fruit: 3 };

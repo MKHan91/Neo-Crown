@@ -214,7 +214,7 @@ function buildCitadel(m, rng) {
   // 깃발 달린 벽
   for (let y = 1; y < h - 1; y++) for (let x = 3; x < w - 3; x += 4) { const i = y * w + x; if (m.tiles[i] === T_WALL && m.tiles[i + w] !== T_WALL && tileAt(m, x, y + 1) >= 0) m.wallVar[i] = 2; }
   for (let y = 0; y < h; y++) for (const ob of m.objs[y]) if (ob.k === 'kwall') ob.v = m.wallVar[y * w + ob.x];
-  if (m.id === 'abyss') setPortal(m, { x: 20, y: 33, to: 'citadel', tx: 33, ty: 5, label: '검은 성채' });
+  if (m.id === 'abyss') { setPortal(m, { x: 20, y: 33, to: 'citadel', tx: 33, ty: 5, label: '검은 성채' }); setPortal(m, { x: 20, y: 3, scn: 's5', label: '밤의 심장', red: 1 }); }
   else {
     setPortal(m, { x: 20, y: 33, to: 'marsh', tx: 43, ty: 20, label: '안개 습지' });
     setPortal(m, { x: 20, y: 3, scn: 's4', label: '옥좌의 문', red: 1 });
@@ -223,22 +223,23 @@ function buildCitadel(m, rng) {
 }
 /* ---------- 시나리오 전장 ---------- */
 function buildArena(m, rng) {
-  const w = m.w, h = m.h, th = m.def.theme;
+  const w = m.w, h = m.h, th = m.def.theme, hall = th === 'citadel' || th === 'abyss';
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = y * w + x, border = (x < 2 || y < 2 || x >= w - 2 || y >= h - 2);
-    if (th === 'mine' || th === 'citadel') {
+    if (th === 'mine' || hall) {
       if (border) { m.tiles[i] = T_WALL; m.solid[i] = 1; }
       else m.tiles[i] = th === 'mine' ? (rng() < 0.2 ? T_PATH : T_CAVE) : ((x >= 9 && x <= 11) ? T_CARPET : T_FLOOR);
     } else {
       m.tiles[i] = rng() < 0.3 ? T_GRASS2 : T_GRASS;
-      if (border) addObj(m, x, y, th === 'marsh' ? (rng() < 0.6 ? 'dead' : 'bushD') : (rng() < 0.6 ? 'treeD' : 'pine'), 1);
+      if (border && th === 'meadow') addObj(m, x, y, rng() < .6 ? 'tree' : 'tree2', 1);
+      else if (border) addObj(m, x, y, th === 'marsh' ? (rng() < 0.6 ? 'dead' : 'bushD') : (rng() < 0.6 ? 'treeD' : 'pine'), 1);
       else if (th === 'marsh' && ((x < 5 || x > 15) && (y < 6 || y > 12)) && rng() < 0.5) { m.tiles[i] = T_WATER; m.solid[i] = 1; }
     }
   }
-  const deco = { forest: 'rockD', mine: 'crystal', marsh: 'dead', citadel: 'pillar' }[th];
-  [[5, 7], [15, 7], [5, 12], [15, 12]].forEach(([x, y]) => { m.tiles[y * w + x] = (th === 'mine') ? T_CAVE : (th === 'citadel' ? T_FLOOR : T_GRASS); m.solid[y * w + x] = 0; addObj(m, x, y, deco, 1); if (th === 'mine') m.lights.push({ x, y, r: 4 }); });
-  if (th === 'citadel') [[7, 4], [13, 4], [7, 14], [13, 14]].forEach(([x, y]) => { addObj(m, x, y, 'brazier', 1, { anim: 2 }); m.lights.push({ x, y, r: 4 }); });
-  if (th === 'mine' || th === 'citadel') wallObjects(m, th === 'mine' ? 'cwall' : 'kwall', rng);
+  const deco = { meadow: 'rock', forest: 'rockD', mine: 'crystal', marsh: 'dead', citadel: 'pillar', abyss: 'crystalV' }[th];
+  [[5, 7], [15, 7], [5, 12], [15, 12]].forEach(([x, y]) => { m.tiles[y * w + x] = (th === 'mine') ? T_CAVE : (hall ? T_FLOOR : T_GRASS); m.solid[y * w + x] = 0; addObj(m, x, y, deco, 1); if (th === 'mine' || th === 'abyss') m.lights.push({ x, y, r: 4 }); });
+  if (hall) [[7, 4], [13, 4], [7, 14], [13, 14]].forEach(([x, y]) => { addObj(m, x, y, 'brazier', 1, { anim: 2 }); m.lights.push({ x, y, r: 4 }); });
+  if (th === 'mine' || hall) wallObjects(m, th === 'mine' ? 'cwall' : 'kwall', rng);
   m.entry = { x: 10, y: 15 };
 }
 
@@ -247,7 +248,7 @@ const MAP_BUILD = {
   meadow: (m, r) => buildField(m, r, {
     lakes: 2, lakeR: [2, 2.5], density: 0.05, border: [['tree', 3], ['tree2', 2], ['pine2', 1]], kinds: [['tree', 5], ['tree2', 3], ['bush', 3], ['rock', 2], ['stump', 1]],
     road: [[3, 18], [14, 15], [24, 20], [34, 16], [43, 18]],
-    portals: [{ x: 2, y: 18, to: 'town', tx: 26, ty: 12, label: '해오름 마을' }, { x: 43, y: 18, to: 'forest', label: '속삭임 숲' }]
+    portals: [{ x: 2, y: 18, to: 'town', tx: 26, ty: 12, label: '해오름 마을' }, { x: 43, y: 18, to: 'forest', need: 's0', label: '속삭임 숲' }]
   }),
   forest: (m, r) => buildField(m, r, {
     lakes: 2, lakeR: [1.8, 2], density: 0.13, border: [['treeD', 3], ['pine', 3]], kinds: [['treeD', 6], ['pine', 5], ['bushD', 2], ['rockD', 1], ['stump', 1]],
@@ -266,7 +267,7 @@ const MAP_BUILD = {
     portals: [{ x: 2, y: 20, to: 'mine', tx: 40, ty: 5, label: '잿빛 폐광' }, { x: 45, y: 20, to: 'citadel', need: 's3', label: '검은 성채' }]
   }),
   citadel: (m, r) => buildCitadel(m, r), abyss: (m, r) => buildCitadel(m, r),
-  scn1: buildArena, scn2: buildArena, scn3: buildArena, scn4: buildArena,
+  scn0: buildArena, scn5: buildArena, scn1: buildArena, scn2: buildArena, scn3: buildArena, scn4: buildArena,
 };
 
 function bakeGround(m) {

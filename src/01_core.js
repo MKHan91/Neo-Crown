@@ -94,8 +94,8 @@ const TIER_COMMON = ['그랜드마스터', '레전드마스터', '챌린저기�
 for (const k in CLASSES) CLASSES[k].tiers = CLASSES[k].tiers.concat(TIER_COMMON);
 function tierForLv(lv) { let t = 1; while (t < NT && lv >= TIER_LV[t]) t++; return t; }
 function tierName(c) { return CLASSES[c.cls].tiers[c.tier - 1]; }
-const RECRUIT_LV = [1, 4, 10, 18];          // n번째 지휘관을 영입할 수 있는 주지휘관 레벨
-const RECRUIT_FEE = [0, 200, 1200, 4000];
+const CREW = 4, ROSTER = 10, HIRE_LV = 10, HIRE_FEE = 1200;      // 함께 싸우는 수, 데리고 있을 수 있는 수, 직접 골라 영입하는 조건
+const crew = () => G.s.cmd.filter(c => !c.bench);      // 출전하는 사람들. 나머지는 마을에서 기다린다(경험치도 받지 않는다)
 
 /* ---------- 아이템 ---------- */
 const ITEMS = {
@@ -110,7 +110,7 @@ const ITEMS = {
 const ITEM_ORDER = ['hp1', 'hp2', 'hp3', 'mp1', 'mp2', 'fruit', 'scroll'];
 const ITEM_TICK = 20;      // 전투 중 물약 한 병에 드는 틱
 
-function skillPower(c) { return 1 + Math.max(0, c.tier - 3) * 0.07; }
+function skillPower(c) { return 1 + Math.max(0, c.tier - 3) * 0.045; }      // 단이 주는 몫. 나머지는 스킬 레벨이 맡는다
 function autoAlloc(c) {
   const rec = CLASSES[c.cls].rec;
   while (c.sp > 0) { c.st[rec[(c.ai || 0) % 3]]++; c.ai = ((c.ai || 0) + 1) % 3; c.sp--; }
@@ -125,7 +125,7 @@ function freshCmd(name, cls, lv) {      // 능력 포인트는 나눠 두지 않
 }
 function freshSave(name, cls) {
   return {
-    v: 3, savedAt: Date.now(), play: 0, gold: 120, inv: { hp1: 5, mp1: 2 }, gear: [], cmd: [Object.assign(freshCmd(name, cls, 1), { who: 'hero' })], active: 0, story: {},
+    v: 4, savedAt: Date.now(), play: 0, gold: 120, inv: { hp1: 5, mp1: 2 }, gear: [], cmd: [Object.assign(freshCmd(name, cls, 1), { who: 'hero' })], active: 0, story: {},
     pets: [], petActive: -1, egg: null, eggs: {}, q: { i: 0, n: 0 }, flags: {}, seen: { town: 1 }, kills: 0, map: 'town', x: 15, y: 13,
     opt: { sfx: true, bgm: true, shake: true, flash: true, fast: false }, tips: {}
   };
@@ -141,6 +141,13 @@ const MON = {
   leafsw: { name: '풀잎 검사', lv: 7, arm: 'S', spd: .34, int: 2.1, aggro: 3 },
   bee: { name: '꿀벌', lv: 9, arm: 'N', fly: 1, hp: .7, spd: .24, int: 1.7, aggro: 4 },
   kingblob: { name: '왕말랑이', lv: 11, arm: 'N', elite: 1, spd: .42, int: 2.2, aggro: 5, skills: [{ k: 'around', r: 1, mult: 1.7, wind: 1.0, cd: 6, name: '내려찍기' }] },
+  slimelord: {
+    name: '대왕 말랑이', lv: 11, arm: 'N', boss: 1, bossHp: 7, atk: .8, spd: .42, int: 2.2, aggro: 6, skills: [
+      { k: 'summon', mon: 'blob', n: 3, hpBelow: .7, once: 'a', wind: 1, name: '말랑이 부르기' },
+      { k: 'summon', mon: 'leafsw', n: 1, hpBelow: .35, once: 'b', wind: 1, name: '초원의 부름' },
+      { k: 'around', r: 2, mult: 1.4, wind: 1.1, cd: 8, name: '짓뭉개기' },
+      { k: 'charge', len: 4, mult: 1.4, wind: .9, cd: 7, name: '데굴데굴' }]
+  },
   // 속삭임 숲
   shroom: { name: '독버섯', lv: 12, arm: 'N', hp: 1.1, spd: .5, int: 2.4, skills: [{ k: 'around', r: 1, mult: 1.3, type: 'magic', wind: 1.1, cd: 7, name: '포자 폭발', slow: 2 }] },
   wolf: { name: '숲늑대', lv: 15, arm: 'R', spd: .24, int: 1.9, aggro: 5, skills: [SK_CHARGE(3, 1.4, 8)] },
@@ -211,6 +218,15 @@ const MON = {
   abA: { name: '심연 궁병', lv: 99, arm: 'A', range: 5, proj: 'arrow', hp: .85, spd: .34, int: 2.0, aggro: 5, fam: 'ab', look: 'dkA', tint: '#8a6cff', skills: [{ k: 'blast', range: 6, mult: 1.4, wind: 1.0, cd: 7, name: '화살 세례' }] },
   abH: { name: '심연 사제', lv: 102, arm: 'M', range: 4, dtype: 'magic', proj: 'dark', hp: .9, spd: .36, int: 2.3, aggro: 5, fam: 'ab', look: 'dkH', tint: '#8a6cff', skills: [{ k: 'heal', pct: .25, wind: 1.0, cd: 7, name: '심연의 치유' }] },
   abG: { name: '심연 가고일', lv: 105, arm: 'N', fly: 1, hp: 1.2, def: 1.2, spd: .24, int: 1.9, aggro: 5, look: 'garg', tint: '#8a6cff', skills: [SK_CHARGE(4, 1.5, 7, '급강하')] },
+  nox: {
+    name: '밤을 먹는 자 녹스', lv: 109, arm: 'M', boss: 1, bossHp: 24, atk: 1.2, fly: 1, range: 3, dtype: 'magic', proj: 'dark', spd: .34, int: 1.9, aggro: 8, skills: [
+      { k: 'summon', mon: 'abS', n: 2, hpBelow: .8, once: 'a', wind: 1, name: '밤의 군세' },
+      { k: 'summon', mon: 'abH', n: 2, hpBelow: .5, once: 'b', wind: 1, name: '밤의 군세' },
+      { k: 'summon', mon: 'abG', n: 2, hpBelow: .25, once: 'c', wind: 1, name: '밤의 군세' },
+      { k: 'multi', n: 4, range: 9, mult: 1.5, type: 'magic', wind: 1.3, cd: 6, name: '별을 삼키는 비' },
+      { k: 'ring', r0: 2, r1: 4, mult: 1.6, type: 'magic', wind: 1.2, cd: 9, name: '빛이 꺼지는 고리', drain: 1 },
+      { k: 'cross', r: 5, mult: 1.8, type: 'magic', wind: 1.2, cd: 7, name: '밤의 십자' }]
+  },
   abcap: { name: '심연 근위대장', lv: 108, arm: 'S', elite: 1, spd: .28, int: 1.8, aggro: 6, look: 'dkcap', tint: '#8a6cff', skills: [{ k: 'around', r: 1, mult: 1.6, wind: .9, cd: 6, name: '회전 참격' }, { k: 'cross', r: 4, mult: 1.7, type: 'magic', wind: 1.2, cd: 8, name: '심연의 십자' }] },
 };
 function monStats(d, lv) {      // 턴제 기준: 같은 레벨이면 대여섯 번 때려야 쓰러지고, 한 대에 앞줄 체력의 1할쯤을 깎는다
@@ -253,42 +269,58 @@ const ZONES = {
     name: '심연의 회랑', theme: 'abyss', w: 40, h: 36, lv: '90~108', bgm: 'dark', seed: 6606, elite: 'abcap', dark: 1,
     spawns: [['abS', 7, 3, 24, 36, 32], ['abP', 7, 3, 19, 36, 29], ['abR', 6, 3, 14, 36, 25], ['abA', 6, 3, 10, 36, 21], ['abH', 6, 3, 6, 36, 17], ['abG', 6, 3, 3, 36, 13]]
   },
+  scn0: { name: '말랑이 둥지', theme: 'meadow', w: 21, h: 19, scn: 1, bgm: 'boss', seed: 6011 },
   scn1: { name: '족장의 공터', theme: 'forest', w: 21, h: 19, scn: 1, bgm: 'boss', seed: 6101 },
   scn2: { name: '망령의 갱도', theme: 'mine', w: 21, h: 19, scn: 1, bgm: 'boss', seed: 6202, dark: 1 },
   scn3: { name: '군주의 늪', theme: 'marsh', w: 21, h: 19, scn: 1, bgm: 'boss', seed: 6303 },
   scn4: { name: '멈춘 시간의 옥좌', theme: 'citadel', w: 21, h: 19, scn: 1, bgm: 'boss', seed: 6404, dark: 1 },
+  scn5: { name: '밤의 심장', theme: 'abyss', w: 21, h: 19, scn: 1, bgm: 'boss', seed: 6505, dark: 1 },
 };
 const FIELD_ORDER = ['meadow', 'forest', 'mine', 'marsh', 'citadel', 'abyss'];
 // 지역 사이 연결: [from, x, y] -> [to, 도착 x, y], need = 선행 시나리오
 const ZONE_ENTRY = { town: [15, 13], meadow: [4, 18], forest: [4, 20], mine: [5, 33], marsh: [4, 20], citadel: [20, 31], abyss: [20, 31] };
 
+/* packs 의 앞 무리에는 그 지역의 강적이 중간 보스로 섞여 있다. 마지막 guards 는 보스 곁을 지킨다 */
 const SCN = {
+  s0: {
+    name: '초원의 폭군', ch: 1, map: 'scn0', rec: 10, boss: 'slimelord',
+    intro: '숲으로 가는 길목에 말랑이들이 둥지를 틀었다. 집채만 한 대장이 길을 막고 굴러다닌다.',
+    packs: [[['blob', 2], ['rabbit', 1]], [['kingblob', 1], ['acorn', 1]]], guards: [['leafsw', 1]],
+    reward: { gold: 900, expK: 2, gear: 'c_vit_1' }, open: '속삭임 숲으로 가는 길이 열렸습니다.'
+  },
   s1: {
-    name: '숲의 족장', map: 'scn1', rec: 28, boss: 'gobchief',
+    name: '숲의 족장', ch: 2, map: 'scn1', rec: 28, boss: 'gobchief',
     intro: '고블린 족장이 폐광으로 가는 길목을 틀어막고 있다. 부하들을 뚫고 족장을 쓰러뜨려라.',
-    packs: [[['gobS', 2], ['gobP', 1]], [['gobS', 1], ['gobP', 1], ['gobM', 1]]], guards: [['gobS', 1], ['gobP', 1]],
+    packs: [[['gobS', 2], ['gobP', 1]], [['wolfking', 1], ['gobM', 1]]], guards: [['gobS', 1], ['gobP', 1]],
     reward: { gold: 3000, expK: 2, gear: 'c_str' }, open: '잿빛 폐광으로 가는 길이 열렸습니다.'
   },
   s2: {
-    name: '망령 기사', map: 'scn2', rec: 48, boss: 'wraith',
+    name: '망령 기사', ch: 3, map: 'scn2', rec: 48, boss: 'wraith',
     intro: '폐광 깊은 곳, 죽어서도 갱도를 지키는 기사가 있다. 언데드에게는 신관의 빛이 특효다.',
-    packs: [[['skelS', 2], ['skelP', 2]], [['skelP', 1], ['wisp', 2], ['skelS', 1]]], guards: [['skelR', 2], ['golem', 1]],
+    packs: [[['skelS', 2], ['skelP', 2]], [['cgolem', 1], ['wisp', 2]]], guards: [['skelR', 2], ['golem', 1]],
     reward: { gold: 8000, expK: 2, gear: 'c_crit' }, open: '안개 습지로 가는 길이 열렸습니다.'
   },
   s3: {
-    name: '늪의 군주', map: 'scn3', rec: 66, boss: 'marshlord',
+    name: '늪의 군주', ch: 4, map: 'scn3', rec: 66, boss: 'marshlord',
     intro: '습지의 주인이 성채로 가는 둑길을 삼켜 버렸다. 붉게 물든 칸은 다음 적 턴에 터진다. 그 전에 벗어나라.',
-    packs: [[['lizP', 2], ['lizS', 2]], [['lizR', 2], ['witch', 2]]], guards: [['toad', 2], ['lizS', 1]],
+    packs: [[['lizP', 2], ['lizS', 2]], [['gtoad', 1], ['witch', 2]]], guards: [['toad', 2], ['lizS', 1]],
     reward: { gold: 16000, expK: 2, gear: 'c_tick' }, open: '검은 성채로 가는 길이 열렸습니다.'
   },
   s4: {
-    name: '칠흑의 군주', map: 'scn4', rec: 86, boss: 'darklord',
+    name: '칠흑의 군주', ch: 5, map: 'scn4', rec: 86, boss: 'darklord',
     intro: '백 년의 밤을 붙든 자가 옥좌에서 기다린다. 틱의 맥박을 믿고, 새벽을 되찾아라.',
-    packs: [[['dkS', 2], ['dkP', 2], ['dkA', 1]], [['dkR', 2], ['dkH', 2], ['dkA', 1]]], guards: [['dkS', 2], ['dkH', 1]],
+    packs: [[['dkS', 2], ['dkP', 2], ['dkA', 1]], [['dkcap', 1], ['dkH', 1], ['dkA', 1]]], guards: [['dkS', 2], ['dkH', 1]],
     reward: { gold: 40000, expK: 2, gear: 'c_dawn' }, open: '긴 밤이 끝나고, 대륙에 새벽이 찾아옵니다.'
   },
+  s5: {
+    name: '밤을 먹는 자', ch: 6, map: 'scn5', rec: 106, boss: 'nox',
+    intro: '심연의 바닥에서 밤 그 자체가 눈을 떴다. 이 눈이 감기지 않으면 새벽은 다시 먹힌다.',
+    packs: [[['abS', 2], ['abP', 2], ['abA', 1]], [['abcap', 1], ['abH', 1], ['abR', 1]]], guards: [['abG', 2]],
+    reward: { gold: 90000, expK: 1, gear: 'c_str_11' }, open: '심연이 닫혔습니다. 이제 밤은 아침을 기다리는 시간일 뿐입니다.'
+  },
 };
-const SCN_ORDER = ['s1', 's2', 's3', 's4'];
+const SCN_ORDER = ['s0', 's1', 's2', 's3', 's4', 's5'];
+const scnMid = id => SCN[id].packs.flat().map(p => p[0]).find(m => MON[m].elite);      // 중간 보스
 
 /* ---------- 퀘스트 ---------- */
 const QUESTS = [
@@ -296,6 +328,7 @@ const QUESTS = [
   { t: '초원 정리', d: '동쪽 문 너머 이슬 초원에서 몬스터 처치', type: 'kill', zone: 'meadow', n: 6, rw: { gold: 150, items: { hp1: 5 }, egg: 'ember' } },
   { t: '알 품기', d: '메뉴 ▸ 펫에서 알을 품고 전투로 부화시키기', type: 'pet', rw: { gold: 120, items: { mp1: 3 } } },
   { t: '첫 성장', d: '레벨 6이 되면 모습이 바뀌며 2단으로 성장합니다', type: 'tier', n: 2, rw: { gold: 400, items: { hp1: 5, mp1: 3 } } },
+  { t: '초원의 폭군', d: '시나리오 「초원의 폭군」 클리어 (초원 동쪽 끝 또는 마을 게시판)', type: 'scn', id: 's0', rw: { gold: 300, items: { hp1: 5, mp1: 3 } } },
   { t: '숲의 비명', d: '초원 동쪽 속삭임 숲에서 들려온 소리 따라가기', type: 'recruit', n: 3, rw: { gold: 200, items: { hp2: 3 } } },
   { t: '숲의 위협', d: '초원 동쪽 속삭임 숲에서 몬스터 처치', type: 'kill', zone: 'forest', n: 15, rw: { gold: 700, items: { hp2: 5, fruit: 1 } } },
   { t: '족장 토벌', d: '시나리오 「숲의 족장」 클리어 (마을 게시판)', type: 'scn', id: 's1', rw: { gold: 800, items: { hp2: 5 } } },
@@ -307,6 +340,7 @@ const QUESTS = [
   { t: '새벽을 되찾아라', d: '시나리오 「칠흑의 군주」 클리어', type: 'scn', id: 's4', rw: { gold: 20000 } },
   { t: '그랜드마스터', d: '레벨 86에 10단으로 성장하기', type: 'tier', n: 10, rw: { gold: 20000, items: { hp3: 10, mp2: 10 } } },
   { t: '심연의 회랑', d: '검은 성채 북동쪽 문 너머 심연의 회랑에서 몬스터 처치', type: 'kill', zone: 'abyss', n: 40, rw: { gold: 30000, items: { hp3: 10, fruit: 3 } } },
+  { t: '밤을 먹는 자', d: '시나리오 「밤을 먹는 자」 클리어 (심연의 회랑 북쪽 끝)', type: 'scn', id: 's5', rw: { gold: 60000 } },
   { t: '챌린저기사단', d: '레벨 106에 12단으로 성장하기', type: 'tier', n: 12, rw: { gold: 100000 } },
 ];
 

@@ -2,14 +2,18 @@
    줄 하나가 대사 하나다.  '|글' 해설 · 'hero.sad|글' 인물.표정 · 'girl.sad?|글' 이름을 ??? 로 · '=이름|글' 그림 없는 목소리
    '@room' 배경 바꾸기 · '@' 배경 없이 지금 지도 위에서 · '!evo2' 효과음 · '%uni' 교복으로, '%gear' 지금 차림으로
    {n} 주인공 이름, {n은} {n이} {n을} {n아} 는 받침에 맞춰 바뀐다. {무기를} 은 주인공이 든 무기. */
-const CAST = {
-  girl: { name: '리에나', cls: () => 'priest' },
-  kai: { name: '카이', cls: m => m.cls === 'pike' ? 'cav' : 'pike' },
+const CAST = {      // 이야기마다 만나는 동료. 주인공과 직업이 겹치면 alt 로 바뀐다
+  girl: { name: '리에나', cls: () => 'priest', ch: 1 },
+  kai: { name: '카이', cls: m => m.cls === 'pike' ? 'cav' : 'pike', ch: 2 },
+  fin: { name: '핀', cls: m => m.cls === 'arc' ? 'inf' : 'arc', ch: 3 },
+  noa: { name: '노아', cls: m => m.cls === 'mage' ? 'inf' : 'mage', ch: 4 },
+  leon: { name: '레온', cls: m => m.cls === 'cav' || m.cls === 'pike' ? 'inf' : 'cav', ch: 5 },
+  siel: { name: '시엘', cls: m => m.cls === 'priest' ? 'inf' : 'priest', ch: 6 },
 };
-function storyJoin(who) {
-  const s = G.s, d = CAST[who]; if (s.cmd.length >= 4 || s.cmd.some(c => c.who === who)) return;      // 예전 저장에서 부대가 이미 찼다면 이야기에만 나온다
-  const c = freshCmd(d.name, d.cls(s.cmd[0]), s.cmd[0].lv); c.who = who; s.cmd.push(c);
-  uiLog(josa(d.name, '이', '가') + ' 동료가 되었습니다.', 'gold'); questCheck(); hudDirty();
+function storyJoin(who) {      // 새 동료는 주인공의 레벨과 상관없이 레벨 1에서 시작한다
+  const s = G.s, d = CAST[who]; if (s.cmd.length >= ROSTER || s.cmd.some(c => c.who === who)) return;
+  const c = freshCmd(d.name, d.cls(s.cmd[0]), 1); c.who = who; joinParty(c);
+  uiBanner(josa(d.name, '이', '가') + ' 동료가 되었다!', CLASSES[c.cls].name + ' · Lv.1'); uiLog(josa(d.name, '이', '가') + ' 동료가 되었습니다. (' + CLASSES[c.cls].name + ' Lv.1)', 'gold'); sfx('level');
 }
 const inTown = () => W.mode === 'town', inField = () => W.mode === 'field';
 /* when: 여기까지 왔나 · at: 어디서 나오나. pre_ 는 보스전이 열리는 순간 scnBegin 이 부른다 */
@@ -69,6 +73,29 @@ const STORY = [
     ]
   },
   {
+    id: 'pre_s0', title: '제1장 · 초원의 폭군', bgm: 'boss', when: s => !!s.flags.s0, lines: [
+      '@', '*slimelord|뿌우우우우!',
+      'hero.scared|저거… 말랑이라면서요. 제일 약하다면서요!',
+      'girl.wow|저, 저렇게 큰 건 저도 처음 봐요!',
+      '|땅이 울렸다. 집채만 한 말랑이가 천천히 이쪽으로 굴러오고 있었다.',
+      'hero.sad|돌아갈까요. …아니, 뒤는 마을이구나.',
+      'girl.brave|제가 옆에 있을게요. 넘어지면 일으켜 드릴게요.',
+      'hero.brave|…그럼, 넘어질 때까지는 해 볼게요.',
+    ]
+  },
+  {
+    id: 'post_s0', title: '제1장 · 끈적한 승리', bgm: 'town', when: s => !!s.flags.s0, at: inTown, lines: [
+      '@camp', '|둘은 온몸이 끈적끈적했다. 아무도 먼저 말을 꺼내지 못하다가, 동시에 웃음이 터졌다.',
+      'girl.joy|용사님 머리에 아직 붙어 있어요!',
+      'hero.joy|리에나 씨도요! 소매 봐요, 소매.',
+      'hero.calm|…이상해요. 무서웠는데, 지금은 또 하라면 할 수 있을 것 같아요.',
+      'girl.smile|그런 걸 뭐라고 하는지 아세요?',
+      'hero.wow|뭐라고 하는데요?',
+      'girl.smile|저도 몰라요. 그래도 좋은 말일 거예요.',
+      '|동쪽 숲으로 가는 길이 열려 있었다.',
+    ]
+  },
+  {
     id: 'tier2', title: '제1장 · 한 걸음', when: s => s.cmd[0].tier >= 2, at: inTown, lines: [
       '@', 'trainer.calm|자세가 잡혔군. 처음 왔을 때는 무기를 거꾸로 들고 있더니.',
       'hero.blush|그건… 비밀로 해 주세요.',
@@ -122,6 +149,22 @@ const STORY = [
     ]
   },
   {
+    id: 'fin', title: '제3장 · 어둠 속의 화살', when: s => !!s.seen.mine, at: inField, after: () => storyJoin('fin'), lines: [
+      '@', '|갱도 안쪽에서 무언가 날아와, {n의} 귀 옆 기둥에 꽂혔다. 화살이었다.',
+      'fin.calm?|움직이지 마. 네 어깨에 동굴박쥐가 앉아 있었어.',
+      'hero.scared|어, 어, 어깨에요?!',
+      'fin.smile?|지금은 없어. 화살이 데려갔으니까.',
+      'kai.wow|이 어둠 속에서 그게 보여?',
+      'fin.calm|나는 핀. 여기서 태어났거든. 불이 없으면 귀로 봐.',
+      'fin.sad|이 갱도에 할아버지가 계셔. 백 년째 길을 지키는 바보 기사.',
+      'girl.sad|…망령 기사가, 할아버지라고요?',
+      'fin.calm|할아버지의 할아버지의, 뭐 그쯤. 이제 그만 쉬게 해 드리고 싶어. 나 혼자서는 못 하겠더라.',
+      'hero.calm|혼자서 못 하겠다는 말, 나도 이제야 할 줄 알게 됐는데.',
+      'hero.smile|같이 가요. 우리도 잘 못 하지만, 여럿이거든요.',
+      'fin.smile|…여럿이라. 그거, 듣기 좋네.',
+    ]
+  },
+  {
     id: 'pre_s2', title: '제3장 · 도망친 기사', bgm: 'boss', when: s => !!s.flags.s2, lines: [
       '@', '*wraith|돌아가라. 이 길을 지키지 못한 자는 나 하나로 족하다.',
       'girl.sad|백 년 전, 이 길을 맡았던 기사예요. 군주가 쳐들어온 날 단 한 번 도망쳤고… 그 밤부터 해가 뜨지 않았대요.',
@@ -129,6 +172,7 @@ const STORY = [
       'hero.sad|…그 기분, 알 것 같아요. 저도 맨날 도망쳤으니까. 교실에서도, 사람들한테서도.',
       '*wraith|그렇다면 어째서 여기 서 있느냐.',
       'hero.brave|이번에는 뒤에 친구들이 있어서요.',
+      'fin.brave|할아버지. 제가 모시러 왔어요.',
       '*wraith|…보여 다오. 네가 물러서지 않는 것을.',
     ]
   },
@@ -137,12 +181,28 @@ const STORY = [
       '@temple', '|기사는 쓰러지며 투구를 벗었다. 그 안의 얼굴은 웃고 있었다.',
       '=망령 기사|한 번 도망쳤다고, 영원히 겁쟁이인 것은 아니었구나. 고맙다, 소년.',
       '|일행은 그의 검을 해오름 신전 뜰에 묻어 주었다.',
+      'fin.cry|…푹 주무세요. 길은, 제가 볼게요.',
       'hero.calm|나, 돌아가면 발표 다시 해 보려고. 목소리가 떨려도.',
       'girl.smile|발표라는 마물, 이번에는 이길 수 있겠네요.',
       'hero.smile|응. 용기가 안 무서운 게 아니라는 거, 이제 알겠어.',
       'girl.sad|…돌아가면, 이요.',
       'hero.wow|어?',
       'girl.smile|아무것도 아니에요. 얼른 가요, 용사님!',
+    ]
+  },
+  {
+    id: 'noa', title: '제4장 · 거꾸로 매달린 마법사', when: s => !!s.seen.marsh, at: inField, after: () => storyJoin('noa'), lines: [
+      '@', '|안개 속 나무에 누군가 거꾸로 매달려 있었다. 책을 읽으면서.',
+      'noa.calm?|아, 마침 잘 왔어. 다음 장 좀 넘겨 줄래? 손이 안 닿아서.',
+      'hero.wow|…내려 달라는 게 먼저 아니에요?',
+      'noa.smile?|덫에 걸린 지 이틀째야. 급한 순서대로 하는 거지.',
+      'kai.joy|나 얘 마음에 들어.',
+      'noa.calm|노아야. 습지 마녀의 하나뿐인 제자. 선생님은 백 년의 밤에 홀려서, 이제 나를 못 알아보시지만.',
+      'girl.sad|혼자서 선생님을 되돌릴 방법을 찾고 있었던 거예요?',
+      'noa.sad|책에는 없더라. 삼천 권을 봤는데.',
+      'noa.calm|그래서 결론을 냈어. 답이 책에 없으면, 밖에 있는 거야. 너희를 따라가 볼래.',
+      'hero.smile|우리도 답은 없는데.',
+      'noa.smile|괜찮아. 같이 찾으면 색인이 두 배로 빨라지거든.',
     ]
   },
   {
@@ -187,6 +247,22 @@ const STORY = [
     ]
   },
   {
+    id: 'leon', title: '제5장 · 창을 내린 기사', when: s => !!s.seen.citadel, at: inField, after: () => storyJoin('leon'), lines: [
+      '@', '|성문 앞에 검은 갑옷의 소년이 서 있었다. 혼자였고, 창끝이 떨리고 있었다.',
+      'leon.brave?|멈춰라! 더 다가오면… 다가오면, 찌른다!',
+      'hero.calm|떨고 있네요.',
+      'leon.sad?|…안 떤다.',
+      'hero.smile|나도 매번 그렇게 말했는데. 안 떤다고.',
+      '|긴 침묵 끝에, 소년은 창을 내렸다.',
+      'leon.sad|레온이다. 흑철 기사단의 막내. 어제, 마을에 불을 지르라는 명령을 받았다. 나는… 못 했다.',
+      'kai.calm|잘했네.',
+      'leon.wow|잘했다고? 명령을 어겼는데?',
+      'kai.smile|나는 무서워서 도망쳤고, 너는 옳아서 멈춘 거잖아. 네가 나보다 낫다.',
+      'girl.smile|갈 곳이 없으면, 우리랑 가요. 여기는 다들 어딘가에서 온 사람들이에요.',
+      'leon.brave|…이번에는, 내가 고른 깃발 아래에서 싸우겠다.',
+    ]
+  },
+  {
     id: 'pre_s4', title: '제5장 · 칠흑의 군주', bgm: 'boss', when: s => !!s.flags.s4, lines: [
       '@', '*darklord|또 용사인가. 떨고 있구나, 아이야.',
       'hero.sad|네. 떨려요.',
@@ -220,6 +296,42 @@ const STORY = [
       'hero.smile|발표는 좀 늦는다고 해 둬야겠다.',
       'girl.wow|…뭐?',
       'hero.brave|처음에는 불려 왔지만, 이번에는 내가 고르는 거야. 나, 용사 할래.',
+    ]
+  },
+  {
+    id: 'siel', title: '제6장 · 심연의 등불지기', when: s => !!s.seen.abyss, at: inField, after: () => storyJoin('siel'), lines: [
+      '@', '|끝없는 회랑에 작은 등불 하나가 떠 있었다. 등불 아래, 하얀 머리의 소년이 앉아 있었다.',
+      'siel.calm?|손님이네요. 백 년 만이에요.',
+      'hero.wow|여기서, 백 년을 혼자 있었어요?',
+      'siel.smile|시엘이라고 해요. 이 불이 꺼지면 녹스가 깨어나거든요. 누군가는 지켜야 했어요.',
+      'girl.sad|신전의 옛 기록에서 봤어요. 스스로 심연에 내려간 신관이 있었다고….',
+      'siel.calm|그런데 이제 기름이 다 됐어요. 오늘이 마지막 밤이에요.',
+      'siel.sad|무섭지는 않은데, 조금 아쉬워요. 아침을 못 보고 가는 게.',
+      'hero.brave|그럼 보러 가요. 지키는 거 말고, 이번에는 끝내러.',
+      'siel.wow|…끝낸다는 생각은, 한 번도 못 해 봤어요.',
+      'kai.joy|우리 용사가 원래 그래. 겁은 제일 많으면서 말은 제일 커.',
+      'siel.smile|좋아요. 등불은 두고 갈게요. 여러분이 더 밝으니까.',
+    ]
+  },
+  {
+    id: 'pre_s5', title: '제6장 · 밤을 먹는 자', bgm: 'boss', when: s => !!s.flags.s5, lines: [
+      '@', '*nox|배가 고프다. 새벽을 다오.',
+      'siel.scared|깨어났어요…! 군주도, 백 년의 밤도, 전부 저것이 꾼 꿈이었어요.',
+      '*nox|어린 것. 네 두려움은 달구나. 처음 이 땅에 왔을 때부터 맡고 있었다.',
+      'hero.calm|맞아. 나는 지금도 무서워.',
+      'hero.brave|그런데 이상하지. 무서울 때마다 옆에 한 명씩 늘었어.',
+      'girl.brave|하나.', 'kai.brave|둘.', 'siel.brave|…그리고, 저까지요.',
+      'hero.brave|그러니까 이건 못 줘. 우리 아침이거든.',
+    ]
+  },
+  {
+    id: 'post_s5', title: '제6장 · 첫 번째 아침', bgm: 'town', when: s => !!s.flags.s5, at: inTown, lines: [
+      '@dawn', '|녹스의 눈이 감기자, 심연의 천장이 갈라지며 빛이 쏟아졌다.',
+      'siel.cry|이게… 아침이군요. 생각보다 훨씬, 눈부셔요.',
+      'kai.smile|처음 보는 녀석은 다들 울더라. 나도 그랬고.',
+      'girl.smile|{n이} 약속을 지켰네.',
+      'hero.blush|혼자서는 하나도 못 지켰을 거야.',
+      '|여럿이 나란히 앉아 해가 다 뜰 때까지 말없이 바라보았다.',
     ]
   },
   {
@@ -307,7 +419,7 @@ const BG = {
 /* ---------- 대화 장면 ---------- */
 const STY = { on: false, sc: null, i: 0, uni: false, txt: '', n: 0, raf: 0, done: null };
 function storyText(t) {
-  const c = G.s.cmd[0], n = c.name, J = { 은: ['은', '는'], 이: ['이', '가'], 을: ['을', '를'], 아: ['아', '야'], 답: ['답', '답'], 라: ['이라', '라'] };
+  const c = G.s.cmd[0], n = c.name, J = { 은: ['은', '는'], 이: ['이', '가'], 을: ['을', '를'], 아: ['아', '야'], 답: ['답', '답'], 라: ['이라', '라'], 의: ['의', '의'] };
   return t.replace('{무기를}', josa(gearInfo(c.eq.w.id).name, '을', '를')).replace(/\{n(.?)\}/g, (_, k) => k ? josa(n, J[k][0], J[k][1]) : n);
 }
 function storyLook(who, ex) {      // 대화할 때는 투구를 벗고 말에서 내린다

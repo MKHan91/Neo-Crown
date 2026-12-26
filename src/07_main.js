@@ -180,11 +180,13 @@ function migrate(s) {
   const d = freshSave('지휘관', 'inf'), old = (s.v | 0) < 2, two = (s.v | 0) < 3;      // two: 장비가 세 칸이고 성장을 교관에게서 하던 때
   if (old) { s.map = 'town'; s.x = d.x; s.y = d.y; s.tips = {}; }
   for (const k in d) if (s[k] === undefined || s[k] === null && k !== 'egg') s[k] = d[k];
-  s.cmd = s.cmd.filter(c => c && CLASSES[c.cls]).slice(0, 4); if (!s.cmd.length) return null;
+  s.cmd = s.cmd.filter(c => c && CLASSES[c.cls]).slice(0, ROSTER); if (!s.cmd.length) return null;
   for (const c of s.cmd) {
     c.name = String(c.name || '지휘관').slice(0, 8); c.lv = clamp(c.lv | 0, 1, MAXLV); c.tier = Math.min(clamp(c.tier | 0, 1, NT), tierForLv(c.lv));
     c.exp = Math.max(0, +c.exp || 0); c.sp = Math.max(0, c.sp | 0); c.ai = (c.ai | 0) % 3; c.auto = !two && !!c.auto; if (two && c.lv > 1) c.free = 1;      // 저절로 나뉘어 있던 포인트를 한 번은 공짜로 돌려받게
    
+    for (const k of ['sl', 'alt']) { const o = {}; if (c[k] && typeof c[k] === 'object') for (const b of CLASSES[c.cls].skills) { const v = clamp(c[k][b.id] | 0, 0, k === 'sl' ? b.max : 1); if (v) o[b.id] = v; } c[k] = o; }
+    if (skSpent(c) > c.lv) c.sl = {}; if (c.bench) c.bench = 1; else delete c.bench;
     if (!c.st || typeof c.st !== 'object') c.st = Object.assign({}, CLASSES[c.cls].base);
     for (const k of ['str', 'dex', 'int', 'vit']) c.st[k] = Math.max(1, c.st[k] | 0);
     if (!c.eq || typeof c.eq !== 'object') c.eq = {};
@@ -202,10 +204,13 @@ function migrate(s) {
   if (!ZONES[s.map] || ZONES[s.map].scn) s.map = 'town';
   s.active = clamp(s.active | 0, 0, s.cmd.length - 1); s.gold = Math.max(0, Math.floor(+s.gold || 0)); s.play = Math.max(0, +s.play || 0); s.kills = Math.max(0, s.kills | 0);
   if (!s.q || typeof s.q.i !== 'number') s.q = { i: 0, n: 0 };
-  s.cmd[0].who = 'hero';
+  s.cmd[0].who = 'hero'; delete s.cmd[0].bench; { let n = 0; for (const c of s.cmd) if (!c.bench && ++n > CREW) c.bench = 1; } if (s.cmd[s.active].bench) s.active = 0;
   for (const k of ['opt', 'tips', 'flags', 'seen', 'inv', 'eggs', 'story']) if (!s[k] || typeof s[k] !== 'object') s[k] = d[k];
   for (const k in d.opt) if (s.opt[k] === undefined) s.opt[k] = d.opt[k];
-  s.v = 3;
+  if ((s.v | 0) < 4 && s.q.i >= 4) s.q.i = s.q.i >= 15 ? 16 : s.q.i + 1;      // 퀘스트 둘(초원의 폭군, 밤을 먹는 자)이 사이에 끼었다
+  if ((s.v | 0) < 4 && (s.seen.forest || s.flags.s1)) { s.flags.s0 = 1; s.story.pre_s0 = s.story.post_s0 = 1; }      // 이미 숲에 다니던 사람은 초원 보스에게 막히지 않게
+  if ((s.v | 0) < 4 && s.cmd.length > 2 + s.cmd.filter(c => c.who === 'kai').length) s.hired = 1;
+  s.v = 4;
   return s;
 }
 function serialize() {
@@ -299,7 +304,7 @@ function resetGame() {
 function cycleCmd() {
   if (B.on) { if (B.phase === 'player' && !W.auto && !battleBusy() && !B.q.length) { bSelectNext(); sfx('ui'); } return; }
   const s = G.s, cur = W.ctrl ? W.ctrl.ci : s.active;
-  for (let k = 1; k < s.cmd.length; k++) { const i = (cur + k) % s.cmd.length; if (s.cmd[i].hp > 0) { setLeader(i); return; } }
+  for (let k = 1; k < s.cmd.length; k++) { const i = (cur + k) % s.cmd.length; if (s.cmd[i].hp > 0 && !s.cmd[i].bench) { setLeader(i); return; } }
 }
 /* ---------- 입력 ---------- */
 const IN = { down: false, id: -1, sx: 0, sy: 0, lx: 0, ly: 0, t0: 0, hold: false, holdT: 0, keys: {}, npcLock: false, drag: false, kt: 0 };
@@ -394,7 +399,7 @@ function bindInput() {
     if (mk && B.on) { bMoveKey(mk[0], mk[1]); IN.kt = 0.26; return; }      // 전투에서는 누르는 순간 한 칸, 누르고 있으면 이어서
     if (k === ' ') { if (B.on) battleSpace(); else fieldSpace(); }
     else if (k === 'Enter') { if (B.on) bEndTurn(); else fieldSpace(); }
-    else if (k >= '1' && k <= '5') bSkill(+k - 1);
+    else if (k >= '1' && k <= '9') bSkill(+k - 1); else if (k === '0') bBasic();
     else if (k === 'z') bUndo(); else if (k === 'x') bWait();
     else if (k === 'q') usePotion('hp'); else if (k === 'e') usePotion('mp'); else if (k === 'f') toggleAuto();
     else if (k === 'm' || k === 'c') openMenu('cmd'); else if (k === 'i') openMenu('bag'); else if (k === 'Tab') cycleCmd();

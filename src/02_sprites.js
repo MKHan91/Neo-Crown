@@ -76,6 +76,7 @@ const WHO_LOOK = {      // 이야기의 세 사람은 병종이 달라도 같은
   hero: { hair: '#2f2833', hairStyle: 'spiky', eye: '#7a5236' },
   girl: { hair: '#f2b0c6', hairStyle: 'long', eye: '#8a5fd0', lash: 1 },
   kai: { hair: '#dc6a2e', hairStyle: 'spiky', eye: '#3f8f5c' },
+  fin: { hair: '#e6c26a', hairStyle: 'short', eye: '#4f9a5a' }, noa: { hair: '#5a3f8c', hairStyle: 'spiky', eye: '#5a6ad0' }, leon: { hair: '#7a2a30', hairStyle: 'short', eye: '#a05a30' }, siel: { hair: '#e2e6f0', hairStyle: 'short', eye: '#6a9ac9' },
 };
 function cmdLook(cls, tier, who) {
   const t = clamp(tier | 0, 1, NT) - 1, L = CLASS_LOOK[cls] || CLASS_LOOK.inf, T = TIER_GEAR[t], ci = TIER_COL[t], at = a => a ? a[ci] : undefined;

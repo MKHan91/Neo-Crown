@@ -41,7 +41,7 @@ function battleStart(sym, o) {
     if (u.off && u.mv) { u.mv = null; u.fx = u.x; u.fy = u.y; }
   }
   if (!o.scn) {      // 닿은 몬스터가 무리를 이끌고 나온다. 머릿수는 우리 부대에 맞춘다
-    const alive = s.cmd.filter(c => c.hp > 0).length, sp = m.def.spawns || [], top = Math.max(...s.cmd.map(c => c.lv));
+    const alive = crew().filter(c => c.hp > 0).length, sp = m.def.spawns || [], top = Math.max(...crew().map(c => c.lv));
     const want = sym.d.elite ? Math.max(2, alive) : (alive === 1 ? (top < 4 ? 1 : ri(1, 2)) : clamp(alive + ri(0, alive >= 3 ? 2 : 1), 2, 6));
     const near = foes().filter(u => u !== sym).sort((a, b) => cheb(a.x, a.y, sym.x, sym.y) - cheb(b.x, b.y, sym.x, sym.y));
     near.slice(Math.max(0, want - 1)).forEach(u => {      // 자리가 없는 구경꾼은 전장 밖으로 비킨다
@@ -61,7 +61,7 @@ function battleStart(sym, o) {
   lead.buffs = {}; lead.cd = {}; lead.chg = 0; lead.tick = 0; lead.done = false; lead.route = null; if (lead.mv) { lead.mv = null; lead.fx = lead.x; lead.fy = lead.y; }
   const ref = sym || (W.scn && W.scn.boss) || null;
   s.cmd.forEach((c, i) => {      // 나머지 지휘관이 선두 곁으로 나온다
-    if (i === lead.ci || c.hp <= 0) return;
+    if (i === lead.ci || c.hp <= 0 || c.bench) return;
     const back = c.cls === 'arc' || c.cls === 'mage' || c.cls === 'priest', p = deployTile(lead.x, lead.y, ref, back, false); if (!p) return;
     const u = cmdUnit(i); u.tick = 0; place(u, p.x, p.y); if (ref) faceTo(u, ref); W.units.push(u); fxPuff(p.x, p.y, '#ffe9a0');
   });
@@ -78,6 +78,7 @@ function turnStart(u) {
   let tick = u.maxTick;
   if (u.d && u.d.boss && !u.enraged && u.hp < u.maxHp * 0.3) { u.enraged = true; floatText(u.x, u.y - 2.4, '격노!', 'crit', 0, { pop: 1 }); fx('ring', u.x, u.y, { dur: .5, r: 2, col: '#ff5a5a' }); sfx('boss'); }
   if (u.enraged) tick += 30;
+  tick += bSum(b, 'tick'); const rg = u.c && u.hp > 0 && u.hp < u.maxHp ? skPas(u.c, 'regen') : 0; if (rg) healUnit(u, u.maxHp * rg / 100);      // 가속·전투 명령, 생명의 근원
   if (b.stun || b.freeze) { tick = 0; u.done = true; floatText(u.x, u.y - 1.2, b.freeze ? '빙결' : '기절', 'dis', 0); }
   if (u.tickLoss) { tick = Math.max(0, tick - u.tickLoss); u.tickLoss = 0; }
   u.tick = u.t0 = tick;
@@ -277,7 +278,7 @@ function bSkill(i) {
   const u = B.sel;
   if (!u || u.dead || u.done) { uiDeny('먼저 지휘관을 고르세요'); return; }
   const sk = skillAt(u, i);
-  if (!sk) { const nx = skSlots(u.c)[i]; if (nx) uiDeny('레벨 ' + TIER_LV[nx.tier - 1] + '에 배웁니다'); return; }
+  if (!sk) { const nx = skSlots(u.c)[i]; uiDeny(nx ? '레벨 ' + TIER_LV[nx.tier - 1] + '에 배웁니다' : '빈 칸입니다. 메뉴의 스킬 트리에서 넣을 수 있습니다'); return; }
   if (B.mode === 'skill' && B.sk === sk) { if (/self|around/.test(sk.tgt)) bCast(u, sk, null); else bCancel(); return; }
   if (u.cd[sk.id]) { uiDeny(u.cd[sk.id] + '턴 뒤에 다시 쓸 수 있습니다'); return; }
   if (u.mp < skMp(u, sk)) { uiDeny('마력이 모자랍니다'); return; }
@@ -286,6 +287,14 @@ function bSkill(i) {
   if (sk.tgt === 'enemy') { B.skT = skillTargets(u, sk); B.skTiles = rangeTiles(u.x, u.y, sk.range); if (!B.skT.length) { uiDeny(sk.line ? '일직선 사거리 안에 적이 없습니다' : '사거리 안에 적이 없습니다'); bCancel(); return; } }
   else { B.skT = []; B.skTiles = skillArea(u, sk, null); }
   sfx('ui'); hudDirty();
+}
+function bBasic() {      // 평타 단추: 스킬 고르기를 거두고, 닿는 적이 있으면 바로 친다
+  if (!B.on || B.phase !== 'player' || W.auto || battleBusy() || B.q.length) return;
+  const u = B.sel; if (!u || u.dead || u.done) { uiDeny('먼저 지휘관을 고르세요'); return; }
+  const was = B.mode; bCancel(); if (B.dirty || !B.hl) bRefresh(); if (was === 'skill') { sfx('ui'); return; }
+  if (u.tick < ATK_COST) { uiDeny('틱이 모자랍니다 (공격은 ' + ATK_COST + ')'); return; }
+  const hl = B.hl || { now: [], move: [] }, L = hl.now.length ? hl.now : hl.move, t = W.target && L.includes(W.target) ? W.target : L.slice().sort((a, b) => a.hp - b.hp)[0];
+  if (t) { setTarget(t); bAttackFlow(u, t); } else uiDeny('칠 수 있는 적이 없습니다');
 }
 function bWait() { if (!B.on || B.phase !== 'player' || W.auto || battleBusy() || B.q.length) return; const u = B.sel; if (u && !u.done) { u.done = true; B.undo = null; sfx('ui'); } bSelectNext(); }
 function bEndTurn() { if (!B.on || B.phase !== 'player' || W.auto || battleBusy() || B.q.length) return; sfx('ui'); endPlayerPhase(); }
@@ -389,26 +398,30 @@ function buffNow(u, sk, es, as) {      // 피해를 주지 않는 스킬을 지�
   const near = r => as.filter(a => cheb(a.x, a.y, u.x, u.y) <= r), hard = es.length >= 3 || es.some(e => e.d.elite || e.d.boss), rich = u.mp > u.maxMp * .4 && u.tick >= 70;
   switch (sk.id) {
     case 'heal': return near(5).some(a => a.hp < a.maxHp * .55);
+    case 'h_angel': return near(5).filter(a => a.hp < a.maxHp * .65).length >= 2; case 'h_sacrifice': return false;
+    case 'p_boil': return u.hp < u.maxHp * .5; case 'i_blood': return hard && u.hp > u.maxHp * .7 && !u.buffs.blood; case 'h_pray': return hard && rich && as.length >= 2 && !['hpower', 'stone', 'resist', 'surge'].some(k => u.buffs[k]);
+    case 'i_stone': case 'm_iarmor': case 'm_farmor': case 'i_resist': return !u.buffs[sk.buff] && u.hp < u.maxHp * .65 && es.some(e => cheb(e.x, e.y, u.x, u.y) <= 2);
     case 'sanctuary': return B.fallen.length > 0 || as.filter(a => a.hp < a.maxHp * .5).length >= 2;
     case 'cure': return near(5).some(a => a.buffs.stun || a.buffs.freeze) || near(5).filter(a => a.hp < a.maxHp * .7).length >= 2;
     case 'quick': return near(2).length >= 2 && es.length >= 2;
     case 'bless': case 'mguard': return !u.buffs[sk.buff] && hard && as.length >= 2;
     case 'guard': case 'spirit': case 'calm': case 'counter': return !u.buffs[sk.buff] && u.hp < u.maxHp * .6 && es.some(e => cheb(e.x, e.y, u.x, u.y) <= 2);
     case 'lcharge': return hard && rich && u.chg < CHG_MAX;
-    case 'teleport': return false;
+    case 'teleport': case 'c_blink': return false;
   }
   return !u.buffs[sk.buff] && hard && rich;
 }
-function bestCast(u, es) {
-  let best = null, be = CLASSES[u.c.cls].bm / ATK_COST * 1.15; const as = allies();
+const AUTO_PCT = [10, 20, 30, 40, 50], autoPct = c => AUTO_PCT.includes(c.ar) ? c.ar : (CLASSES[c.cls].dtype === 'phys' ? 20 : 50);      // 자동 전투에서 스킬을 섞는 비율. 무기를 드는 직업은 평타가 기본이라 낮게 시작한다
+function bestCast(u, es, any) {      // any: 비율에 따라 스킬을 쓸 차례. 평타보다 조금 못해도 쓴다
+  let best = null, be = CLASSES[u.c.cls].bm / ATK_COST * (any ? .55 : 1.15); const as = allies();
   for (const sk of skLoad(u.c)) {
     if (!canCast(u, sk)) continue;
     if (!sk.mult) { if (buffNow(u, sk, es, as)) return { sk, t: null }; continue; }
     if (sk.pay && u.hp < u.maxHp * .5) continue;
-    const w = sk.mult * (sk.hits || 1) + (sk.st ? .2 : 0) + (sk.drain ? .4 : 0), c = skCost(u, sk);
+    const w = sk.mult * skHits(sk) + (sk.st ? .2 : 0) + (sk.drain ? .4 : 0), c = skCost(u, sk);
     for (const t of sk.tgt === 'around' ? [null] : skillTargets(u, sk)) {
-      const n = skillArea(u, sk, t).map(foeAt).filter(Boolean).length; if (!n || (n === 1 && !t)) continue;
-      if (n === 1 && w >= 2.5 && t.hp < u.atk * 1.2 && !t.d.elite && !t.d.boss) continue;      // 약한 적에게 큰 기술을 낭비하지 않는다
+      const n = Math.min(sk.pickN || 99, skillArea(u, sk, t).map(foeAt).filter(Boolean).length) * (sk.jump ? Math.min(2, 1 + (es.length - 1) * .4) : 1); if (!n || (n === 1 && !t && es.length > 1)) continue;
+      if (n === 1 && t && w >= 2.5 && t.hp < u.atk * 1.2 && !t.d.elite && !t.d.boss) continue;      // 약한 적에게 큰 기술을 낭비하지 않는다
       const e = n * w / c * (t && affinity(u, t, u.dtype) > 1 ? 1.15 : 1); if (e > be) { be = e; best = { sk, t }; }
     }
   }
@@ -422,9 +435,12 @@ function allyAct(u) {
     for (const i of R.list) if (R.d[i] && !W.danger[i] && R.d[i] < bd) { bd = R.d[i]; best = i; }
     if (best >= 0) { const path = bfsPath(R, best % w, (best / w) | 0); u.tick -= path.length * mc; u.route = path; u.moved = true; return true; }
   }
-  const cast = bestCast(u, es); if (cast) { castSkill(u, cast.sk, cast.t); return true; }
+  // 회복은 비율과 상관없이 급하면 쓴다. 나머지는 정해 둔 비율만큼만: 평타 한 번마다 몫이 쌓이고, 100 이 되면 스킬 차례다
+  const mend = skLoad(u.c).find(sk => sk.hp && canCast(u, sk) && buffNow(u, sk, es, allies())); if (mend) { castSkill(u, mend, null); return true; }
+  if (u.due == null) u.due = 50 + ri(0, 40);
+  if (u.due >= 100) { const cast = bestCast(u, es, true); if (cast) { u.due -= 100; castSkill(u, cast.sk, cast.t); return true; } }
   const pickT = (x, y) => { let best = null, bs = 1e9; for (const e of es) { const dd = cheb(x, y, e.x, e.y); if (e.dead || dd > u.range) continue; const sc = e.hp / e.maxHp * 3 - (affinity(u, e, u.dtype) > 1 ? 1.5 : 0) + (affinity(u, e, u.dtype) < 1 ? 1 : 0) + dd * .05; if (sc < bs) { bs = sc; best = e; } } return best; };
-  if (u.tick >= ATK_COST) { const t = pickT(u.x, u.y); if (t) { basicAttack(u, t); return true; } }
+  if (u.tick >= ATK_COST) { const t = pickT(u.x, u.y); if (t) { u.due = Math.min(200, u.due + 100 * autoPct(u.c) / (100 - autoPct(u.c))); basicAttack(u, t); return true; } }
   if (u.moved || u.tick < mc) return false;
   if (u.c.cls === 'priest' && u.tick < ATK_COST + mc) return false;
   if (u.tick >= ATK_COST + mc) {

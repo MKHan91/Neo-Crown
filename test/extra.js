@@ -42,7 +42,7 @@ const path = require('path');
     const key = await page.evaluate(() => { const u = B.sel; for (const [k, dx, dy] of [['ArrowLeft', -1, 0], ['ArrowUp', 0, -1], ['ArrowDown', 0, 1], ['ArrowRight', 1, 0]]) { const x = u.x + dx, y = u.y + dy; if (B.reach.d[y * B.reach.w + x] === 1 && !unitAt(x, y)) return k; } });
     await page.keyboard.press(key); await sleep(450); const b = await st();
     await page.keyboard.press('z'); await sleep(300); const c = await st();
-    await page.keyboard.press('2'); await sleep(150); const d = await st();      // 회전베기(주변 스킬)는 적이 멀어도 범위를 보여 준다
+    await page.keyboard.press(await page.evaluate(() => String(skLoad(B.sel.c).findIndex(s => s.id === 'guard') + 1))); await sleep(150); const d = await st();      // 내 몸에 거는 스킬은 적이 멀어도 켜진다
     await page.keyboard.press('Escape'); await sleep(150); const e = await st();
     await page.keyboard.press(' '); await sleep(2200); const f = await st();      // 닿는 적 가운데 가장 약한 쪽으로 걸어가 친다
     await page.keyboard.press('Enter'); await sleep(300); const g = await st();
@@ -74,7 +74,7 @@ const path = require('path');
   });
 
   await step('locked portal -> scenario prompt -> fight -> result -> town', async () => {
-    await page.evaluate(() => { dbgParty(32, ['inf', 'priest', 'arc', 'mage']); go('forest', 43, 7); });
+    await page.evaluate(() => { dbgParty(32, ['inf', 'priest', 'arc', 'mage'], { flags: { s0: 1 } }); go('forest', 43, 7); });
     await sleep(200);
     await page.evaluate(() => cmdTapTile(44, 6)); await sleep(900); await shot('42_scn_prompt');
     const title = await page.evaluate(() => UI.stack.length ? UI.stack[0].o.title : null);
