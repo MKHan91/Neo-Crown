@@ -1,0 +1,422 @@
+/* ================= 04b battle · 턴제 격자 전투 (아군 턴 ↔ 적 턴) =================
+   필드에서 몬스터와 닿으면 그 자리 둘레가 전장이 된다. 지휘관 전원이 나와서, 아군 턴에는 유닛마다
+   틱을 이동·공격·스킬에 나눠 쓰고, 턴을 넘기면 적이 같은 규칙으로 움직인다.
+   연출(이동·공격 모션, 화살, 예약된 타격)이 끝날 때까지는 다음 행동으로 넘어가지 않는다. */
+const B = {
+  on: false, phase: '', t: 0, turn: 0, rect: null, sel: null, mode: '', sk: null, ski: -1, skT: null, skTiles: null, reach: null, hl: null, q: [], wait: 0, cur: null,
+  sym: null, scn: false, undo: null, sum: null, fallen: [], cam: { x: 0, y: 0 }, focus: null, win: false, endT: 0, dirty: false, threat: null
+};
+const SK_AI = { smash: 1.9, thrust: 2.9, dawnblade: 3.2, pierce: 1.6, dragonfang: 2.6, charge: 1.8, skycharge: 2.4, double: 2.1, rain: 1.2, snipe: 3.0, starfall: 1.9, fire: 1.6, frost: 1.0, bolt: 2.6, meteor: 2.4, smite: 1.9 };
+function inArena(x, y) { const r = B.rect; return !B.on || !r || (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1); }
+function arenaRect(cx, cy, w, h) {
+  const m = W.map, x0 = clamp(cx - (w >> 1), 0, Math.max(0, m.w - w)), y0 = clamp(cy - (h >> 1), 0, Math.max(0, m.h - h));
+  return { x0, y0, x1: Math.min(m.w - 1, x0 + w - 1), y1: Math.min(m.h - 1, y0 + h - 1) };
+}
+function moveCost(u) { return Math.round(u.mvc * (u.buffs.slow ? 2 : 1)); }
+function focus(u) { if (u) B.focus = { x: u.x + .5, y: u.y + .5 }; }
+
+/* ---------- 전투 시작 ---------- */
+function deployTile(cx, cy, ref, back, foe) {      // 전장 안 빈칸 가운데 (cx,cy) 가까이. 아군은 적에게서 조금 물러나, 적은 아군과 붙지 않게
+  const r = B.rect, m = W.map; let best = null, bs = 1e9;
+  for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) {
+    if (!freeTile(x, y) || (m.reach && !m.reach[y * m.w + x]) || portalAt(x, y)) continue;
+    const d = cheb(x, y, cx, cy), dr = ref ? cheb(x, y, ref.x, ref.y) : 9;
+    let sc = d + Math.random() * .4;
+    if (foe) sc += (dr <= 1 ? 6 : 0) - Math.min(dr, 4) * .3;
+    else sc += back ? -Math.min(dr, 6) * .45 : (dr <= 1 ? .6 : 0) - Math.min(dr, 3) * .1;
+    if (sc < bs) { bs = sc; best = { x, y }; }
+  }
+  return best;
+}
+function battleStart(sym, o) {
+  if (B.on || !W.ctrl || W.ctrl.dead) return; o = o || {};
+  const s = G.s, lead = W.ctrl, m = W.map;
+  W.intent = null; setTarget(null); s.battles = (s.battles | 0) + 1;
+  const rect = o.rect || arenaRect(Math.round((lead.x + sym.x) / 2), Math.round((lead.y + sym.y) / 2), 9, 9);
+  Object.assign(B, { on: true, phase: 'intro', t: 0, turn: 0, rect, sel: null, mode: '', sk: null, ski: -1, skT: null, skTiles: null, reach: null, hl: null, q: [], wait: 0, cur: null, sym: sym || null, scn: !!o.scn, ambush: !!o.ambush, undo: null, fallen: [], threat: null, dirty: false, sum: { exp: 0, gold: 0, kills: 0, items: [] } });
+  B.cam.x = (rect.x0 + rect.x1 + 1) / 2; B.cam.y = (rect.y0 + rect.y1 + 1) / 2; B.focus = o.scn ? { x: lead.x + .5, y: lead.y - 2 } : null;
+  const inR = u => u.x >= rect.x0 && u.x <= rect.x1 && u.y >= rect.y0 && u.y <= rect.y1;
+  for (const u of W.units) {
+    if (u.kind !== 'mon' || u.dead) continue;
+    u.off = !(o.scn || u === sym || inR(u)); u.done = false; u.started = false; u.casted = false; u.ai.state = 'idle'; u.buffs = {}; u.ai.cds = {};
+    if (u.off && u.mv) { u.mv = null; u.fx = u.x; u.fy = u.y; }
+  }
+  if (!o.scn) {      // 닿은 몬스터가 무리를 이끌고 나온다. 머릿수는 우리 부대에 맞춘다
+    const alive = s.cmd.filter(c => c.hp > 0).length, sp = m.def.spawns || [], top = Math.max(...s.cmd.map(c => c.lv));
+    const want = sym.d.elite ? Math.max(2, alive) : (alive === 1 ? (top < 4 ? 1 : ri(1, 2)) : clamp(alive + ri(0, alive >= 3 ? 2 : 1), 2, 6));
+    const near = foes().filter(u => u !== sym).sort((a, b) => cheb(a.x, a.y, sym.x, sym.y) - cheb(b.x, b.y, sym.x, sym.y));
+    near.slice(Math.max(0, want - 1)).forEach(u => {      // 자리가 없는 구경꾼은 전장 밖으로 비킨다
+      let best = null, bd = 1e9;
+      for (let y = rect.y0 - 3; y <= rect.y1 + 3; y++) for (let x = rect.x0 - 3; x <= rect.x1 + 3; x++) { if (inR({ x, y }) || !freeTile(x, y) || (m.reach && !m.reach[y * m.w + x])) continue; const d = cheb(x, y, u.x, u.y); if (d < bd) { bd = d; best = { x, y }; } }
+      if (best) { freeOcc(u); place(u, best.x, best.y); u.ai.home = { x: best.x, y: best.y }; }
+      u.off = true;
+    });
+    for (let k = foes().length; k < want; k++) {
+      let id = sym.d.elite ? null : sym.mid;
+      if (!id || chance(.35)) { const g = sp[clamp((sym.grp >= 0 ? sym.grp : sp.length - 1) + ri(-1, sym.d.elite ? 0 : 1), 0, sp.length - 1)]; if (g) id = g[0]; }
+      if (!id) id = sym.mid;
+      const p = deployTile(sym.x, sym.y, lead, false, true); if (!p) break;
+      const u = monUnit(id, Math.max(1, Math.min(sym.lv, MON[id].lv + ri(0, 2)))); place(u, p.x, p.y); u.ai.home = { x: p.x, y: p.y }; u.gen = true; u.grp = -1; W.units.push(u); fxPuff(p.x, p.y, '#e6e1f0');
+    }
+  }
+  lead.buffs = {}; lead.cd = {}; lead.tick = 0; lead.done = false; lead.route = null; if (lead.mv) { lead.mv = null; lead.fx = lead.x; lead.fy = lead.y; }
+  const ref = sym || (W.scn && W.scn.boss) || null;
+  s.cmd.forEach((c, i) => {      // 나머지 지휘관이 선두 곁으로 나온다
+    if (i === lead.ci || c.hp <= 0) return;
+    const back = c.cls === 'arc' || c.cls === 'mage' || c.cls === 'priest', p = deployTile(lead.x, lead.y, ref, back, false); if (!p) return;
+    const u = cmdUnit(i); u.tick = 0; place(u, p.x, p.y); if (ref) faceTo(u, ref); W.units.push(u); fxPuff(p.x, p.y, '#ffe9a0');
+  });
+  if (ref) faceTo(lead, ref);
+  setupPet(); uiBattle(true);
+  uiTurnBanner(o.title || (o.ambush ? '기습!' : '전투 개시'), o.sub || (sym.name + ' 무리 · Lv.' + sym.lv), 'start');
+  FEEL.punch = 1; if (sym) sfx(sym.d.elite ? 'boss' : 'engage');
+  if (!s.tips.srpg) { s.tips.srpg = 1; uiLog('내 차례: 지휘관을 고르고 파란 칸으로 이동, 적을 눌러 공격합니다.', 'tip'); uiLog('행동마다 틱이 줄고, 「턴 종료」를 누르면 적이 움직입니다.', 'tip'); }
+}
+
+/* ---------- 차례 ---------- */
+function turnStart(u) {
+  u.done = false; u.moved = false; u.casted = false; u._fl = 0; const b = u.buffs;
+  let tick = u.maxTick;
+  if (u.d && u.d.boss && !u.enraged && u.hp < u.maxHp * 0.3) { u.enraged = true; floatText(u.x, u.y - 2.4, '격노!', 'crit', 0, { pop: 1 }); fx('ring', u.x, u.y, { dur: .5, r: 2, col: '#ff5a5a' }); sfx('boss'); }
+  if (u.enraged) tick += 30;
+  if (b.stun || b.freeze) { tick = 0; u.done = true; floatText(u.x, u.y - 1.2, b.freeze ? '빙결' : '기절', 'dis', 0); }
+  if (u.tickLoss) { tick = Math.max(0, tick - u.tickLoss); u.tickLoss = 0; }
+  u.tick = tick;
+}
+function turnEnd(u) {
+  const b = u.buffs; for (const k in b) if (--b[k] <= 0) delete b[k];
+  if (u.cd) for (const k in u.cd) if (--u.cd[k] <= 0) delete u.cd[k];
+  if (u.ai) for (const k in u.ai.cds) if (--u.ai.cds[k] <= 0) delete u.ai.cds[k];
+}
+function wakePack(m) { for (const o of W.units) if (o.kind === 'mon' && !o.dead && o.sleep && (o === m || (m.pack != null && o.pack === m.pack))) { o.sleep = false; fx('alert', o.x, o.y, { dur: .5, u: o }); } }
+function beginPhase(side) {
+  B.phase = side; B.cur = null; B.q.length = 0; B.undo = null; B.mode = ''; B.sk = null; B.threat = null;
+  if (side === 'player') {
+    B.turn++;
+    for (const u of allies()) turnStart(u);
+    petTurn('start');
+    uiTurnBanner('아군 턴', B.turn + '턴', 'ally'); sfx('turnA');
+    B.sel = null; if (!W.auto) bSelectNext();
+  } else {
+    bSelect(null);
+    uiTurnBanner('적 턴', '', 'enemy'); sfx('turnE');
+    for (const m of foes()) { m.started = false; m.done = false; }
+    // 잠든 무리: 아군이 다가오면 깨어난다. 보스 무리는 앞의 두 무리가 쓰러져도 깬다
+    const as = allies(), sl = foes().filter(m => m.sleep);
+    for (const m of sl) if (m.sleep && as.some(a => cheb(a.x, a.y, m.x, m.y) <= 5)) wakePack(m);
+    if (sl.length && sl.every(m => m.pack === 2) && !foes().some(m => m.pack !== 2)) sl.forEach(wakePack);
+    // 지난 턴에 예고한 스킬이 먼저 터진다
+    for (const c of W.casts.slice()) B.q.push(() => {
+      if (!W.casts.includes(c)) return;
+      const m = c.m; endCast(c);
+      if (m.dead) return;
+      if ((m.buffs.stun || m.buffs.freeze) && !m.d.boss) { floatText(m.x, m.y - 1.2, '차단!', 'adv', 0); return; }
+      focus(m); resolveCast(m, c); B.wait = 0.3;
+    });
+  }
+  hudDirty();
+}
+function endPlayerPhase() {
+  if (B.phase !== 'player') return;
+  bSelect(null); B.phase = 'pend';
+  for (const u of allies()) turnEnd(u);
+  petTurn('end');
+  B.q.push(() => beginPhase('enemy')); B.wait = 0.15;
+}
+function endEnemyPhase() { for (const m of foes()) turnEnd(m); beginPhase('player'); }
+function battleBusy() {
+  if (FEEL.stop > 0 || W.proj.length || W.timers.length) return true;
+  for (const u of W.units) if (!u.dead && !u.off && (u.mv || u.act || (u.route && u.route.length))) return true;
+  return false;
+}
+function checkEnd() {
+  const fo = foes().length, al = allies().length;
+  if (!fo || (B.scn && W.scn && W.scn.done)) { B.phase = 'end'; B.win = true; B.endT = 0.75; bSelect(null); return true; }
+  if (!al) { B.phase = 'end'; B.win = false; B.endT = 0.8; bSelect(null); return true; }
+  return false;
+}
+function battleUpdate(dt) {
+  B.t += dt;
+  const f = B.focus; if (f) { const k = Math.min(1, dt * 6); B.cam.x += (f.x - B.cam.x) * k; B.cam.y += (f.y - B.cam.y) * k; }
+  if (B.phase === 'intro') { if (B.t > 0.85 && !battleBusy()) { if (B.ambush) { for (const u of allies()) u.tick = 0; beginPhase('enemy'); } else beginPhase('player'); } return; }      // 기습당하면 적이 먼저 움직인다
+  if (B.phase === 'done') return;
+  if (B.phase === 'end') { B.endT -= dt; if (B.endT <= 0 && !battleBusy()) { B.phase = 'done'; battleEnd(B.win); } return; }
+  if (battleBusy()) return;
+  if (checkEnd()) return;
+  if (B.wait > 0) { B.wait -= dt; return; }
+  if (B.q.length) { B.q.shift()(); return; }
+  if (B.phase === 'enemy') enemyStep();
+  else if (B.phase === 'player') { if (W.auto) allyAutoStep(); else playerSettle(); }
+}
+function battleEnd(win, fled) {
+  const s = G.s, sum = B.sum; s.turnSum = (s.turnSum | 0) + B.turn;
+  for (const c of W.casts.slice()) endCast(c);
+  W.danger.fill(0); W.units.forEach(syncCmd);
+  if (B.scn) { B.on = false; uiBattle(false); if (!win) scnEnd(false); return; }
+  if (!win && !fled) { B.on = false; uiBattle(false); defeat(); return; }
+  const lead = (W.ctrl && !W.ctrl.dead) ? W.ctrl : allies()[0];
+  for (const u of W.units) {
+    if (u.kind === 'cmd' && u !== lead && !u.dead) { freeOcc(u); u.gone = true; fxPuff(u.x, u.y, '#ffe9a0'); }
+    else if (u.kind === 'mon' && !u.dead) {
+      if (u.gen) { freeOcc(u); u.gone = true; fxPuff(u.x, u.y); }
+      u.off = false; u.sleep = false; u.done = false; u.buffs = {}; u.route = null; u.ai.state = 'idle'; u.ai.wt = 2.5 + Math.random() * 2; u.ai.cast = null;
+    }
+  }
+  s.cmd.forEach(c => { if (c.hp <= 0) c.hp = Math.max(1, Math.round(calcStats(c).maxHp * 0.25)); });      // 쓰러졌던 지휘관은 숨만 붙여 일으킨다
+  W.ctrl = lead; s.active = lead.ci; lead.buffs = {}; lead.cd = {}; lead.tick = lead.maxTick; lead.done = false; lead.route = null;
+  B.on = false; B.sel = null; W.grace = fled ? 4 : 2.5; setupPet(); uiBattle(false);
+  if (win) { uiVictory(sum); sfx('win'); } else uiLog('전투에서 물러났습니다.', 'tip');
+  G.dirty = true; saveGame(false, true);
+}
+function bFlee() {
+  if (!B.on || B.phase !== 'player' || battleBusy()) return;
+  if (B.scn) { uiConfirm('전투 포기', '시나리오를 포기하고 마을로 돌아갑니다.', '포기', () => { if (B.on) { B.phase = 'done'; battleEnd(false); } }); return; }
+  B.phase = 'done'; sfx('swap'); battleEnd(false, true);
+}
+
+/* ---------- 내 차례: 고르기·이동·공격·스킬 ---------- */
+function bCancel() { B.mode = ''; B.sk = null; B.ski = -1; B.skT = null; B.skTiles = null; hudDirty(); }
+function bSelect(u) { B.sel = u || null; B.mode = ''; B.sk = null; B.ski = -1; B.skT = null; B.skTiles = null; B.threat = null; bRefresh(); if (u) focus(u); }
+function bSelectNext() { const as = allies(), i = B.sel ? as.indexOf(B.sel) : -1; for (let k = 1; k <= as.length; k++) { const u = as[(i + k + as.length) % as.length]; if (u && !u.done) { bSelect(u); return true; } } bSelect(null); return false; }
+function bRefresh() {      // 고른 지휘관이 갈 수 있는 칸과 칠 수 있는 적
+  const u = B.sel; B.reach = null; B.hl = null; B.dirty = false;
+  if (u && !u.dead && B.phase === 'player' && u.side === 'ally' && !u.done) {
+    const mc = moveCost(u); B.reach = bfs(u, Math.floor(u.tick / mc), B.rect, 'ally');
+    const hl = { now: [], move: [] };
+    if (u.tick >= ATK_COST) {
+      const R2 = bfs(u, Math.floor((u.tick - ATK_COST) / mc), B.rect, 'ally');
+      for (const e of foes()) {
+        if (cheb(u.x, u.y, e.x, e.y) <= u.range) hl.now.push(e);
+        else if (R2.list.some(i => cheb(i % R2.w, (i / R2.w) | 0, e.x, e.y) <= u.range)) hl.move.push(e);
+      }
+    }
+    B.hl = hl;
+  }
+  hudDirty();
+}
+function rangeTiles(cx, cy, r) { const out = []; for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) if (inMap(x, y) && inArena(x, y) && !W.map.solid[y * W.map.w + x]) out.push({ x, y }); return out; }
+function skillTargets(u, sk) {
+  return foes().filter(e => {
+    const d = cheb(u.x, u.y, e.x, e.y); if (d > sk.range || d < 1) return false;
+    if (sk.line && !(aligned(u, e) && lineTiles(u, e, sk.line).some(p => p.x === e.x && p.y === e.y))) return false;      // 일직선이고, 사이에 벽이 없어야 한다
+    if (sk.id === 'charge' && d > 1) { let ok = false; for (let dy = -1; dy <= 1 && !ok; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && freeTile(e.x + dx, e.y + dy) && inArena(e.x + dx, e.y + dy)) { ok = true; break; } return ok; }
+    return true;
+  });
+}
+function skillArea(u, sk, t) {      // 이 스킬이 덮는 칸 (미리보기와 자동 전투 판단에 쓴다)
+  if (sk.tgt === 'around') return rangeTiles(u.x, u.y, sk.range).filter(p => p.x !== u.x || p.y !== u.y);
+  if (sk.tgt === 'self') return sk.range ? rangeTiles(u.x, u.y, sk.range) : [{ x: u.x, y: u.y }];
+  if (!t) return [];
+  if (sk.line) return lineTiles(u, t, sk.line);
+  if (sk.area) return rangeTiles(t.x, t.y, sk.area);
+  return [{ x: t.x, y: t.y }];
+}
+function bMove(u, x, y, R) {
+  const path = bfsPath(R, x, y); if (!path.length) return;
+  B.undo = { u, x: u.x, y: u.y, tick: u.tick, face: u.face };
+  u.tick -= path.length * moveCost(u); u.route = path; B.reach = null; B.hl = null; B.dirty = true; B.threat = null; hudDirty();
+}
+function bAttack(u, t) { B.undo = null; basicAttack(u, t); B.reach = null; B.hl = null; B.dirty = true; hudDirty(); }
+function bCast(u, sk, t) {
+  if (!canCast(u, sk)) return;
+  B.undo = null; castSkill(u, sk, t); bCancel(); B.reach = null; B.hl = null; B.dirty = true;
+}
+function bAttackFlow(u, t) {      // 적을 누르면: 닿으면 바로 치고, 안 닿으면 칠 수 있는 자리까지 걸어가서 친다
+  if (u.tick < ATK_COST) { uiDeny('틱이 모자랍니다 (공격은 ' + ATK_COST + ')'); return; }
+  if (cheb(u.x, u.y, t.x, t.y) <= u.range) { bAttack(u, t); return; }
+  const mc = moveCost(u), R = bfs(u, Math.floor((u.tick - ATK_COST) / mc), B.rect, 'ally');
+  let best = -1, bs = 1e9;
+  for (const i of R.list) { const x = i % R.w, y = (i / R.w) | 0, d = cheb(x, y, t.x, t.y); if (d > u.range || !R.d[i]) continue; const sc = R.d[i] * 10 - (u.range > 1 ? d * 3 : 0) + (W.danger[i] ? 40 : 0); if (sc < bs) { bs = sc; best = i; } }
+  if (best < 0) { uiDeny('닿지 않습니다'); B.threat = threatOf(t); return; }
+  bMove(u, best % R.w, (best / R.w) | 0, R); sfx('step');
+  B.q.push(() => { if (!u.dead && !t.dead && cheb(u.x, u.y, t.x, t.y) <= u.range && u.tick >= ATK_COST) bAttack(u, t); });
+}
+function threatOf(m) {      // 그 적이 다음 차례에 닿을 수 있는 칸(붉게 보여 준다)
+  const mc = moveCost(m), R = bfs(m, Math.floor(Math.max(0, m.maxTick - m.ac) / mc), B.rect, 'enemy'), seen = {}, out = [];
+  for (const i of R.list) { const x = i % R.w, y = (i / R.w) | 0; for (const p of rangeTiles(x, y, m.range)) { const k = p.y * R.w + p.x; if (!seen[k]) { seen[k] = 1; out.push(p); } } }
+  return { m, tiles: out };
+}
+function battleTapUnit(t) {
+  if (t.kind === 'mon' && !t.off) setTarget(t);
+  if (B.phase !== 'player' || W.auto || battleBusy() || B.q.length) return;
+  const u = B.sel;
+  if (t.kind === 'cmd') {
+    if (B.mode === 'skill' && B.sk.tgt !== 'enemy' && t === u) { bCast(u, B.sk, null); return; }
+    if (t !== u) { bSelect(t); sfx('ui'); } else if (B.mode) bCancel();
+    return;
+  }
+  if (t.kind !== 'mon' || t.off) return;
+  if (!u || u.done || u.dead) { B.threat = threatOf(t); return; }
+  if (B.mode === 'skill') {
+    if (B.sk.tgt !== 'enemy') { bCancel(); return; }
+    if (!B.skT.includes(t)) { uiDeny(B.sk.line && !aligned(u, t) ? '일직선에 놓인 적만 노릴 수 있습니다' : '사거리 밖입니다'); return; }
+    bCast(u, B.sk, t); return;
+  }
+  bAttackFlow(u, t);
+}
+function battleTapTile(x, y) {
+  if (B.phase !== 'player' || W.auto || battleBusy() || B.q.length) return;
+  const u = B.sel;
+  if (B.mode === 'skill') {
+    if (B.sk.tgt !== 'enemy' && B.skTiles && B.skTiles.some(p => p.x === x && p.y === y)) bCast(u, B.sk, null); else bCancel();
+    return;
+  }
+  B.threat = null;
+  if (!u || u.done || !B.reach || !inMap(x, y)) return;
+  const R = B.reach, i = y * R.w + x;
+  if (R.d[i] > 0 && !unitAt(x, y)) { bMove(u, x, y, R); sfx('step'); }
+}
+function bSkill(i) {
+  if (!B.on || B.phase !== 'player' || W.auto || battleBusy() || B.q.length) return;
+  const u = B.sel;
+  if (!u || u.dead || u.done) { uiDeny('먼저 지휘관을 고르세요'); return; }
+  const sk = skillAt(u, i);
+  if (!sk) { uiDeny(SK_TIER[i] + '단 전직 뒤에 쓸 수 있습니다'); return; }
+  if (B.mode === 'skill' && B.sk === sk) { if (sk.tgt !== 'enemy') bCast(u, sk, null); else bCancel(); return; }
+  if (u.cd[sk.id]) { uiDeny(u.cd[sk.id] + '턴 뒤에 다시 쓸 수 있습니다'); return; }
+  if (u.mp < sk.mp) { uiDeny('마력이 모자랍니다'); return; }
+  if (u.tick < sk.cost) { uiDeny('틱이 모자랍니다 (' + sk.name + ' ' + sk.cost + ')'); return; }
+  B.mode = 'skill'; B.sk = sk; B.ski = i; B.threat = null;
+  if (sk.tgt === 'enemy') { B.skT = skillTargets(u, sk); B.skTiles = rangeTiles(u.x, u.y, sk.range); if (!B.skT.length) { uiDeny(sk.line ? '일직선 사거리 안에 적이 없습니다' : '사거리 안에 적이 없습니다'); bCancel(); return; } }
+  else { B.skT = []; B.skTiles = skillArea(u, sk, null); }
+  sfx('ui'); hudDirty();
+}
+function bWait() { if (!B.on || B.phase !== 'player' || W.auto || battleBusy() || B.q.length) return; const u = B.sel; if (u && !u.done) { u.done = true; B.undo = null; sfx('ui'); } bSelectNext(); }
+function bEndTurn() { if (!B.on || B.phase !== 'player' || W.auto || battleBusy() || B.q.length) return; sfx('ui'); endPlayerPhase(); }
+function bUndo() {
+  const d = B.undo; if (!B.on || B.phase !== 'player' || !d || battleBusy() || B.q.length || d.u.dead) return;
+  const u = d.u; freeOcc(u); place(u, d.x, d.y); u.tick = d.tick; u.face = d.face; u.done = false; B.undo = null; fxPuff(d.x, d.y, '#cfe8ff'); sfx('swap'); bSelect(u);
+}
+function bMoveKey(dx, dy) {      // 방향키: 고른 지휘관을 한 칸
+  if (!B.on || B.phase !== 'player' || W.auto || battleBusy() || B.q.length) return;
+  const u = B.sel; if (!u || u.done || !B.reach) return;
+  const x = u.x + dx, y = u.y + dy, o = unitAt(x, y);
+  if (o && o.kind === 'mon' && !o.off) { battleTapUnit(o); return; }
+  if (inMap(x, y) && B.reach.d[y * B.reach.w + x] === 1 && !o) { const keep = B.undo && B.undo.u === u ? B.undo : null; bMove(u, x, y, B.reach); if (keep) B.undo = keep; sfx('step'); }
+}
+function playerSettle() {      // 연출이 끝나고 손이 빈 순간마다: 다 쓴 지휘관을 정리하고, 모두 끝났으면 턴을 넘긴다
+  let any = false;
+  for (const u of allies()) { if (!u.done && u.tick < Math.min(moveCost(u), ITEM_TICK)) u.done = true; if (!u.done) any = true; }
+  if (!any) { endPlayerPhase(); return; }
+  if (!B.sel || B.sel.dead || B.sel.done) bSelectNext(); else if (B.dirty) bRefresh();
+}
+
+/* ---------- 적 AI ---------- */
+function monAttack(m, t) {
+  m.tick -= m.ac; faceTo(m, t);
+  const ranged = m.range > 2;
+  m.act = {
+    t: 0, dur: 0.44, hitAt: 0.22, hit: false, tx: t.x, ty: t.y, lunge: !ranged, fn: () => {
+      if (ranged) shoot(m, t, { kind: m.d.proj || 'arrow', mult: 1, type: m.dtype });
+      else { fxSlash(t.x, t.y, m.face, false, '#ffb0b0'); hit(m, t, { mult: 1, type: m.dtype }); }
+    }
+  };
+  sfx(ranged ? 'shoot' : 'slash');
+}
+function enemyStep() {
+  let m = B.cur;
+  if (!m || m.dead || m.done) {
+    const as = allies(); m = null; let bd = 1e9;
+    for (const e of foes()) { if (e.started || e.sleep) continue; let d = 1e9; for (const a of as) d = Math.min(d, cheb(a.x, a.y, e.x, e.y)); if (d < bd) { bd = d; m = e; } }
+    if (!m) { endEnemyPhase(); return; }
+    B.cur = m; m.started = true; turnStart(m);
+    if (m.done) { B.wait = 0.25; return; }
+    focus(m);
+  }
+  if (!enemyAct(m)) { m.done = true; B.wait = 0.08; }
+}
+function approachStep(u, targets, pass) {      // 닿는 적이 없을 때: 가장 가까운 상대 쪽으로 틱이 닿는 데까지
+  const mc = moveCost(u), full = bfs(u, 99, B.rect, pass); let gi = -1, gd = 1e9;
+  for (const i of full.list) { const x = i % full.w, y = (i / full.w) | 0; let dd = 1e9; for (const a of targets) dd = Math.min(dd, cheb(x, y, a.x, a.y)); const sc = Math.max(0, dd - u.range) * 100 + full.d[i]; if (sc < gd) { gd = sc; gi = i; } }
+  if (gi < 0 || !full.d[gi]) return false;
+  const path = bfsPath(full, gi % full.w, (gi / full.w) | 0); let k = Math.min(path.length, Math.floor(u.tick / mc));
+  while (k > 0 && unitAt(path[k - 1].x, path[k - 1].y)) k--;
+  if (!k) return false;
+  u.tick -= k * mc; u.route = path.slice(0, k); u.moved = true; return true;
+}
+function enemyAct(m) {
+  const as = allies(); if (!as.length || m.ai.cast) return false;
+  const ai = m.ai, d = m.d;
+  let near = null, nd = 1e9; for (const a of as) { const dd = cheb(m.x, m.y, a.x, a.y); if (dd < nd) { nd = dd; near = a; } }
+  if (d.skills && !m.casted && m.tick >= 40) {
+    for (let i = 0; i < d.skills.length; i++) {
+      const sk = d.skills[i];
+      if (sk.once ? ai.used[sk.once] : ai.cds[i]) continue;
+      if (!skReady(m, sk, near, nd)) continue;
+      if (startCast(m, sk, i, near)) { m.casted = true; if (sk.k === 'summon' || sk.k === 'heal') m.tick -= 40; else m.tick = 0; return true; }
+    }
+  }
+  const ac = m.ac, mc = moveCost(m);
+  const pickT = (x, y) => { let best = null, bs = 1e9; for (const a of as) { const dd = cheb(x, y, a.x, a.y); if (a.dead || dd > m.range) continue; const sc = a.hp / a.maxHp * 4 + dd * .1 - (affinity(m, a, m.dtype) > 1 ? 1.2 : 0) + (a.buffs.guard ? 1.5 : 0); if (sc < bs) { bs = sc; best = a; } } return best; };
+  if (m.tick >= ac) { const t = pickT(m.x, m.y); if (t) { monAttack(m, t); return true; } }
+  if (m.moved || m.tick < mc) return false;
+  if (m.tick >= ac + mc) {      // 움직여서 칠 수 있는 자리를 찾는다
+    const R = bfs(m, Math.floor((m.tick - ac) / mc), B.rect, 'enemy'); let best = -1, bs = 1e9;
+    for (const i of R.list) {
+      if (!R.d[i]) continue; const x = i % R.w, y = (i / R.w) | 0; let ok = false, far = 0;
+      for (const a of as) { const dd = cheb(x, y, a.x, a.y); if (dd <= m.range) { ok = true; far = Math.max(far, dd); } }
+      if (!ok) continue; const sc = R.d[i] - (m.range > 1 ? far * 1.5 : 0) + Math.random() * .3; if (sc < bs) { bs = sc; best = i; }
+    }
+    if (best >= 0) { const path = bfsPath(R, best % R.w, (best / R.w) | 0); m.tick -= path.length * mc; m.route = path; m.moved = true; return true; }
+  }
+  return approachStep(m, as, 'enemy');
+}
+
+/* ---------- 아군 자동 전투 ---------- */
+function bestCast(u, es) {
+  const c = u.c, cl = CLASSES[c.cls]; let best = null, be = cl.bm / ATK_COST * 1.15;
+  const as = allies();
+  for (let i = 0; i < SK_TIER.length; i++) {
+    const sk = skillAt(u, i); if (!sk || !canCast(u, sk)) continue;
+    const id = sk.id;
+    if (id === 'heal') { if (as.some(a => a.hp < a.maxHp * 0.55 && cheb(a.x, a.y, u.x, u.y) <= 5)) return { sk, t: null }; continue; }
+    if (id === 'sanctuary') { if (B.fallen.length || as.filter(a => a.hp < a.maxHp * 0.5).length >= 2) return { sk, t: null }; continue; }
+    if (id === 'bless') { if (!u.buffs.bless && es.length >= 3 && as.length >= 2) return { sk, t: null }; continue; }
+    if (id === 'guard') { if (!u.buffs.guard && u.hp < u.maxHp * 0.55 && es.some(e => cheb(e.x, e.y, u.x, u.y) <= 2)) return { sk, t: null }; continue; }
+    if (id === 'gale') { if (u.tick < 45 && es.length) return { sk, t: null }; continue; }
+    if (id === 'grand') { if (!u.buffs.grand && as.filter(a => cheb(a.x, a.y, u.x, u.y) <= 2).length >= 2 && es.length >= 2) return { sk, t: null }; continue; }
+    if (sk.tgt === 'around') { const n = enemiesNear(u.x, u.y, sk.range).length, mult = id === 'whirl' ? 1.35 : (id === 'sweep' ? 1.15 : 1.25), e = n * mult / sk.cost; if (n >= 2 && e > be) { be = e; best = { sk, t: null }; } continue; }
+    const mult = SK_AI[id] || 1.5;
+    for (const t of skillTargets(u, sk)) {
+      const ts = skillArea(u, sk, t); let n = 0; for (const p of ts) { const e = unitAt(p.x, p.y); if (e && e.kind === 'mon' && !e.dead && !e.off) n++; }
+      if (!n) n = 1;
+      if (n === 1 && mult >= 2.5 && t.hp < u.atk * 1.2 && !t.d.elite && !t.d.boss) continue;      // 약한 적에게 큰 기술을 낭비하지 않는다
+      const e = n * mult / sk.cost * (affinity(u, t, u.dtype) > 1 ? 1.15 : 1); if (e > be) { be = e; best = { sk, t }; }
+    }
+  }
+  return best;
+}
+function allyAct(u) {
+  const es = foes(); if (!es.length) return false;
+  const mc = moveCost(u), w = W.map.w;
+  if (W.danger[u.y * w + u.x] && !u.moved && u.tick >= mc) {      // 붉은 칸 위라면 먼저 벗어난다
+    const R = bfs(u, Math.floor(u.tick / mc), B.rect, 'ally'); let best = -1, bd = 1e9;
+    for (const i of R.list) if (R.d[i] && !W.danger[i] && R.d[i] < bd) { bd = R.d[i]; best = i; }
+    if (best >= 0) { const path = bfsPath(R, best % w, (best / w) | 0); u.tick -= path.length * mc; u.route = path; u.moved = true; return true; }
+  }
+  if (u.hp < u.maxHp * 0.32 && u.tick >= ITEM_TICK && usePotion('hp', true, u)) return true;
+  const cast = bestCast(u, es); if (cast) { castSkill(u, cast.sk, cast.t); return true; }
+  const pickT = (x, y) => { let best = null, bs = 1e9; for (const e of es) { const dd = cheb(x, y, e.x, e.y); if (e.dead || dd > u.range) continue; const sc = e.hp / e.maxHp * 3 - (affinity(u, e, u.dtype) > 1 ? 1.5 : 0) + (affinity(u, e, u.dtype) < 1 ? 1 : 0) + dd * .05; if (sc < bs) { bs = sc; best = e; } } return best; };
+  if (u.tick >= ATK_COST) { const t = pickT(u.x, u.y); if (t) { basicAttack(u, t); return true; } }
+  if (u.moved || u.tick < mc) return false;
+  if (u.c.cls === 'priest' && u.tick < ATK_COST + mc) return false;
+  if (u.tick >= ATK_COST + mc) {
+    const R = bfs(u, Math.floor((u.tick - ATK_COST) / mc), B.rect, 'ally'); let best = -1, bs = 1e9;
+    for (const i of R.list) {
+      if (!R.d[i]) continue; const x = i % R.w, y = (i / R.w) | 0; let ok = false, far = 0, adj = 0;
+      for (const e of es) { const dd = cheb(x, y, e.x, e.y); if (dd <= u.range) { ok = true; far = Math.max(far, dd); } if (dd <= 1) adj++; }
+      if (!ok) continue; const sc = R.d[i] - (u.range > 1 ? far * 2 - adj * 2 : 0) + (W.danger[i] ? 30 : 0); if (sc < bs) { bs = sc; best = i; }
+    }
+    if (best >= 0) { const path = bfsPath(R, best % R.w, (best / R.w) | 0); u.tick -= path.length * mc; u.route = path; u.moved = true; return true; }
+  }
+  return approachStep(u, es, 'ally');
+}
+function allyAutoStep() {
+  let u = B.cur;
+  if (!u || u.dead || u.done || u.side !== 'ally') {
+    u = allies().find(a => !a.done) || null; B.cur = u;
+    if (!u) { endPlayerPhase(); return; }
+    u.moved = false; B.sel = u; B.reach = null; B.hl = null; focus(u); hudDirty();
+  }
+  if (!allyAct(u)) { u.done = true; B.wait = 0.04; }
+}

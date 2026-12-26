@@ -21,16 +21,16 @@ const { open } = require('./lib');
     await T.sleep(250);
     const pos = await page.evaluate(() => { const t = window.__m, r = R.cv.getBoundingClientRect(); return { x: ((t.fx + 0.5) * 16 - R.ox) * R.S / R.dpr + r.left, y: ((t.fy + 0.4) * 16 - R.oy) * R.S / R.dpr + r.top }; });
     await page.touchscreen.tap(pos.x, pos.y); await T.sleep(300);
-    const r1 = await page.evaluate(() => ({ target: W.target && W.target.name, intent: W.intent && W.intent.type, same: W.target === window.__m }));
-    await T.sleep(2500);
-    const r2 = await page.evaluate(() => ({ dead: window.__m.dead, hp: Math.round(window.__m.hp) }));
+    await T.sleep(2600);      // 걸어가서 닿으면 전투가 벌어진다
+    const r1 = await page.evaluate(() => ({ on: B.on, same: foes().includes(window.__m), foes: foes().length }));
+    const r2 = await page.evaluate(() => { bFlee(); return { on: B.on, alive: !window.__m.dead }; });      // 물러나서 다시 필드로
     // 길게 눌러 이동
     const a = await page.evaluate(() => [W.ctrl.x, W.ctrl.y]);
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 330, y: 380 }] }); await T.sleep(1200);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await T.sleep(300);
     const b = await page.evaluate(() => [W.ctrl.x, W.ctrl.y]);
-    if (!r1.same) throw new Error('tap did not target the monster ' + JSON.stringify(r1));
+    if (!r1.on || !r1.same || r2.on) throw new Error('touching the monster did not start a battle ' + JSON.stringify([r1, r2]));
     return { pos, r1, r2, hold: [a, b] };
   });
   await T.done();

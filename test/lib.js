@@ -3,7 +3,6 @@ const ENV = require('./env');
 const { chromium } = ENV.playwright();
 const path = require('path'), fs = require('fs');
 const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
-const FONT = ENV.galmuri;
 const URL = 'file://' + path.join(__dirname, '..', 'build', 'index.html');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -15,16 +14,11 @@ async function open(opts) {
   const errors = [];
   page.on('pageerror', e => errors.push('PAGEERROR ' + e.message + '\n' + (e.stack || '').split('\n').slice(0, 5).join('\n')));
   page.on('console', m => { if (m.type() === 'error') { const t = m.text(); if (!/ERR_|Failed to load resource/.test(t)) errors.push('CONSOLE ' + t); } });
-  await page.route('https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/**', r => {
-    const f = FONT + r.request().url().split('/dist/')[1].split('?')[0];
-    if (fs.existsSync(f)) r.fulfill({ path: f, headers: { 'access-control-allow-origin': '*' } }); else r.abort();
-  });
   await page.route('https://cdn.jsdelivr.net/npm/@fontsource/jua@6.0.0/**', r => {
     const f = ENV.jua + r.request().url().split('/jua@6.0.0/')[1].split('?')[0];
     if (fs.existsSync(f)) r.fulfill({ path: f, headers: { 'access-control-allow-origin': '*' } }); else r.abort();
   });
-  const gfx = opts.gfx || process.env.GFX;      // 그림체를 정해서 열기: GFX=pixel node test/…
-  if (gfx) await page.addInitScript(m => { try { if (!sessionStorage.getItem('gfx-set')) { localStorage.setItem('dawn-commander.gfx', m); sessionStorage.setItem('gfx-set', '1'); } } catch (e) { } }, gfx);
+  if (opts.init) await page.addInitScript(opts.init);      // 페이지가 뜨기 전에 돌릴 것 (예: 예전 저장 심기)
   await page.goto(URL); await sleep(900);
   await page.evaluate(() => {
     // 화면을 그리지 않고 시뮬레이션만 빠르게 돌린다
@@ -32,17 +26,26 @@ async function open(opts) {
     window.dbgParty = (lv, classes, extra) => {
       const s = freshSave('한별', classes[0]);
       s.cmd = classes.map((c, i) => {
-        const cm = freshCmd(['한별', '도윤', '서아', '지호'][i], c, lv), t = Math.min(3, cm.tier - 1), cl = CLASSES[c];
-        cm.eq.w = { id: 'w_' + cl.wtype + '_' + t, plus: 0 }; cm.eq.a = { id: 'a_' + cl.atype + '_' + t, plus: 0 };
+        const cm = freshCmd(['한별', '도윤', '서아', '지호'][i], c, lv);
         const st = calcStats(cm); cm.hp = st.maxHp; cm.mp = st.maxMp; return cm;
       });
       s.gold = 50000; s.inv = { hp1: 30, hp2: 30, hp3: 30, mp1: 30, mp2: 30, scroll: 3, fruit: 3 };
-      s.tips = { battle: 1, auto: 1, meadow: 1, forest: 1, mine: 1, marsh: 1, citadel: 1 };
-      s.seen = { town: 1, meadow: 1, forest: 1, mine: 1, marsh: 1, citadel: 1 };
+      s.tips = { battle: 1, srpg: 1, auto: 1, meadow: 1, forest: 1, mine: 1, marsh: 1, citadel: 1, abyss: 1 };
+      s.seen = { town: 1, meadow: 1, forest: 1, mine: 1, marsh: 1, citadel: 1, abyss: 1 };
       Object.assign(s, extra || {});
       G.s = s; W.units = []; startGame(false);
       return s.cmd.map(c => c.name + ':' + c.cls + ' Lv' + c.lv + ' T' + c.tier);
     };
+    window.t2s = (x, y) => { const r = R.cv.getBoundingClientRect(); return [r.left + ((x + .5) * 16 - R.ox) * R.S / R.dpr, r.top + ((y + .5) * 16 - R.oy) * R.S / R.dpr]; };      // 타일 → 화면 좌표(CSS px)
+    window.bstate = () => ({ on: B.on, phase: B.phase, turn: B.turn, sel: B.sel ? B.sel.c.name : null, tick: B.sel ? Math.round(B.sel.tick) : null, foes: foes().map(e => Math.round(e.hp)), allies: allies().map(a => a.c.name + ':' + Math.round(a.hp) + '/' + Math.round(a.tick)), mode: B.mode });
+    // 가장 가까운 몬스터 곁에 선두를 세우고 전투를 건 뒤, 내 차례(기습이면 적 차례)가 올 때까지 돌린다
+    window.fight = (o) => {
+      const u = W.ctrl, m = W.units.filter(v => v.kind === 'mon' && !v.dead).sort((a, b) => cheb(a.x, a.y, u.x, u.y) - cheb(b.x, b.y, u.x, u.y))[0];
+      const p = nearFree(m.x - 2, m.y, 3); freeOcc(u); place(u, p.x, p.y); battleStart(m, o || {});
+      let t = 0; while (t < 12 && B.on && (B.phase === 'intro' || battleBusy())) t += sim(0.1);
+      return m;
+    };
+    window.settle = (max) => { let t = 0; while (t < (max || 10) && B.on && (battleBusy() || B.phase !== 'player')) { const d = sim(0.1); if (!d) break; t += d; } return +t.toFixed(1); };
     window.go = (zone, x, y) => { W.units.forEach(syncCmd); enterMap(zone, x, y); return W.map.id; };
     window.snap = () => ({ map: W.map && W.map.id, mode: W.mode, lv: G.s.cmd.map(c => c.lv), hp: G.s.cmd.map(c => Math.round(c.hp)), ctrl: W.ctrl ? [W.ctrl.c.name, Math.round(W.ctrl.hp), W.ctrl.maxHp, Math.round(W.ctrl.tick)] : null, gold: G.s.gold, kills: G.s.kills, mons: W.units.filter(u => u.kind === 'mon' && !u.dead).length, paused: G.paused, modal: UI.stack.length ? UI.stack[UI.stack.length - 1].o.title : null });
   });

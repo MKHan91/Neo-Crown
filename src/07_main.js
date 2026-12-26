@@ -44,10 +44,19 @@ const SFX = {
   ui() { tone(880, 0.04, 'square', 0.07); },
   deny() { tone(160, 0.12, 'sawtooth', 0.12, 0.7); },
   slash() { noise(0.09, 0.22, 2600, 0, null, 0.7); },
-  hit() { noise(0.07, 0.24, 900); tone(140, 0.07, 'triangle', 0.24, 0.5); },
-  crit() { noise(0.1, 0.3, 1400); tone(220, 0.12, 'square', 0.15, 0.4); },
+  hit() { noise(0.045, 0.3, 1900, 0, null, 1.2); noise(0.09, 0.2, 620); tone(140 + Math.random() * 36, 0.09, 'triangle', 0.27, 0.45); },      // 타격: '딱' + 묵직한 울림. 음높이를 조금씩 달리해 되풀이가 덜 들리게
+  hitH() { noise(0.06, 0.34, 1500, 0, null, 1); noise(0.17, 0.3, 380, 0, null, 0.6); tone(92 + Math.random() * 14, 0.19, 'triangle', 0.36, 0.4); tone(48, 0.22, 'sine', 0.3, 0.6); },      // 묵직한 한 방
+  crit() { noise(0.05, 0.34, 2600, 0, null, 1.4); noise(0.15, 0.3, 500); tone(110, 0.17, 'triangle', 0.34, 0.4); tone(1568, 0.12, 'square', 0.06, 1.5); tone(2093, 0.18, 'sine', 0.08, 1); },      // 치명타: 날카로운 쇳소리가 얹힌다
   hurt() { tone(110, 0.12, 'sawtooth', 0.15, 0.6); noise(0.06, 0.14, 500); },
-  kill() { seq([520, 260], 0.06, 0.1, 'square', 0.09); },
+  kill() { seq([520, 260], 0.06, 0.1, 'square', 0.09); noise(0.12, 0.16, 900, 0, null, 0.5); },
+  killB() { noise(0.4, 0.34, 260, 0, null, 0.5); tone(70, 0.45, 'triangle', 0.32, 0.4); seq([392, 294, 196, 147], 0.09, 0.16, 'sawtooth', 0.09); },
+  ult() { const t = AU.ctx.currentTime; tone(147, 0.6, 'sawtooth', 0.07, 4, t); tone(294, 0.6, 'triangle', 0.1, 2.5, t); noise(0.6, 0.1, 3200, t, null, 0.4); [587, 740, 880].forEach((f, i) => tone(f, 0.3, 'triangle', 0.1, 1, t + 0.42 + i * 0.03)); },
+  boomB() { noise(0.6, 0.42, 220, 0, null, 0.45); noise(0.2, 0.3, 1200); tone(55, 0.55, 'triangle', 0.4, 0.4); tone(38, 0.6, 'sine', 0.34, 0.7); },
+  engage() { const t = AU.ctx.currentTime; tone(196, 0.16, 'sawtooth', 0.1, 1, t); tone(294, 0.3, 'sawtooth', 0.11, 1, t + 0.13); tone(98, 0.4, 'triangle', 0.16, 1, t); noise(0.12, 0.14, 2400, t); },
+  win() { const t = AU.ctx.currentTime; [523, 659, 784].forEach((f, i) => tone(f, 0.13, 'square', 0.1, 1, t + i * 0.09)); [784, 1047, 1319].forEach(f => tone(f, 0.5, 'triangle', 0.09, 1, t + 0.3)); tone(196, 0.5, 'triangle', 0.14, 1, t + 0.3); },
+  turnA() { seq([587, 880], 0.07, 0.13, 'triangle', 0.09); },
+  turnE() { seq([330, 220], 0.08, 0.16, 'sawtooth', 0.07); },
+  step() { noise(0.035, 0.1, 700, 0, null, 0.9); },
   shoot() { tone(900, 0.08, 'triangle', 0.14, 0.4); noise(0.04, 0.1, 3000); },
   magic() { tone(500, 0.14, 'sine', 0.16, 2.2); },
   skill() { seq([330, 495], 0.06, 0.09, 'square', 0.1); },
@@ -69,7 +78,9 @@ const SFX = {
   evo2() { const t = AU.ctx.currentTime; noise(0.5, 0.22, 1800, t, null, 0.4); [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => tone(f, 0.22, 'triangle', 0.13, 1, t + i * 0.07)); [523, 659, 784, 1047].forEach(f => tone(f, 1.3, 'sine', 0.07, 1, t + 0.46)); tone(131, 1.2, 'triangle', 0.16, 1, t + 0.46); },      // 전직: 터지는 팡파르
 };
 const _sfxAt = {};
+let _sfxFrame = -1, _sfxName = '';      // 마지막으로 소리를 낸 프레임(타격 연출이 같은 프레임에 묶였는지 테스트가 본다)
 function sfx(n) {
+  _sfxFrame = W.frame; _sfxName = n;
   const a = AU.ctx; if (!a || a.state !== 'running' || (G.s && !G.s.opt.sfx)) return;
   const now = a.currentTime; if (_sfxAt[n] && now - _sfxAt[n] < 0.045) return; _sfxAt[n] = now;
   const f = SFX[n]; if (f) { try { f(); } catch (e) { } }
@@ -163,20 +174,24 @@ function bgmStep(tr, step, t) {      // 여덟분음표 한 칸에 울릴 소리
 
 /* ---------- 저장 ---------- */
 const SAVE = { local: null, cloud: null, ref: null, ready: false, blocked: false, writing: false, last: 0, dirty: false, localOk: true };
+function oldGearId(id) { const p = String(id).split('_'); if ((p[0] === 'w' || p[0] === 'a') && p.length === 3) p[2] = [0, 1, 1, 2, 2][+p[2]] || 0; return p.join('_'); }      // 예전 5단 장비 → 12단 체계
 function migrate(s) {
   if (!s || typeof s !== 'object' || !Array.isArray(s.cmd)) return null;
-  const d = freshSave('지휘관', 'inf');
+  const d = freshSave('지휘관', 'inf'), old = (s.v | 0) < 2;
+  if (old) { s.map = 'town'; s.x = d.x; s.y = d.y; s.tips = {}; }
   for (const k in d) if (s[k] === undefined || s[k] === null && k !== 'egg') s[k] = d[k];
   s.cmd = s.cmd.filter(c => c && CLASSES[c.cls]).slice(0, 4); if (!s.cmd.length) return null;
   for (const c of s.cmd) {
-    c.name = String(c.name || '지휘관').slice(0, 8); c.lv = clamp(c.lv | 0, 1, MAXLV); c.tier = clamp(c.tier | 0, 1, 5);
+    c.name = String(c.name || '지휘관').slice(0, 8); c.lv = clamp(c.lv | 0, 1, MAXLV); c.tier = Math.min(clamp(c.tier | 0, 1, NT), tierForLv(c.lv));
     c.exp = Math.max(0, +c.exp || 0); c.sp = Math.max(0, c.sp | 0); c.ai = (c.ai | 0) % 3; if (c.auto === undefined) c.auto = true;
     if (!c.st || typeof c.st !== 'object') c.st = Object.assign({}, CLASSES[c.cls].base);
     for (const k of ['str', 'dex', 'int', 'vit']) c.st[k] = Math.max(1, c.st[k] | 0);
     if (!c.eq || typeof c.eq !== 'object') c.eq = { w: null, a: null, c: null };
+    if (old) for (const sl of ['w', 'a']) { const it = c.eq[sl]; if (it && it.id) it.id = oldGearId(it.id); }
     for (const sl of ['w', 'a', 'c']) { const it = c.eq[sl]; c.eq[sl] = (it && gearInfo(it.id)) ? { id: it.id, plus: clamp(it.plus | 0, 0, MAX_PLUS) } : null; }
     c.hp = Math.max(0, +c.hp || 0); c.mp = Math.max(0, +c.mp || 0);
   }
+  if (old && Array.isArray(s.gear)) for (const it of s.gear) if (it && it.id) it.id = oldGearId(it.id);
   s.gear = (Array.isArray(s.gear) ? s.gear : []).filter(it => it && gearInfo(it.id)).map(it => ({ id: it.id, plus: clamp(it.plus | 0, 0, MAX_PLUS) }));
   s.pets = (Array.isArray(s.pets) ? s.pets : []).filter(p => p && PETS[p.kind]).map(p => ({ kind: p.kind, lv: clamp(p.lv | 0, 1, PET_MAXLV), exp: Math.max(0, p.exp | 0) }));
   s.petActive = s.pets.length ? clamp(s.petActive | 0, -1, s.pets.length - 1) : -1;
@@ -185,14 +200,17 @@ function migrate(s) {
   s.active = clamp(s.active | 0, 0, s.cmd.length - 1); s.gold = Math.max(0, Math.floor(+s.gold || 0)); s.play = Math.max(0, +s.play || 0); s.kills = Math.max(0, s.kills | 0);
   if (!s.q || typeof s.q.i !== 'number') s.q = { i: 0, n: 0 };
   for (const k of ['opt', 'tips', 'flags', 'seen', 'inv', 'eggs']) if (!s[k] || typeof s[k] !== 'object') s[k] = d[k];
+  for (const k in d.opt) if (s.opt[k] === undefined) s.opt[k] = d.opt[k];
+  s.v = 2;
   return s;
 }
 function serialize() {
   const s = G.s; W.units.forEach(syncCmd);
   if (W.ctrl && W.mode !== 'scn' && W.map) { s.x = W.ctrl.x; s.y = W.ctrl.y; }
+  if (B.on && !B.scn) s.cmd.forEach(c => { if (c.hp <= 0) c.hp = 1; });      // 전투 도중에 닫아도 다시 열면 필드에서 이어진다
   s.savedAt = Date.now(); return s;
 }
-function loadLocal() { try { const t = localStorage.getItem(SAVE_KEY); return t ? migrate(JSON.parse(t)) : null; } catch (e) { return null; } }
+function loadLocal() { try { const t = localStorage.getItem(SAVE_KEY) || localStorage.getItem(SAVE_KEY_OLD); return t ? migrate(JSON.parse(t)) : null; } catch (e) { return null; } }
 function saveGame(force, localOnly) {
   if (!G.s || !G.started) return;
   serialize();
@@ -267,67 +285,91 @@ function startGame(isNew) {
 function newGame(name, cls) { G.s = freshSave(name, cls); G.fresh = !SAVE.ready; UI.cr = null; startGame(true); }
 function continueGame(sv) { G.s = migrate(JSON.parse(JSON.stringify(sv))); G.fresh = false; W.units = []; startGame(false); }
 function resetGame() {
-  try { localStorage.removeItem(SAVE_KEY); } catch (e) { }
+  try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(SAVE_KEY_OLD); } catch (e) { }
   SAVE.local = null; SAVE.cloud = null;
   if (SAVE.ref && SAVE.ready) { try { Promise.resolve(SAVE.ref.delete()).catch(() => { }); } catch (e) { } }
   while (UI.stack.length) { const M = UI.stack.pop(); M.wrap.remove(); }
   G.paused = 0; G.s = null; W.map = null; W.units = []; W.ctrl = null; bgmStop(); showTitle();
 }
 function cycleCmd() {
+  if (B.on) { if (B.phase === 'player' && !W.auto && !battleBusy() && !B.q.length) { bSelectNext(); sfx('ui'); } return; }
   const s = G.s, cur = W.ctrl ? W.ctrl.ci : s.active;
-  for (let k = 1; k < s.cmd.length; k++) {
-    const i = (cur + k) % s.cmd.length;
-    if (W.mode === 'scn') { const u = W.units.find(v => v.kind === 'cmd' && v.ci === i && !v.dead); if (u) { setCtrl(u); sfx('swap'); return; } }
-    else if (s.cmd[i].hp > 0) { fieldSwap(i, false); return; }
-  }
+  for (let k = 1; k < s.cmd.length; k++) { const i = (cur + k) % s.cmd.length; if (s.cmd[i].hp > 0) { setLeader(i); return; } }
 }
-
 /* ---------- 입력 ---------- */
-const IN = { down: false, id: -1, sx: 0, sy: 0, lx: 0, ly: 0, t0: 0, hold: false, holdT: 0, keys: {}, npcLock: false };
-function pickUnitAt(tx, ty) {
+const IN = { down: false, id: -1, sx: 0, sy: 0, lx: 0, ly: 0, t0: 0, hold: false, holdT: 0, keys: {}, npcLock: false, drag: false, kt: 0 };
+function pickUnitAt(tx, ty) {      // 필드: 눌린 자리에서 가장 가까운 몬스터·사람
   let best = null, bd = 0.85;
   for (const u of W.units) {
-    if (u.dead || u === W.ctrl) continue;
-    if (u.kind === 'cmd' && W.mode !== 'scn') continue;
+    if (u.dead || u === W.ctrl || u.kind === 'cmd') continue;
     const big = u.spr && u.spr.big, d = Math.hypot(tx - (u.fx + 0.5), (ty - (u.fy + (big ? -0.2 : 0.3))) * 0.9) / (big ? 1.9 : 1);
     if (d < bd) { bd = d; best = u; }
   }
   return best;
 }
+function pickBattle(tx, ty) {      // 전투: 칸으로 고른다. 머리가 걸친 윗칸의 아래쪽을 눌러도 그 유닛으로 친다
+  const x = Math.floor(tx), y = Math.floor(ty), ok = u => u && !u.dead && !u.off && u.kind !== 'npc';
+  const a = unitAt(x, y); if (ok(a)) return a;
+  const b = unitAt(x, y + 1), fx = tx - x, fy = ty - y;
+  if (ok(b) && b !== B.sel && fy > 0.6 && fx > 0.12 && fx < 0.88 && (b.kind === 'mon' || !(B.reach && B.reach.d[y * B.reach.w + x] > 0))) return b;
+  let best = null, bd = 1;
+  for (const u of W.units) { if (!ok(u) || !(u.spr && u.spr.big)) continue; const d = Math.hypot(tx - (u.fx + 0.5), (ty - (u.fy - 0.2)) * 0.9) / 1.9; if (d < bd) { bd = d; best = u; } }
+  return best;
+}
 function onTap(cx, cy) {
   if (!G.started || G.paused || !W.map) return;
-  const p = screenToTile(cx, cy), u = pickUnitAt(p.x, p.y);
+  const p = screenToTile(cx, cy), u = B.on ? pickBattle(p.x, p.y) : pickUnitAt(p.x, p.y);
   if (u) cmdTapUnit(u); else cmdTapTile(Math.floor(p.x), Math.floor(p.y));
 }
-function stopAutoForMove() { if (W.auto) { W.auto = false; hudDirty(); } W.queued = -1; }
+function fieldSpace() {      // Space: 옆 사람과 대화하거나, 가까운 몬스터에게 다가가 전투
+  const u = W.ctrl; if (!u || u.dead || B.on) return;
+  const n = W.units.find(v => v.kind === 'npc' && cheb(v.x, v.y, u.x, u.y) <= 1); if (n) { uiNpc(n.nid); return; }
+  let best = null, bd = 8; for (const m of W.units) if (m.kind === 'mon' && !m.dead) { const d = cheb(m.x, m.y, u.x, u.y); if (d < bd) { bd = d; best = m; } }
+  if (best) cmdTapUnit(best);
+}
+function battleSpace() {      // Space: 자기·주변 스킬 확정, 아니면 닿는 적 가운데 가장 약한 쪽을 공격
+  if (!B.on || B.phase !== 'player' || W.auto || battleBusy() || B.q.length) return;
+  const u = B.sel; if (!u || u.done) return;
+  if (B.mode === 'skill') { if (B.sk.tgt !== 'enemy') bCast(u, B.sk, null); else if (B.skT && B.skT.length) bCast(u, B.sk, B.skT.slice().sort((a, b) => a.hp - b.hp)[0]); return; }
+  const hl = B.hl; if (!hl) return;
+  const t = (hl.now.length ? hl.now : hl.move).slice().sort((a, b) => a.hp - b.hp)[0]; if (t) battleTapUnit(t);
+}
 function inputUpdate(dt) {
+  const K = IN.keys; let dx = 0, dy = 0;
+  if (K.ArrowLeft || K.a) dx = -1; else if (K.ArrowRight || K.d) dx = 1; else if (K.ArrowUp || K.w) dy = -1; else if (K.ArrowDown || K.s) dy = 1;
+  if (B.on) { IN.kt -= dt; if ((dx || dy) && IN.kt <= 0) { IN.kt = 0.17; bMoveKey(dx, dy); } else if (!dx && !dy) IN.kt = 0; return; }
   const u = W.ctrl; if (!u || u.dead) return;
   if (IN.down && performance.now() - IN.t0 > 260) {
     IN.hold = true; IN.holdT -= dt;
     if (IN.holdT <= 0) {
       IN.holdT = 0.12; const p = screenToTile(IN.lx, IN.ly), tx = Math.floor(p.x), ty = Math.floor(p.y);
-      if (inMap(tx, ty) && (tx !== u.x || ty !== u.y)) { W.intent = { type: 'move', x: tx, y: ty }; stopAutoForMove(); }
+      if (inMap(tx, ty) && (tx !== u.x || ty !== u.y)) { W.intent = { type: 'move', x: tx, y: ty }; if (W.auto) { W.auto = false; hudDirty(); } }
     }
   }
-  const K = IN.keys; let dx = 0, dy = 0;
-  if (K.ArrowLeft || K.a) dx = -1; else if (K.ArrowRight || K.d) dx = 1; else if (K.ArrowUp || K.w) dy = -1; else if (K.ArrowDown || K.s) dy = 1;
   if (!dx && !dy) { IN.npcLock = false; return; }
-  if (u.mv || u.act) return;
+  if (u.mv) return;
   const nx = u.x + dx, ny = u.y + dy, o = unitAt(nx, ny);
   if (o && o.kind === 'mon') { if (!W.intent || W.intent.target !== o) cmdTapUnit(o); }
   else if (o && o.kind === 'npc') { if (!IN.npcLock) { IN.npcLock = true; uiNpc(o.nid); } }
-  else if (!(W.intent && W.intent.type === 'move' && W.intent.x === nx && W.intent.y === ny)) { if (dx) u.face = dx; W.intent = { type: 'move', x: nx, y: ny }; stopAutoForMove(); }
+  else if (!(W.intent && W.intent.type === 'move' && W.intent.x === nx && W.intent.y === ny)) { if (dx) u.face = dx; W.intent = { type: 'move', x: nx, y: ny }; if (W.auto) { W.auto = false; hudDirty(); } }
 }
 function bindInput() {
   const cv = R.cv;
   cv.addEventListener('pointerdown', e => {
     auInit(); if (!G.started) return;
-    IN.down = true; IN.id = e.pointerId; IN.sx = IN.lx = e.clientX; IN.sy = IN.ly = e.clientY; IN.t0 = performance.now(); IN.hold = false; IN.holdT = 0;
+    IN.down = true; IN.id = e.pointerId; IN.sx = IN.lx = e.clientX; IN.sy = IN.ly = e.clientY; IN.t0 = performance.now(); IN.hold = false; IN.holdT = 0; IN.drag = false;
     try { cv.setPointerCapture(e.pointerId); } catch (_) { }
     e.preventDefault();
   });
-  cv.addEventListener('pointermove', e => { if (IN.down && e.pointerId === IN.id) { IN.lx = e.clientX; IN.ly = e.clientY; } });
-  cv.addEventListener('pointerup', e => { if (!IN.down || e.pointerId !== IN.id) return; IN.down = false; if (!IN.hold) onTap(e.clientX, e.clientY); IN.hold = false; });
+  cv.addEventListener('pointermove', e => {
+    if (!IN.down || e.pointerId !== IN.id) return;
+    if (B.on) {      // 전투 중 끌기: 전장이 화면보다 클 때 둘러본다
+      if (!IN.drag && Math.hypot(e.clientX - IN.sx, e.clientY - IN.sy) > 12) IN.drag = true;
+      if (IN.drag) { const k = R.dpr / R.S / 16; B.cam.x -= (e.clientX - IN.lx) * k; B.cam.y -= (e.clientY - IN.ly) * k; B.focus = null; }
+    }
+    IN.lx = e.clientX; IN.ly = e.clientY;
+  });
+  cv.addEventListener('pointerup', e => { if (!IN.down || e.pointerId !== IN.id) return; IN.down = false; if (!IN.hold && !IN.drag) onTap(e.clientX, e.clientY); IN.hold = false; IN.drag = false; });
   cv.addEventListener('pointercancel', () => { IN.down = false; IN.hold = false; });
   cv.addEventListener('contextmenu', e => e.preventDefault());
   $('evo').addEventListener('pointerdown', e => { evoClose(); e.preventDefault(); });
@@ -336,12 +378,16 @@ function bindInput() {
     if (tag === 'INPUT' || tag === 'TEXTAREA') { if (e.key === 'Enter') e.target.blur(); return; }
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; auInit();
     if (EVO.on) { if (k === 'Enter' || k === ' ' || k === 'Escape') evoClose(); e.preventDefault(); return; }      // 전직 연출 중에는 넘기기만 받는다
-    if (k === 'Escape') { if (UI.stack.length) { if (!UI.stack[UI.stack.length - 1].o.noClose) closeModal(); } else if (G.started) openMenu('cmd'); e.preventDefault(); return; }
+    if (k === 'Escape') { if (UI.stack.length) { if (!UI.stack[UI.stack.length - 1].o.noClose) closeModal(); } else if (B.on && B.mode === 'skill') bCancel(); else if (G.started) openMenu('cmd'); e.preventDefault(); return; }
     if (!G.started || UI.stack.length) return;
     if (k.startsWith('Arrow') || k === ' ' || k === 'Tab') e.preventDefault();
     const was = IN.keys[k]; IN.keys[k] = true; if (was || e.repeat) return;
-    if (k === ' ' || k === 'Enter') cmdAttack();
-    else if (k === '1' || k === '2' || k === '3') useSkill(+k - 1);
+    const mk = { ArrowLeft: [-1, 0], a: [-1, 0], ArrowRight: [1, 0], d: [1, 0], ArrowUp: [0, -1], w: [0, -1], ArrowDown: [0, 1], s: [0, 1] }[k];
+    if (mk && B.on) { bMoveKey(mk[0], mk[1]); IN.kt = 0.26; return; }      // 전투에서는 누르는 순간 한 칸, 누르고 있으면 이어서
+    if (k === ' ') { if (B.on) battleSpace(); else fieldSpace(); }
+    else if (k === 'Enter') { if (B.on) bEndTurn(); else fieldSpace(); }
+    else if (k >= '1' && k <= '5') bSkill(+k - 1);
+    else if (k === 'z') bUndo(); else if (k === 'x') bWait();
     else if (k === 'q') usePotion('hp'); else if (k === 'e') usePotion('mp'); else if (k === 'f') toggleAuto();
     else if (k === 'm' || k === 'c') openMenu('cmd'); else if (k === 'i') openMenu('bag'); else if (k === 'Tab') cycleCmd();
   });
@@ -361,36 +407,33 @@ function frame(ts) {
   requestAnimationFrame(frame);
   const now = ts || performance.now(); let dt = _last ? (now - _last) / 1000 : 0.016; _last = now;
   if (!(dt > 0)) dt = 0.016; if (dt > 0.1) dt = 0.1;
-  bannerTick(dt);
+  bannerTick(dt); R.dt = dt; R.time += dt;
   if (!G.started || !W.map) return;
   if (!G.paused) {
     inputUpdate(dt);
-    for (let i = 0, n = G.speed || 1; i < n; i++) worldUpdate(dt);
+    for (let i = 0, n = (G.speed || 1) * ((B.on || W.auto) && G.s.opt.fast ? 2 : 1); i < n; i++) worldUpdate(dt);
     G.s.play += dt; G.saveT += dt;
     if (G.saveT > 20) { G.saveT = 0; if (G.dirty) saveGame(); else cloudPush(false); }
   } else IN.keys = {};
   render(); hudUpdate(dt);
-  // 일러스트풍이 이 기기에서 버거우면(3초 넘게 초당 25장 아래) 해상도를 한 단계씩 낮춘다
-  if (G.gfx === 'soft' && R.cap > 1.25 && !G.paused) { R.slow = dt > 0.04 ? R.slow + dt : Math.max(0, R.slow - dt * 2); if (R.slow > 3) { R.slow = 0; R.cap = R.cap > 1.5 ? 1.5 : 1.25; resize(); } }
+  // 이 기기에서 버거우면(3초 넘게 초당 25장 아래) 해상도를 한 단계씩 낮춘다
+  if (R.cap > 1.25 && !G.paused) { R.slow = dt > 0.04 ? R.slow + dt : Math.max(0, R.slow - dt * 2); if (R.slow > 3) { R.slow = 0; R.cap = R.cap > 1.5 ? 1.5 : 1.25; resize(); } }
 }
-const FONT_SRC = {      // 그림체마다 쓰는 웹 글꼴. 화면을 막지 않게 뒤늦게 붙이고, 없으면 기기 글꼴로 돌아간다
-  pixel: ['https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css', ['11px Galmuri11', 'bold 11px Galmuri11', '14px Galmuri14']],
-  soft: ['https://cdn.jsdelivr.net/npm/@fontsource/jua@6.0.0/400.css', ['16px Jua']],
-};
-const _fontAsked = {};
+const FONT_SRC = ['https://cdn.jsdelivr.net/npm/@fontsource/jua@6.0.0/400.css', ['16px Jua']];      // 제목용 웹 글꼴. 화면을 막지 않게 뒤늦게 붙이고, 없으면 기기 글꼴로 나온다
+let _fontAsked = false;
 function loadFont() {
-  const src = FONT_SRC[G.gfx]; if (!src || _fontAsked[G.gfx]) return; _fontAsked[G.gfx] = 1;
+  if (_fontAsked) return; _fontAsked = true;
   try {
-    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = src[0];
-    l.onload = () => { try { if (document.fonts && document.fonts.load) for (const f of src[1]) { const p = document.fonts.load(f, '여명의 지휘관 0123456789'); if (p && p.catch) p.catch(() => { }); } } catch (e) { } };
+    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = FONT_SRC[0];
+    l.onload = () => { try { if (document.fonts && document.fonts.load) for (const f of FONT_SRC[1]) { const p = document.fonts.load(f, '여명의 지휘관 0123456789'); if (p && p.catch) p.catch(() => { }); } } catch (e) { } };
     document.head.append(l);
   } catch (e) { }
 }
 function boot(d) {
   R.cv = $('cv');
-  let gfx = 'soft'; try { if (localStorage.getItem(GFX_KEY) === 'pixel') gfx = 'pixel'; } catch (e) { }
-  G.gfx = gfx; document.documentElement.dataset.gfx = gfx;
-  if (gfx === 'pixel') { buildSprites(); G.spr = G.sprP; } else G.spr = G.sprS = buildSoftSprites();
+  document.documentElement.dataset.gfx = 'soft';
+  try { FEEL.calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { }      // 움직임 줄이기를 켠 기기: 흔들림·멈춤·느린 화면 없이
+  G.spr = buildSoftSprites();
   hudInit(); resize(); bindInput();
   SAVE.local = loadLocal(); cloudInit();
   loadFont();

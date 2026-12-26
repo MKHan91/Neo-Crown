@@ -1,15 +1,14 @@
 {
   "name": "neo-crown",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "여명의 지휘관 — 틱 게이지 방식의 2D 전술 RPG (HTML 파일 한 장)",
+  "description": "여명의 지휘관 — 턴마다 틱을 나눠 쓰는 2D 전술 SRPG (HTML 파일 한 장)",
   "scripts": {
     "build": "sh build.sh",
-    "test": "node test/smoke.js && node test/smoke.js pixel"
+    "test": "node test/smoke.js && node test/deep.js && node test/extra.js"
   },
   "devDependencies": {
     "@fontsource/jua": "6.0.0",
-    "galmuri": "2.40.3",
     "playwright": "1.63.0"
   }
 }

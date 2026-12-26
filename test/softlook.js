@@ -1,9 +1,9 @@
-// 그림체별 화면 훑어보기: node test/softlook.js [soft|pixel] [set]
+// 화면 훑어보기: node test/softlook.js [a|b|…]
 const { open } = require('./lib');
-const gfx = process.argv[2] || 'soft', set = process.argv[3] || 'a';
+const set = process.argv.slice(2).filter(a => a !== 'soft')[0] || 'a';
 (async () => {
-  const t = await open({ gfx });
-  const P = gfx === 'soft' ? 'sl-' : 'px-';
+  const t = await open();
+  const P = 'sl-';
   if (set === 'a') {
     await t.shot(P + '01-title');
     await t.step('create', async () => { await t.page.tap('#btn-new'); await t.sleep(400); });

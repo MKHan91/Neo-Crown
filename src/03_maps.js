@@ -7,6 +7,7 @@ const THEMES = {
   mine: { cave: ['#4b4658', '#3c3748', '#5c566b'], path: ['#5d5566', '#4a4354', '#6e6678'], wall: ['#5a5468', '#3a3648'], bg: '#15121c', mini: '#4b4658' },
   marsh: { grass: ['#4c6e52', '#3e5c45', '#5e8263'], grass2: ['#5f5a40', '#4d4934', '#726c4f'], path: ['#7a7050', '#645c40', '#8e8462'], water: ['#2e5e63', '#244c51', '#4a8a88'], bg: '#1e3a36', fog: 1, night: 1, mini: '#4c6e52' },
   citadel: { floor: ['#3d4156', '#2e3144', '#4e536c'], carpet: ['#8e2a3a', '#6f1f2c', '#d7a544'], wall: ['#565a72', '#34374a'], bg: '#0e0d18', mini: '#3d4156' },
+  abyss: { floor: ['#33294f', '#251d3c', '#463a68'], carpet: ['#4a2a86', '#351d64', '#9a7ae0'], wall: ['#4c4474', '#2a2446'], bg: '#080612', mini: '#33294f' },
 };
 function tileAt(m, x, y) { return (x < 0 || y < 0 || x >= m.w || y >= m.h) ? -1 : m.tiles[y * m.w + x]; }
 function addObj(m, x, y, k, solid, extra) {
@@ -213,8 +214,12 @@ function buildCitadel(m, rng) {
   // 깃발 달린 벽
   for (let y = 1; y < h - 1; y++) for (let x = 3; x < w - 3; x += 4) { const i = y * w + x; if (m.tiles[i] === T_WALL && m.tiles[i + w] !== T_WALL && tileAt(m, x, y + 1) >= 0) m.wallVar[i] = 2; }
   for (let y = 0; y < h; y++) for (const ob of m.objs[y]) if (ob.k === 'kwall') ob.v = m.wallVar[y * w + ob.x];
-  setPortal(m, { x: 20, y: 33, to: 'marsh', tx: 43, ty: 20, label: '안개 습지' });
-  setPortal(m, { x: 20, y: 3, scn: 's4', label: '옥좌의 문', red: 1 });
+  if (m.id === 'abyss') setPortal(m, { x: 20, y: 33, to: 'citadel', tx: 33, ty: 5, label: '검은 성채' });
+  else {
+    setPortal(m, { x: 20, y: 33, to: 'marsh', tx: 43, ty: 20, label: '안개 습지' });
+    setPortal(m, { x: 20, y: 3, scn: 's4', label: '옥좌의 문', red: 1 });
+    setPortal(m, { x: 33, y: 3, to: 'abyss', need: 's4', label: '심연의 회랑' });
+  }
 }
 /* ---------- 시나리오 전장 ---------- */
 function buildArena(m, rng) {
@@ -260,79 +265,12 @@ const MAP_BUILD = {
     road: [[3, 20], [12, 17], [22, 22], [32, 17], [45, 20]],
     portals: [{ x: 2, y: 20, to: 'mine', tx: 40, ty: 5, label: '잿빛 폐광' }, { x: 45, y: 20, to: 'citadel', need: 's3', label: '검은 성채' }]
   }),
-  citadel: (m, r) => buildCitadel(m, r),
+  citadel: (m, r) => buildCitadel(m, r), abyss: (m, r) => buildCitadel(m, r),
   scn1: buildArena, scn2: buildArena, scn3: buildArena, scn4: buildArena,
 };
 
-/* ---------- 바닥 타일 그리기 ---------- */
-function tileRng(x, y, s) { return mulberry32((x * 73856093) ^ (y * 19349663) ^ (s * 83492791)); }
-function paintTile(g, m, x, y, fr) {
-  const t = m.tiles[y * m.w + x], th = m.theme, px = x * 16, py = y * 16, r = tileRng(x, y, m.def.seed);
-  const dots = (col, n, w, h) => { g.fillStyle = col; for (let i = 0; i < n; i++) g.fillRect(px + Math.floor(r() * (17 - w)), py + Math.floor(r() * (17 - h)), w, h); };
-  if (t === T_GRASS || t === T_GRASS2) {
-    const c = (t === T_GRASS ? th.grass : th.grass2) || th.grass || th.cave;
-    g.fillStyle = c[0]; g.fillRect(px, py, 16, 16); dots(c[1], 7, 1, 2); dots(c[2], 4, 1, 1);
-    if (th.flowers && r() < 0.11) {
-      const fc = ['#ffffff', '#ffd23f', '#ff9ab8', '#c9b8ff'][Math.floor(r() * 4)], fx = px + 2 + Math.floor(r() * 10), fy = py + 2 + Math.floor(r() * 10);
-      g.fillStyle = fc; g.fillRect(fx, fy, 1, 1); g.fillRect(fx + 2, fy + 1, 1, 1); g.fillRect(fx + 1, fy + 3, 1, 1); g.fillStyle = '#ffe98a'; g.fillRect(fx + 1, fy + 1, 1, 1);
-    }
-  } else if (t === T_PATH) {
-    const c = th.path; g.fillStyle = c[0]; g.fillRect(px, py, 16, 16); dots(c[1], 6, 1, 1); dots(c[2], 3, 2, 1);
-    const gc = th.grass || th.cave;
-    if (gc) {
-      g.fillStyle = gc[0];
-      const nb = [[0, -1], [0, 1], [-1, 0], [1, 0]];
-      for (let s = 0; s < 4; s++) {
-        const nt = tileAt(m, x + nb[s][0], y + nb[s][1]); if (!(nt === T_GRASS || nt === T_GRASS2 || nt === T_CAVE)) continue;
-        for (let i = 0; i < 16; i++) { if (r() < 0.55) { const d = r() < 0.3 ? 2 : 1; if (s === 0) g.fillRect(px + i, py, 1, d); else if (s === 1) g.fillRect(px + i, py + 16 - d, 1, d); else if (s === 2) g.fillRect(px, py + i, d, 1); else g.fillRect(px + 16 - d, py + i, d, 1); } }
-      }
-    }
-  } else if (t === T_WATER) {
-    const c = th.water; g.fillStyle = c[0]; g.fillRect(px, py, 16, 16);
-    g.fillStyle = c[1]; for (let i = 0; i < 2; i++) g.fillRect(px + Math.floor(r() * 13), py + 3 + Math.floor(r() * 12), 3, 1);
-    g.fillStyle = c[2]; for (let i = 0; i < 3; i++) { const wx = Math.floor(r() * 13), wy = 4 + Math.floor(r() * 11); g.fillRect(px + (wx + fr * 4) % 13, py + wy, 3, 1); }
-    if (tileAt(m, x, y - 1) !== T_WATER) { g.fillStyle = shade(c[1], .7); g.fillRect(px, py, 16, 2); g.fillStyle = c[2]; g.fillRect(px, py + 2, 16, 1); }
-    if (tileAt(m, x - 1, y) !== T_WATER) { g.fillStyle = c[2]; g.fillRect(px, py + 2, 1, 14); }
-    if (tileAt(m, x + 1, y) !== T_WATER) { g.fillStyle = c[2]; g.fillRect(px + 15, py + 2, 1, 14); }
-    if (tileAt(m, x, y + 1) !== T_WATER) { g.fillStyle = c[2]; g.fillRect(px, py + 15, 16, 1); }
-  } else if (t === T_STONE) {
-    const c = th.stone; g.fillStyle = c[0]; g.fillRect(px, py, 16, 16);
-    g.fillStyle = c[1]; g.fillRect(px, py + 7, 16, 1); g.fillRect(px, py + 15, 16, 1); g.fillRect(px + 7, py, 1, 7); g.fillRect(px + 15, py, 1, 7); g.fillRect(px + 3, py + 8, 1, 7); g.fillRect(px + 11, py + 8, 1, 7);
-    g.fillStyle = c[2]; g.fillRect(px, py, 7, 1); g.fillRect(px + 8, py, 7, 1); g.fillRect(px + 4, py + 8, 7, 1); dots(c[1], 2, 1, 1);
-  } else if (t === T_CAVE) {
-    const c = th.cave; g.fillStyle = c[0]; g.fillRect(px, py, 16, 16); dots(c[1], 6, 2, 1); dots(c[2], 4, 1, 1);
-    if (r() < 0.12) { g.fillStyle = c[1]; const cx = px + 3 + Math.floor(r() * 8), cy = py + 3 + Math.floor(r() * 8); g.fillRect(cx, cy, 3, 1); g.fillRect(cx + 2, cy + 1, 2, 1); g.fillRect(cx + 3, cy + 2, 1, 2); }
-  } else if (t === T_FLOOR) {
-    const c = th.floor; g.fillStyle = c[0]; g.fillRect(px, py, 16, 16);
-    g.fillStyle = c[1]; g.fillRect(px, py + 15, 16, 1); g.fillRect(px + 15, py, 1, 16);
-    g.fillStyle = c[2]; g.fillRect(px, py, 15, 1); g.fillRect(px, py, 1, 15); dots(c[1], 3, 1, 1);
-    if (r() < 0.1) { g.fillStyle = c[1]; const cx = px + 4 + Math.floor(r() * 7), cy = py + 4 + Math.floor(r() * 7); g.fillRect(cx, cy, 2, 1); g.fillRect(cx + 1, cy + 1, 1, 2); }
-  } else if (t === T_CARPET) {
-    const c = th.carpet; g.fillStyle = c[0]; g.fillRect(px, py, 16, 16); dots(c[1], 5, 1, 1);
-    g.fillStyle = c[2];
-    if (tileAt(m, x - 1, y) !== T_CARPET) { g.fillRect(px + 1, py, 1, 16); g.fillStyle = c[1]; g.fillRect(px, py, 1, 16); g.fillStyle = c[2]; }
-    if (tileAt(m, x + 1, y) !== T_CARPET) { g.fillRect(px + 14, py, 1, 16); g.fillStyle = c[1]; g.fillRect(px + 15, py, 1, 16); g.fillStyle = c[2]; }
-    if ((y & 1) === 0) g.fillRect(px + 7, py + 7, 2, 2);
-  } else if (t === T_WOOD) {
-    g.fillStyle = '#9c6b3f'; g.fillRect(px, py, 16, 16); g.fillStyle = '#7d5330'; for (let i = 3; i < 16; i += 4) g.fillRect(px, py + i, 16, 1);
-    g.fillStyle = '#b8824f'; for (let i = 0; i < 16; i += 4) g.fillRect(px, py + i, 16, 1); dots('#7d5330', 3, 1, 1);
-  } else if (t === T_WALL) {
-    const c = th.wall || ['#5a5468', '#3a3648']; g.fillStyle = c[0]; g.fillRect(px, py, 16, 16);
-  }
-}
 function bakeGround(m) {
-  m.ground = null; m.groundS = null;      // 지금 그림체의 바닥만 구워 둔다
-  if (G.gfx === 'soft') bakeGroundSoft(m);
-  else { m.ground = []; }
-  for (let fr = 0; fr < 2 && m.ground; fr++) {
-    const c = mkCanvas(m.w * 16, m.h * 16), g = c.getContext('2d');
-    for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) paintTile(g, m, x, y, fr);
-    if (m.wallKey) {
-      const wk = G.sprP.obj[m.wallKey];
-      for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) { if (m.tiles[y * m.w + x] === T_WALL) blit(g, wk[m.wallVar[y * m.w + x] || 0], x * 16 + 8, y * 16 + 16); }
-    }
-    m.ground.push(c);
-  }
+  m.groundS = null; bakeGroundSoft(m);
   // 미니맵
   const mc = mkCanvas(m.w, m.h), mg = mc.getContext('2d'), th = m.theme;
   for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
@@ -343,7 +281,6 @@ function bakeGround(m) {
   m.mini = mc;
 }
 const _maps = {};
-function rebakeMaps() { for (const k in _maps) bakeGround(_maps[k]); }
 function getMap(id) {
   if (_maps[id]) return _maps[id];
   const def = ZONES[id], w = def.w, h = def.h, rng = mulberry32(def.seed);

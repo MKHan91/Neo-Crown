@@ -14,11 +14,13 @@ const path = require('path');
     await sleep(900);
     const p1 = await page.evaluate(() => [W.ctrl.x, W.ctrl.y]);
     // 몬스터 화면 위치를 구해서 누른다
-    const pos = await page.evaluate(() => { const t = nearestEnemy(W.ctrl, 6) || nearestEnemy(W.ctrl, 60); const r = R.cv.getBoundingClientRect(); return { x: ((t.fx + 0.5) * 16 - R.ox) * R.S / R.dpr + r.left, y: ((t.fy + 0.4) * 16 - R.oy) * R.S / R.dpr + r.top, name: t.name, on: true }; });
-    let tgt = null;
-    if (pos.x > 0 && pos.x < 390 && pos.y > 0 && pos.y < 760) { await page.touchscreen.tap(pos.x, pos.y); await sleep(200); tgt = await page.evaluate(() => W.target && W.target.name); }
-    await sleep(1500); await shot('41_touch_fight');
-    return { p0, p1, pos: [Math.round(pos.x), Math.round(pos.y), pos.name], tgt };
+    // 가까운 몬스터 곁으로 가서 화면에 보이는 그 몬스터를 누르면, 걸어가 닿는 순간 전투가 벌어진다
+    const pos = await page.evaluate(() => { const u = W.ctrl, t = W.units.filter(v => v.kind === 'mon').sort((a, b) => cheb(a.x, a.y, u.x, u.y) - cheb(b.x, b.y, u.x, u.y))[0]; const p = nearFree(t.x - 3, t.y, 3); freeOcc(u); place(u, p.x, p.y); camSnap(); t.ai.wt = 99; const q = t2s(t.x, t.y); return { x: q[0], y: q[1], name: t.name }; });
+    await sleep(200); await page.touchscreen.tap(pos.x, pos.y); await sleep(2600); await shot('41_touch_fight');
+    const b1 = await page.evaluate(() => ({ on: B.on, phase: B.phase, foes: foes().length }));
+    if (!b1.on) throw new Error('battle did not start ' + JSON.stringify(b1));
+    await page.evaluate(() => bFlee());
+    return { p0, p1, pos: [Math.round(pos.x), Math.round(pos.y), pos.name], b1 };
   });
 
   await step('keyboard', async () => {
@@ -33,26 +35,52 @@ const path = require('path');
     return { a, b, m1, m2 };
   });
 
-  await step('pets: dew + pebble, items', async () => {
+  await step('keyboard in battle: move, undo, skill, cancel, attack, end turn', async () => {
+    await page.evaluate(() => { dbgParty(12, ['inf', 'arc']); go('meadow'); W.auto = false; fight(); settle(8); bSelect(allies().find(a => a.ci === 0)); });
+    const st = () => page.evaluate(() => ({ sel: B.sel && B.sel.c.name, pos: B.sel && [B.sel.x, B.sel.y], tick: B.sel && B.sel.tick, turn: B.turn, phase: B.phase, mode: B.mode, undo: !!B.undo, foeHp: foes().reduce((a, e) => a + e.hp, 0), modal: UI.stack.length }));
+    const a = await st();
+    const key = await page.evaluate(() => { const u = B.sel; for (const [k, dx, dy] of [['ArrowLeft', -1, 0], ['ArrowUp', 0, -1], ['ArrowDown', 0, 1], ['ArrowRight', 1, 0]]) { const x = u.x + dx, y = u.y + dy; if (B.reach.d[y * B.reach.w + x] === 1 && !unitAt(x, y)) return k; } });
+    await page.keyboard.press(key); await sleep(450); const b = await st();
+    await page.keyboard.press('z'); await sleep(300); const c = await st();
+    await page.keyboard.press('2'); await sleep(150); const d = await st();      // 회전베기(주변 스킬)는 적이 멀어도 범위를 보여 준다
+    await page.keyboard.press('Escape'); await sleep(150); const e = await st();
+    await page.keyboard.press(' '); await sleep(2200); const f = await st();      // 닿는 적 가운데 가장 약한 쪽으로 걸어가 친다
+    await page.keyboard.press('Enter'); await sleep(300); const g = await st();
+    if (b.tick !== a.tick - 15 || (b.pos[0] === a.pos[0] && b.pos[1] === a.pos[1]) || !b.undo) throw new Error('arrow ' + JSON.stringify([a, b]));
+    if (c.tick !== a.tick || c.pos[0] !== a.pos[0] || c.pos[1] !== a.pos[1]) throw new Error('undo ' + JSON.stringify([a, c]));
+    if (d.mode !== 'skill') throw new Error('skill key ' + JSON.stringify(d));
+    if (e.mode === 'skill' || e.modal) throw new Error('escape ' + JSON.stringify(e));
+    if (!(f.foeHp < a.foeHp)) throw new Error('space attack ' + JSON.stringify([a, f]));
+    if (g.phase === 'player' && g.turn === a.turn) throw new Error('enter did not end the turn ' + JSON.stringify(g));
+    await page.evaluate(() => { settle(15); if (B.on) bFlee(); });
+    return { key, moved: b.pos, afterUndo: c.pos, skillMode: d.mode, afterEsc: e.mode, dmg: Math.round(a.foeHp - f.foeHp), phase: g.phase };
+  });
+
+  await step('pets in battle: dew heals, pebble guards, ember shoots; fruit and scroll', async () => {
     return await page.evaluate(() => {
       const out = {};
-      dbgParty(14, ['inf'], { pets: [{ kind: 'dew', lv: 7, exp: 0 }, { kind: 'pebble', lv: 12, exp: 0 }], petActive: 0 }); go('mine'); W.auto = true;
-      W.ctrl.hp = W.ctrl.maxHp * 0.5; sim(30); out.dew = [petName(W.pet.p), Math.round(W.ctrl.hp)];
-      G.s.petActive = 1; setupPet(); const d0 = Math.round(W.ctrl.def); sim(40); out.pebble = [petName(W.pet.p), d0, G.s.kills];
-      const f0 = G.s.inv.fruit; useItem('fruit'); out.fruit = [f0, G.s.inv.fruit, !!W.ctrl.buffs.fruit];
-      W.auto = false; out.scroll0 = G.s.inv.scroll; useItem('scroll');
+      dbgParty(40, ['inf', 'arc'], { pets: [{ kind: 'dew', lv: 7, exp: 0 }, { kind: 'pebble', lv: 12, exp: 0 }, { kind: 'ember', lv: 6, exp: 0 }], petActive: 0 }); go('mine'); W.auto = false;
+      fight(); settle(8); const u = allies().find(a => a.ci === 0); u.hp = Math.round(u.maxHp * .4); const h0 = u.hp;
+      bEndTurn(); settle(25); out.dew = [petName(W.pet.p), h0, Math.round(u.hp)];      // 다음 아군 턴이 시작되면 물결이가 채워 준다
+      const f0 = G.s.inv.fruit, t0 = u.tick; bSelect(u); out.fruitInBattle = [useItem('fruit'), f0 - G.s.inv.fruit, u.tick - t0];
+      bFlee(); const d1 = W.ctrl.def; G.s.petActive = 1; setupPet(); out.pebble = [petName(W.pet.p), Math.round(d1), Math.round(W.ctrl.def)];
+      G.s.petActive = 2; setupPet(); W.grace = 0; fight(); settle(8); foes().forEach(e => { e.maxHp = e.hp = 9e5; }); const fh = foes().reduce((a, e) => a + e.hp, 0);
+      bEndTurn(); let w = 0; while (w < 3 && !W.proj.length) w += sim(0.05); settle(25); out.ember = [petName(W.pet.p), Math.round(fh - foes().reduce((a, e) => a + e.hp, 0))];
+      bFlee(); const f1 = G.s.inv.fruit; out.fruitInField = [useItem('fruit'), f1 - G.s.inv.fruit];
+      out.scroll0 = G.s.inv.scroll; useItem('scroll');
+      if (!(out.dew[2] > out.dew[1] - 1) || out.fruitInBattle[1] !== 1 || !(out.pebble[2] > out.pebble[1]) || !(out.ember[1] > 0)) throw new Error(JSON.stringify(out));
       return out;
-    }).then(async o => { await sleep(600); o.afterScroll = await page.evaluate(() => [W.map.id, G.s.inv.scroll]); return o; });
+    }).then(async o => { await sleep(700); o.afterScroll = await page.evaluate(() => [W.map.id, G.s.inv.scroll]); if (o.afterScroll[0] !== 'town' || o.afterScroll[1] !== o.scroll0 - 1) throw new Error('scroll ' + JSON.stringify(o)); return o; });
   });
 
   await step('locked portal -> scenario prompt -> fight -> result -> town', async () => {
-    await page.evaluate(() => { dbgParty(12, ['inf', 'priest', 'arc']); go('forest', 43, 7); });
+    await page.evaluate(() => { dbgParty(32, ['inf', 'priest', 'arc', 'mage']); go('forest', 43, 7); });
     await sleep(200);
     await page.evaluate(() => cmdTapTile(44, 6)); await sleep(900); await shot('42_scn_prompt');
     const title = await page.evaluate(() => UI.stack.length ? UI.stack[0].o.title : null);
     await page.click('#btn-sortie'); await sleep(700);
-    await page.evaluate(() => { W.auto = true; sim(14); }); await sleep(400); await shot('43_scn_fight');
-    const r = await page.evaluate(() => { let t = 0; while (t < 300 && !W.scn.done) t += sim(1); sim(3); return { t, modal: UI.stack.length ? UI.stack[0].o.title : null, flags: G.s.flags }; });
+    await page.evaluate(() => { W.auto = true; sim(8); }); await sleep(400); await shot('43_scn_fight');
+    const r = await page.evaluate(() => { let t = 0; while (t < 900 && !W.scn.done) t += sim(1); sim(4); return { t, turn: B.turn, modal: UI.stack.length ? UI.stack[0].o.title : null, flags: G.s.flags }; });
     await sleep(300); await shot('44_scn_result');
     await page.click('#btn-scn-ok'); await sleep(900);
     const end = await page.evaluate(() => ({ map: W.map.id, hp: G.s.cmd.map(c => c.hp), q: G.s.q.i }));
@@ -82,7 +110,7 @@ const path = require('path');
     const ctx = await browser.newContext(Object.assign({ viewport: { width: 390, height: 760 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, vp || {}));
     const pg = await ctx.newPage(); const errs = [];
     pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => { if (m.type() === 'error' && !/ERR_|Failed to load/.test(m.text())) errs.push(m.text()); });
-    await pg.route('https://cdn.jsdelivr.net/npm/@fontsource/**', r => r.abort()); await pg.route('https://cdn.jsdelivr.net/npm/galmuri**', r => { const f = ENV.galmuri + r.request().url().split('/dist/')[1]; require('fs').existsSync(f) ? r.fulfill({ path: f }) : r.abort(); });
+    await pg.route('https://cdn.jsdelivr.net/npm/@fontsource/**', r => r.abort());      // 웹 글꼴 없이도 뜨는지 함께 본다
     if (init) await pg.addInitScript(init);
     await pg.goto('file://' + path.join(__dirname, '..', 'build', 'index.html')); await sleep(800);
     return { browser, pg, errs };
@@ -131,8 +159,8 @@ const path = require('path');
   for (const [name, vp] of [['48_landscape', { viewport: { width: 800, height: 370 }, deviceScaleFactor: 2 }], ['49_desktop', { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, isMobile: false, hasTouch: false }]]) {
     const a = await mk(null, vp);
     await a.pg.screenshot({ path: path.join(__dirname, 'out', name + '_title.png') });
-    await a.pg.evaluate(() => { const s = freshSave('한별', 'inf'); s.cmd = ['inf', 'mage', 'arc', 'cav'].map((c, i) => freshCmd(['한별', '도윤', '서아', '지호'][i], c, 9)); s.tips = { battle: 1, auto: 1, forest: 1 }; G.s = s; startGame(false); enterMap('forest'); const t = nearestEnemy(W.ctrl, 60); cmdTapUnit(t); G.speed = 3; });
-    await sleep(2500); await a.pg.screenshot({ path: path.join(__dirname, 'out', name + '_play.png') });
+    await a.pg.evaluate(() => { const s = freshSave('한별', 'inf'); s.cmd = ['inf', 'mage', 'arc', 'cav'].map((c, i) => freshCmd(['한별', '도윤', '서아', '지호'][i], c, 9)); s.tips = { battle: 1, srpg: 1, auto: 1, forest: 1 }; s.seen = { town: 1, forest: 1 }; G.s = s; startGame(false); enterMap('forest'); const u = W.ctrl, m = W.units.filter(v => v.kind === 'mon').sort((a, b) => cheb(a.x, a.y, u.x, u.y) - cheb(b.x, b.y, u.x, u.y))[0], p = nearFree(m.x - 2, m.y, 3); freeOcc(u); place(u, p.x, p.y); camSnap(); battleStart(m, {}); });
+    await sleep(2800); await a.pg.screenshot({ path: path.join(__dirname, 'out', name + '_play.png') });
     console.log(a.errs.length ? 'FAIL ' + name + ' ' + a.errs.join('|') : 'ok   ' + name); await a.browser.close();
   }
 })();

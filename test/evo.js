@@ -1,9 +1,9 @@
-// 전직 연출: 장면별로 멈춰 찍고, 누르면 닫히는지 본다. node test/evo.js [soft|pixel] [land]
+// 전직 연출: 장면별로 멈춰 찍고, 누르면 닫히는지 본다. node test/evo.js [land]
 const { open } = require('./lib');
-const gfx = process.argv[2] || 'soft', land = process.argv[3] === 'land';
+const land = process.argv.includes('land');
 (async () => {
-  const t = await open(Object.assign({ gfx }, land ? { ctx: { viewport: { width: 800, height: 370 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } } : {}));
-  const P = 'evo-' + gfx + (land ? '-land' : '') + '-';
+  const t = await open(Object.assign({}, land ? { ctx: { viewport: { width: 800, height: 370 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } } : {}));
+  const P = 'evo' + (land ? '-land' : '') + '-';
   await t.step('ready', async () => t.page.evaluate(() => { dbgParty(6, ['cav', 'mage']); G.s.cmd[0].tier = 1; G.s.cmd[1].tier = 1; refreshCmdUnits(); go('town', 22, 19); uiNpc('trainer'); return { modals: UI.stack.length, paused: G.paused, tier: G.s.cmd.map(c => c.tier) }; }));
   await t.sleep(300);
   await t.step('press 전직', async () => {
