@@ -1,7 +1,7 @@
 /* ================= 05 render · 화면 해상도 그대로, 부드럽게 그린다 =================
    좌표 단위는 "아트 px"(타일 = 16). 캔버스에 배율 변환을 걸어 두고 소수 좌표 그대로 그린다.
    타격감(흔들림·넉백·플래시·줌)은 FEEL 과 유닛에 적힌 값을 읽어 여기서만 화면에 옮긴다 — 판정 좌표는 건드리지 않는다. */
-const R = { cv: null, ctx: null, S: 4, S0: 4, Z: 1, dpr: 1, ox: 0, oy: 0, w: 360, h: 640, rows: [], vg: null, cap: 2, slow: 0, lightS: null, time: 0, dt: 0.016, dim: 0, sx: 0, sy: 0, rot: 0 };
+const R = { cv: null, ctx: null, S: 4, S0: 4, Z: 1, dpr: 1, ox: 0, oy: 0, w: 360, h: 640, rows: [], cap: 2, q: 0, qn: 0, qt: 0, bad: 0, veil: '', lightS: null, time: 0, dt: 0.016, dim: 0, sx: 0, sy: 0, rot: 0 };
 const SFONT = '"Jua","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif';
 function resize() {
   const cv = R.cv; if (!cv) return;
@@ -9,7 +9,7 @@ function resize() {
   const dpr = Math.min(window.devicePixelRatio || 1, R.cap);
   R.dpr = dpr; R.w = w; R.h = h; cv.width = Math.max(2, Math.round(w * dpr)); cv.height = Math.max(2, Math.round(h * dpr));
   const tileCss = clamp(Math.min(w, h) / 9.5, 34, 60);
-  R.ctx = cv.getContext('2d'); R.vg = null; R.S0 = tileCss * dpr / 16; R.S = R.S0 * R.Z;
+  R.ctx = cv.getContext('2d'); R.S0 = tileCss * dpr / 16; R.S = R.S0 * R.Z;
 }
 function insets() {      // 전투 중 HUD 가 가리는 가장자리(CSS px)
   const w = R.w, h = R.h;
@@ -76,6 +76,11 @@ function softWhite(fr, col) {      // 단색 실루엣(피격 플래시·빙결�
   if (!cache[col]) { const c = mkCanvas(fr.c.width, fr.c.height), g = c.getContext('2d'); g.drawImage(fr.c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, c.width, c.height); cache[col] = c; }
   return cache[col];
 }
+function softHalo(fr, col) {      // 엘리트·보스를 감싼 빛. 그림자 번짐(shadowBlur)은 매번 그리면 아주 느려서 동작 그림마다 한 번만 굽는다
+  const cache = fr.tint || (fr.tint = {}), key = 'halo' + col;
+  if (!cache[key]) { const q = fr.c.width / fr.w / 2, c = mkCanvas(Math.ceil((fr.w + 10) * q), Math.ceil((fr.h + 10) * q)), g = c.getContext('2d'); g.shadowColor = col; g.shadowBlur = 3.6 * q; for (let i = 0; i < 2; i++) g.drawImage(fr.c, 5 * q, 5 * q, fr.w * q, fr.h * q); cache[key] = c; }
+  return cache[key];
+}
 function softBar(c, x, y, w, hgt, k, col, back, ghost) {
   sPoly(c, [x - .5, y - .5, x + w + .5, y - .5, x + w + .5, y + hgt + .5, x - .5, y + hgt + .5], (hgt + 1) / 2); c.fillStyle = 'rgba(27,21,38,.92)'; c.fill();
   c.fillStyle = back; c.fillRect(x, y, w, hgt);
@@ -120,10 +125,9 @@ function softUnit(c, u) {
   if (inB && !u.dead) softAura(c, u, px + dx, py + dy, false);
   if (u.buffs.clone && !u.dead) for (const [ox, oy] of [[-11, -4], [11, -4], [0, 6]]) { c.save(); c.globalAlpha = .45; c.translate(px + dx + ox, py + dy + oy); c.scale(u.face < 0 ? -1 : 1, 1); c.drawImage(softWhite(fr, '#cfe8ff'), -fr.ax, -fr.ay, fr.w, fr.h); c.globalAlpha = .5; c.drawImage(fr.c, -fr.ax, -fr.ay, fr.w, fr.h); c.restore(); }      // 분신
   c.save(); c.translate(px + dx, py + dy); if (rot) c.rotate(rot); c.scale((u.face < 0 && !u.isObj ? -1 : 1) * sx, sy); c.globalAlpha = alpha;
-  const glow = u.d && !u.dead ? (u.d.elite || u.d.boss ? 'rgba(255,214,90,' : (u.d.tint ? 'rgba(138,108,255,' : null)) : null;
-  if (glow) { c.shadowColor = glow + (0.6 + 0.3 * Math.sin(R.time * 6)).toFixed(2) + ')'; c.shadowBlur = 9 * R.dpr; }
+  const glow = u.d && !u.dead ? (u.d.elite || u.d.boss ? '#ffd65a' : (u.d.tint ? '#8a6cff' : null)) : null;
+  if (glow) { c.globalAlpha = alpha * (.6 + .3 * Math.sin(R.time * 6)); c.drawImage(softHalo(fr, glow), -fr.ax - 5, -fr.ay - 5, fr.w + 10, fr.h + 10); c.globalAlpha = alpha; }
   c.drawImage(fr.c, -fr.ax, -fr.ay, fr.w, fr.h);
-  c.shadowBlur = 0; c.shadowColor = 'rgba(0,0,0,0)';
   if (u.d && u.d.tint && !u.dead) { c.globalAlpha = alpha * .3; c.drawImage(softWhite(fr, u.d.tint), -fr.ax, -fr.ay, fr.w, fr.h); c.globalAlpha = alpha; }
   if (u.flash > 0 || (u.dead && u.deadT < .12)) { c.globalAlpha = alpha * (flashOn() ? .92 : .28); c.drawImage(softWhite(fr, u.flashCol || '#ffffff'), -fr.ax, -fr.ay, fr.w, fr.h); }
   else if (u.buffs.freeze && !u.dead) { c.globalAlpha = .5; c.drawImage(softWhite(fr, '#a8e4ff'), -fr.ax, -fr.ay, fr.w, fr.h); }
@@ -304,12 +308,13 @@ function houseFx(c, F, X, Y, s) {      // 집의 살아 있는 부분: 창과 �
   if (F.spark) { for (let i = 0; i < 5; i++) { const q = ((t + 2) / 1.25 + i * .2) % 1; c.globalAlpha = 1 - q; c.fillStyle = i % 2 ? '#ffd23f' : '#ff8a3c'; sEll(c, X + F.spark[0] + Math.sin(i * 3 + Math.floor(t + i)) * 5 * q, Y + F.spark[1] - q * 11, .6, .6); c.fill(); } c.globalAlpha = 1; }
 }
 function softLight(c, ox, oy) {
-  const cw = R.cv.width, ch = R.cv.height, S = R.S, q = 4, lw = Math.ceil(cw / q), lh = Math.ceil(ch / q);
+  const cw = R.cv.width, ch = R.cv.height, S = R.S, q = 6, lw = Math.ceil(cw / q), lh = Math.ceil(ch / q);
   if (!R.lightS || R.lightS.width !== lw || R.lightS.height !== lh) R.lightS = mkCanvas(lw, lh);
   const L = R.lightS.getContext('2d'), m = W.map, k = S / q;
   L.globalCompositeOperation = 'source-over'; L.clearRect(0, 0, lw, lh); L.fillStyle = 'rgba(8,6,18,0.74)'; L.fillRect(0, 0, lw, lh);
   L.globalCompositeOperation = 'destination-out';
-  const hole = (ax, ay, ar) => { const x = (ax - ox) * k, y = (ay - oy) * k, r = ar * k; if (x < -r || y < -r || x > lw + r || y > lh + r) return; const g = L.createRadialGradient(x, y, r * .2, x, y, r); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); L.fillStyle = g; L.fillRect(x - r, y - r, r * 2, r * 2); };
+  const hs = vSpr('hole', 64, 64, g => { const q = g.createRadialGradient(32, 32, 6.4, 32, 32, 32); q.addColorStop(0, '#000'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); });
+  const hole = (ax, ay, ar) => { const x = (ax - ox) * k, y = (ay - oy) * k, r = ar * k; if (x < -r || y < -r || x > lw + r || y > lh + r) return; L.drawImage(hs, x - r, y - r, r * 2, r * 2); };
   if (B.on && B.rect) { const r = B.rect; hole((r.x0 + r.x1 + 1) * 8, (r.y0 + r.y1 + 1) * 8, Math.max(r.x1 - r.x0, r.y1 - r.y0) * 13 + 30); }      // 전장은 훤히 밝힌다
   for (const u of W.units) if (u.kind === 'cmd' && !u.dead) hole(u.fx * 16 + 8, u.fy * 16 + 6, u === W.ctrl ? 84 : 54);
   for (const l of m.lights) hole(l.x * 16 + 8, l.y * 16 + 4, l.r * 16 * (.94 + .06 * Math.sin(R.time * 5 + l.x)));
@@ -317,18 +322,22 @@ function softLight(c, ox, oy) {
   for (const cs of W.casts) for (const p of cs.tiles) hole(p.x * 16 + 8, p.y * 16 + 8, 15);
   c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(R.lightS, 0, 0, lw, lh, 0, 0, lw * q, lh * q);
 }
-function softText(c, txt, x, y, col, px) {
-  c.font = px + 'px ' + SFONT; c.lineJoin = 'round'; c.strokeStyle = 'rgba(27,21,38,.92)'; c.lineWidth = Math.max(2, px * .3);
-  c.strokeText(txt, x, y); c.fillStyle = col; c.fillText(txt, x, y);
+const _txt = new Map();      // 테두리 글자는 그리는 값이 비싸서 한 번 구운 것을 다시 쓴다. 웹 글꼴 조각이 늦게 오면 비운다(loadFont)
+function softText(c, txt, x, y, col, px, k) {      // k: 튀어나올 때의 배율
+  px = Math.round(px); k = k || 1; const key = px + col + txt; let s = _txt.get(key);
+  if (!s) {
+    const cv = mkCanvas(1, 1), g = cv.getContext('2d'), lw = Math.max(2, px * .3), font = px + 'px ' + SFONT; g.font = font; cv.width = Math.ceil(g.measureText(txt).width + lw * 2 + 2); cv.height = Math.ceil(px * 1.5 + lw * 2);
+    s = { cv, ax: cv.width / 2, ay: px * 1.1 + lw }; g.font = font; g.textAlign = 'center'; g.lineJoin = 'round'; g.strokeStyle = 'rgba(27,21,38,.92)'; g.lineWidth = lw; g.strokeText(txt, s.ax, s.ay); g.fillStyle = col; g.fillText(txt, s.ax, s.ay);
+    if (_txt.size > 150) _txt.delete(_txt.keys().next().value); _txt.set(key, s);
+  }
+  c.drawImage(s.cv, x - s.ax * k, y - s.ay * k, s.cv.width * k, s.cv.height * k);
 }
 function softWorldText(c, txt, x, y, col, px) { c.textAlign = 'center'; c.font = px + 'px ' + SFONT; c.lineJoin = 'round'; c.strokeStyle = 'rgba(27,21,38,.9)'; c.lineWidth = px * .3; c.strokeText(txt, x, y); c.fillStyle = col; c.fillText(txt, x, y); }
 const TXT_SOFT = { dmg: ['#ffffff', 18], crit: ['#ffd23f', 27], critlab: ['#ff9d4a', 13], hurt: ['#ff7a7a', 19], heal: ['#8ff0a0', 17], mp: ['#8ab6ff', 15], gold: ['#ffc85a', 13], exp: ['#8fe8c8', 13], skill: ['#ffe9a0', 16], adv: ['#8ff0a0', 13], dis: ['#b9b3d6', 13], miss: ['#d6d1e6', 13], lv: ['#ffd23f', 24] };
 function softHi(c, ox, oy) {      // 화면 px 로 그리는 것: 색조, 안개, 기술 컷인, 글자
   const S = R.S, m = W.map, cw = R.cv.width, ch = R.cv.height, d = R.dpr;
-  if (m.theme.night) { c.fillStyle = G.s.flags.s4 ? 'rgba(255,196,120,0.08)' : 'rgba(34,36,104,0.16)'; c.fillRect(0, 0, cw, ch); }
-  if (m.theme.fog) { for (let i = 0; i < 4; i++) { const y = ((i * .27 + R.time * .012 * (i % 2 ? 1 : -1)) % 1 + 1) % 1 * ch, g = c.createLinearGradient(0, y, 0, y + ch * .16); g.addColorStop(0, 'rgba(210,235,225,0)'); g.addColorStop(.5, 'rgba(210,235,225,.1)'); g.addColorStop(1, 'rgba(210,235,225,0)'); c.fillStyle = g; c.fillRect(0, y, cw, ch * .16); } }
-  if (!R.vg) { const g = c.createRadialGradient(cw / 2, ch / 2, Math.min(cw, ch) * .35, cw / 2, ch / 2, Math.max(cw, ch) * .72); g.addColorStop(0, 'rgba(10,8,24,0)'); g.addColorStop(1, 'rgba(10,8,24,0.36)'); R.vg = g; }
-  c.fillStyle = R.vg; c.fillRect(0, 0, cw, ch);
+  { const v = m.theme.night ? (G.s.flags.s4 ? 'dawn' : 'night') : ''; if (R.veil !== v) $('veil').className = R.veil = v; }      // 밤 색조와 가장자리 어둠은 화면 위에 덮은 #veil 이 맡는다
+  if (m.theme.fog) { for (let i = 0; i < 4; i++) { const y = ((i * .27 + R.time * .012 * (i % 2 ? 1 : -1)) % 1 + 1) % 1 * ch, s = vSpr('fog', 4, 64, g => { const q = g.createLinearGradient(0, 0, 0, 64); q.addColorStop(0, 'rgba(210,235,225,0)'); q.addColorStop(.5, 'rgba(210,235,225,.1)'); q.addColorStop(1, 'rgba(210,235,225,0)'); g.fillStyle = q; g.fillRect(0, 0, 4, 64); }); c.drawImage(s, 0, y, cw, ch * .16); } }
   const ti = FEEL.tint; if (ti) { c.globalAlpha = ti.a * Math.pow(1 - ti.t / ti.dur, 1.6); c.globalCompositeOperation = 'screen'; c.fillStyle = ti.col; c.fillRect(0, 0, cw, ch); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; }
   c.textAlign = 'center'; c.textBaseline = 'alphabetic';
   const cut = FEEL.cut;
@@ -361,7 +370,7 @@ function softHi(c, ox, oy) {      // 화면 px 로 그리는 것: 색조, 안개
     const x = ((f.x + .5 + f.ox + (f.vx || 0) * (1 - Math.pow(1 - k, 2)) * .55) * 16 - ox) * S, y = ((f.y + .3) * 16 - oy - (f.cls === 'skill' ? 4 + k * 6 : (1 - Math.pow(1 - k, 2)) * 15)) * S;
     c.globalAlpha = k > .72 ? Math.max(0, (1 - k) / .28) : 1;
     let pop = 1; if (f.pop) { const p = Math.min(1, k / .16); pop = 1 + (1 - p) * .85 + Math.sin(p * 3.14) * .12; }
-    softText(c, f.txt, x, y, st[0], st[1] * d * pop);
+    softText(c, f.txt, x, y, st[0], st[1] * d, pop);
   }
   c.globalAlpha = 1;
 }
@@ -394,7 +403,7 @@ function render() {
     }
     c.globalAlpha = 1;
   }
-  const night = FEEL.dark > .01; if (!night) softFx(c, true); softArena(c, vw, vh); softTarget(c);
+  const night = FEEL.dark > .01, lit = u => B.on && !u.off && u.kind !== 'npc' && u.p === undefined; if (!night) softFx(c, true); softArena(c, vw, vh); softTarget(c);
   const rows = R.rows; for (let y = y0; y <= y1; y++) { if (rows[y]) rows[y].length = 0; else rows[y] = []; }
   for (const u of W.units) { const ry = clamp(Math.round(u.fy), y0, y1); if (u.fx >= x0 - 1 && u.fx <= x1 + 1 && Math.round(u.fy) >= y0 && Math.round(u.fy) <= y1) rows[ry].push(u); }
   for (const u of W.amb || []) { const ry = Math.round(u.fy); if (ry >= y0 && ry <= y1 && u.fx >= x0 && u.fx <= x1) rows[ry].push(u); }
@@ -412,11 +421,11 @@ function render() {
       if (ob.k.slice(0, 6) === 'house_') houseFx(c, HFX[ob.k.slice(6)], X, Y, ob.x);
     }
     const us = rows[y]; if (us.length > 1) us.sort((a, b) => (a.fy === undefined ? a.y : a.fy) - (b.fy === undefined ? b.y : b.fy));
-    for (const u of us) { if (u.p) softPetDraw(c); else softUnit(c, u); }
+    for (const u of us) { if (u.p) softPetDraw(c); else if (!(night && lit(u))) softUnit(c, u); }
   }
   if (night) {      // 큰 기술: 세상이 어두워지고 싸우는 사람과 기술의 빛만 떠오른다
     c.globalAlpha = 1; c.fillStyle = 'rgba(8,6,24,' + FEEL.dark.toFixed(3) + ')'; c.fillRect(ox - 40, oy - 40, vw + 80, vh + 80); softFx(c, true);
-    W.units.filter(u => B.on && !u.off && u.kind !== 'npc').sort((a, b) => a.fy - b.fy).forEach(u => softUnit(c, u));
+    W.units.filter(lit).sort((a, b) => a.fy - b.fy).forEach(u => softUnit(c, u));
   }
   softProj(c); softFx(c, false); softParts(c);
   if (m.dark) { softLight(c, ox, oy); c.setTransform(base); }

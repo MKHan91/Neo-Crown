@@ -48,7 +48,7 @@ function floatText(x, y, txt, cls, ox, o) {
   W.texts.push(Object.assign({ x, y, txt: String(txt), cls: cls || 'dmg', t: 0, dur: cls === 'skill' ? 1.1 : 0.9, ox: ox == null ? (Math.random() - 0.5) * 0.5 : ox, vx: 0 }, o || {}));
   if (W.texts.length > 48) W.texts.shift();
 }
-function part(o) { if (W.parts.length < 340) W.parts.push(Object.assign({ t: 0, dur: 0.4, vx: 0, vy: 0, g: 0, r: 1, col: '#ffffff', kind: 'dot' }, o)); }
+function part(o) { if (R.q > 1 && Math.random() < .5) return; if (W.parts.length < 340) W.parts.push(Object.assign({ t: 0, dur: 0.4, vx: 0, vy: 0, g: 0, r: 1, col: '#ffffff', kind: 'dot' }, o)); }
 
 /* ---------- 타격감 ---------- */
 function feelOn() { return !FEEL.calm && !(G.s && G.s.opt && G.s.opt.shake === false); }

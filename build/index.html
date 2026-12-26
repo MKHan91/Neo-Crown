@@ -33,10 +33,11 @@ canvas{image-rendering:crisp-edges;image-rendering:pixelated}
 <style>
 #app{position:absolute;inset:0;overflow:hidden}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;background:var(--night)}
+#veil{position:absolute;inset:0;pointer-events:none;background:radial-gradient(farthest-corner,rgba(10,8,24,0) 46%,rgba(10,8,24,.36))} #veil.night{background-color:rgba(34,36,104,.16)} #veil.dawn{background-color:rgba(255,196,120,.08)}
 #fade{position:absolute;inset:0;background:#0b0916;opacity:0;pointer-events:none;transition:opacity .18s linear;z-index:40}
 #fade.on{opacity:1}
 </style>
-<canvas id="cv"></canvas>
+<canvas id="cv"></canvas><div id="veil"></div>
 
 <style>
 #hud{position:absolute;inset:0;pointer-events:none;z-index:5}
@@ -1288,7 +1289,10 @@ function sTone(g, col, y0, y1, lw) {      // 지금 경로를 위는 밝게·아
 }
 function sFlat(g, col, lw) { g.fillStyle = col; g.fill(); if (lw) { g.strokeStyle = ink(col); g.lineWidth = lw; g.stroke(); } }
 function sGloss(g, x, y, rx, ry, rot, a) { g.save(); g.globalAlpha = a == null ? .45 : a; g.fillStyle = '#ffffff'; sEll(g, x, y, rx, ry, rot); g.fill(); g.restore(); }
-function sGlow(g, x, y, r, col, a) { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, rgba(col, a == null ? .7 : a)); gr.addColorStop(1, rgba(col, 0)); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+function sGlow(g, x, y, r, col, a) {      // 색마다 한 번 구워 두고 늘려 쓴다: 프레임마다 그라데이션을 만들면 휴대폰에서 느리다
+  if (r <= 0) return; const s = vSpr('s' + col, 64, 64, q => { const gr = q.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, rgba(col, 1)); gr.addColorStop(1, rgba(col, 0)); q.fillStyle = gr; q.fillRect(0, 0, 64, 64); });
+  const al = g.globalAlpha; g.globalAlpha = al * (a == null ? .7 : a); g.drawImage(s, x - r, y - r, r * 2, r * 2); g.globalAlpha = al;
+}
 function sLimb(g, x0, y0, x1, y1, w, col) { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.strokeStyle = ink(col); g.lineWidth = w + .9; g.stroke(); g.strokeStyle = col; g.lineWidth = w; g.stroke(); }
 function sLine(g, p, col, w) { g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.strokeStyle = col; g.lineWidth = w; g.stroke(); }
 function sEyes(g, x, y, dx, r, col, o) {      // 반짝이는 눈 한 쌍
@@ -1691,7 +1695,7 @@ function artFetch(k) {
 function artOf(cls, tier, who) { const k = artName(cls, tier, who); artFetch(k); return ART[k] && ART[k].ok ? ART[k] : null; }
 function artReady(k) {      // 뒤늦게 온 그림: 이미 서 있는 사람과 얼굴 칸도 새 그림으로
   for (const n in _cmdSprS) if (n.startsWith(k.replace('girl', 'priest'))) delete _cmdSprS[n];
-  for (const u of W.units || []) if (u.c) u.spr = cmdSprite(u.c.cls, u.c.tier, u.c.who); if (HUD.faceKey) { HUD.faceKey = null; hudDirty(); }
+  for (const u of W.units || []) if (u.c) u.spr = cmdSprite(u.c.cls, u.c.tier, u.c.who); HUD.faces = {}; if (HUD.faceKey) { HUD.faceKey = null; hudDirty(); }
   if (k === 'uni' && STY.on && STY.uni && !$('st-l').hidden) storyPic('l', rigBig(storyLook('hero', STY.ex || 'calm'), 14));
 }
 function artParty(s) { const L = []; for (const c of (s && s.cmd) || []) for (const t of [c.tier, c.tier + 1]) L.push(artName(c.cls, t, c.who)); return L; }
@@ -2735,7 +2739,7 @@ function floatText(x, y, txt, cls, ox, o) {
   W.texts.push(Object.assign({ x, y, txt: String(txt), cls: cls || 'dmg', t: 0, dur: cls === 'skill' ? 1.1 : 0.9, ox: ox == null ? (Math.random() - 0.5) * 0.5 : ox, vx: 0 }, o || {}));
   if (W.texts.length > 48) W.texts.shift();
 }
-function part(o) { if (W.parts.length < 340) W.parts.push(Object.assign({ t: 0, dur: 0.4, vx: 0, vy: 0, g: 0, r: 1, col: '#ffffff', kind: 'dot' }, o)); }
+function part(o) { if (R.q > 1 && Math.random() < .5) return; if (W.parts.length < 340) W.parts.push(Object.assign({ t: 0, dur: 0.4, vx: 0, vy: 0, g: 0, r: 1, col: '#ffffff', kind: 'dot' }, o)); }
 
 /* ---------- 타격감 ---------- */
 function feelOn() { return !FEEL.calm && !(G.s && G.s.opt && G.s.opt.shake === false); }
@@ -4286,7 +4290,7 @@ function allyAutoStep() {
 /* ================= 05 render · 화면 해상도 그대로, 부드럽게 그린다 =================
    좌표 단위는 "아트 px"(타일 = 16). 캔버스에 배율 변환을 걸어 두고 소수 좌표 그대로 그린다.
    타격감(흔들림·넉백·플래시·줌)은 FEEL 과 유닛에 적힌 값을 읽어 여기서만 화면에 옮긴다 — 판정 좌표는 건드리지 않는다. */
-const R = { cv: null, ctx: null, S: 4, S0: 4, Z: 1, dpr: 1, ox: 0, oy: 0, w: 360, h: 640, rows: [], vg: null, cap: 2, slow: 0, lightS: null, time: 0, dt: 0.016, dim: 0, sx: 0, sy: 0, rot: 0 };
+const R = { cv: null, ctx: null, S: 4, S0: 4, Z: 1, dpr: 1, ox: 0, oy: 0, w: 360, h: 640, rows: [], cap: 2, q: 0, qn: 0, qt: 0, bad: 0, veil: '', lightS: null, time: 0, dt: 0.016, dim: 0, sx: 0, sy: 0, rot: 0 };
 const SFONT = '"Jua","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif';
 function resize() {
   const cv = R.cv; if (!cv) return;
@@ -4294,7 +4298,7 @@ function resize() {
   const dpr = Math.min(window.devicePixelRatio || 1, R.cap);
   R.dpr = dpr; R.w = w; R.h = h; cv.width = Math.max(2, Math.round(w * dpr)); cv.height = Math.max(2, Math.round(h * dpr));
   const tileCss = clamp(Math.min(w, h) / 9.5, 34, 60);
-  R.ctx = cv.getContext('2d'); R.vg = null; R.S0 = tileCss * dpr / 16; R.S = R.S0 * R.Z;
+  R.ctx = cv.getContext('2d'); R.S0 = tileCss * dpr / 16; R.S = R.S0 * R.Z;
 }
 function insets() {      // 전투 중 HUD 가 가리는 가장자리(CSS px)
   const w = R.w, h = R.h;
@@ -4361,6 +4365,11 @@ function softWhite(fr, col) {      // 단색 실루엣(피격 플래시·빙결�
   if (!cache[col]) { const c = mkCanvas(fr.c.width, fr.c.height), g = c.getContext('2d'); g.drawImage(fr.c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, c.width, c.height); cache[col] = c; }
   return cache[col];
 }
+function softHalo(fr, col) {      // 엘리트·보스를 감싼 빛. 그림자 번짐(shadowBlur)은 매번 그리면 아주 느려서 동작 그림마다 한 번만 굽는다
+  const cache = fr.tint || (fr.tint = {}), key = 'halo' + col;
+  if (!cache[key]) { const q = fr.c.width / fr.w / 2, c = mkCanvas(Math.ceil((fr.w + 10) * q), Math.ceil((fr.h + 10) * q)), g = c.getContext('2d'); g.shadowColor = col; g.shadowBlur = 3.6 * q; for (let i = 0; i < 2; i++) g.drawImage(fr.c, 5 * q, 5 * q, fr.w * q, fr.h * q); cache[key] = c; }
+  return cache[key];
+}
 function softBar(c, x, y, w, hgt, k, col, back, ghost) {
   sPoly(c, [x - .5, y - .5, x + w + .5, y - .5, x + w + .5, y + hgt + .5, x - .5, y + hgt + .5], (hgt + 1) / 2); c.fillStyle = 'rgba(27,21,38,.92)'; c.fill();
   c.fillStyle = back; c.fillRect(x, y, w, hgt);
@@ -4405,10 +4414,9 @@ function softUnit(c, u) {
   if (inB && !u.dead) softAura(c, u, px + dx, py + dy, false);
   if (u.buffs.clone && !u.dead) for (const [ox, oy] of [[-11, -4], [11, -4], [0, 6]]) { c.save(); c.globalAlpha = .45; c.translate(px + dx + ox, py + dy + oy); c.scale(u.face < 0 ? -1 : 1, 1); c.drawImage(softWhite(fr, '#cfe8ff'), -fr.ax, -fr.ay, fr.w, fr.h); c.globalAlpha = .5; c.drawImage(fr.c, -fr.ax, -fr.ay, fr.w, fr.h); c.restore(); }      // 분신
   c.save(); c.translate(px + dx, py + dy); if (rot) c.rotate(rot); c.scale((u.face < 0 && !u.isObj ? -1 : 1) * sx, sy); c.globalAlpha = alpha;
-  const glow = u.d && !u.dead ? (u.d.elite || u.d.boss ? 'rgba(255,214,90,' : (u.d.tint ? 'rgba(138,108,255,' : null)) : null;
-  if (glow) { c.shadowColor = glow + (0.6 + 0.3 * Math.sin(R.time * 6)).toFixed(2) + ')'; c.shadowBlur = 9 * R.dpr; }
+  const glow = u.d && !u.dead ? (u.d.elite || u.d.boss ? '#ffd65a' : (u.d.tint ? '#8a6cff' : null)) : null;
+  if (glow) { c.globalAlpha = alpha * (.6 + .3 * Math.sin(R.time * 6)); c.drawImage(softHalo(fr, glow), -fr.ax - 5, -fr.ay - 5, fr.w + 10, fr.h + 10); c.globalAlpha = alpha; }
   c.drawImage(fr.c, -fr.ax, -fr.ay, fr.w, fr.h);
-  c.shadowBlur = 0; c.shadowColor = 'rgba(0,0,0,0)';
   if (u.d && u.d.tint && !u.dead) { c.globalAlpha = alpha * .3; c.drawImage(softWhite(fr, u.d.tint), -fr.ax, -fr.ay, fr.w, fr.h); c.globalAlpha = alpha; }
   if (u.flash > 0 || (u.dead && u.deadT < .12)) { c.globalAlpha = alpha * (flashOn() ? .92 : .28); c.drawImage(softWhite(fr, u.flashCol || '#ffffff'), -fr.ax, -fr.ay, fr.w, fr.h); }
   else if (u.buffs.freeze && !u.dead) { c.globalAlpha = .5; c.drawImage(softWhite(fr, '#a8e4ff'), -fr.ax, -fr.ay, fr.w, fr.h); }
@@ -4589,12 +4597,13 @@ function houseFx(c, F, X, Y, s) {      // 집의 살아 있는 부분: 창과 �
   if (F.spark) { for (let i = 0; i < 5; i++) { const q = ((t + 2) / 1.25 + i * .2) % 1; c.globalAlpha = 1 - q; c.fillStyle = i % 2 ? '#ffd23f' : '#ff8a3c'; sEll(c, X + F.spark[0] + Math.sin(i * 3 + Math.floor(t + i)) * 5 * q, Y + F.spark[1] - q * 11, .6, .6); c.fill(); } c.globalAlpha = 1; }
 }
 function softLight(c, ox, oy) {
-  const cw = R.cv.width, ch = R.cv.height, S = R.S, q = 4, lw = Math.ceil(cw / q), lh = Math.ceil(ch / q);
+  const cw = R.cv.width, ch = R.cv.height, S = R.S, q = 6, lw = Math.ceil(cw / q), lh = Math.ceil(ch / q);
   if (!R.lightS || R.lightS.width !== lw || R.lightS.height !== lh) R.lightS = mkCanvas(lw, lh);
   const L = R.lightS.getContext('2d'), m = W.map, k = S / q;
   L.globalCompositeOperation = 'source-over'; L.clearRect(0, 0, lw, lh); L.fillStyle = 'rgba(8,6,18,0.74)'; L.fillRect(0, 0, lw, lh);
   L.globalCompositeOperation = 'destination-out';
-  const hole = (ax, ay, ar) => { const x = (ax - ox) * k, y = (ay - oy) * k, r = ar * k; if (x < -r || y < -r || x > lw + r || y > lh + r) return; const g = L.createRadialGradient(x, y, r * .2, x, y, r); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)'); L.fillStyle = g; L.fillRect(x - r, y - r, r * 2, r * 2); };
+  const hs = vSpr('hole', 64, 64, g => { const q = g.createRadialGradient(32, 32, 6.4, 32, 32, 32); q.addColorStop(0, '#000'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); });
+  const hole = (ax, ay, ar) => { const x = (ax - ox) * k, y = (ay - oy) * k, r = ar * k; if (x < -r || y < -r || x > lw + r || y > lh + r) return; L.drawImage(hs, x - r, y - r, r * 2, r * 2); };
   if (B.on && B.rect) { const r = B.rect; hole((r.x0 + r.x1 + 1) * 8, (r.y0 + r.y1 + 1) * 8, Math.max(r.x1 - r.x0, r.y1 - r.y0) * 13 + 30); }      // 전장은 훤히 밝힌다
   for (const u of W.units) if (u.kind === 'cmd' && !u.dead) hole(u.fx * 16 + 8, u.fy * 16 + 6, u === W.ctrl ? 84 : 54);
   for (const l of m.lights) hole(l.x * 16 + 8, l.y * 16 + 4, l.r * 16 * (.94 + .06 * Math.sin(R.time * 5 + l.x)));
@@ -4602,18 +4611,22 @@ function softLight(c, ox, oy) {
   for (const cs of W.casts) for (const p of cs.tiles) hole(p.x * 16 + 8, p.y * 16 + 8, 15);
   c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(R.lightS, 0, 0, lw, lh, 0, 0, lw * q, lh * q);
 }
-function softText(c, txt, x, y, col, px) {
-  c.font = px + 'px ' + SFONT; c.lineJoin = 'round'; c.strokeStyle = 'rgba(27,21,38,.92)'; c.lineWidth = Math.max(2, px * .3);
-  c.strokeText(txt, x, y); c.fillStyle = col; c.fillText(txt, x, y);
+const _txt = new Map();      // 테두리 글자는 그리는 값이 비싸서 한 번 구운 것을 다시 쓴다. 웹 글꼴 조각이 늦게 오면 비운다(loadFont)
+function softText(c, txt, x, y, col, px, k) {      // k: 튀어나올 때의 배율
+  px = Math.round(px); k = k || 1; const key = px + col + txt; let s = _txt.get(key);
+  if (!s) {
+    const cv = mkCanvas(1, 1), g = cv.getContext('2d'), lw = Math.max(2, px * .3), font = px + 'px ' + SFONT; g.font = font; cv.width = Math.ceil(g.measureText(txt).width + lw * 2 + 2); cv.height = Math.ceil(px * 1.5 + lw * 2);
+    s = { cv, ax: cv.width / 2, ay: px * 1.1 + lw }; g.font = font; g.textAlign = 'center'; g.lineJoin = 'round'; g.strokeStyle = 'rgba(27,21,38,.92)'; g.lineWidth = lw; g.strokeText(txt, s.ax, s.ay); g.fillStyle = col; g.fillText(txt, s.ax, s.ay);
+    if (_txt.size > 150) _txt.delete(_txt.keys().next().value); _txt.set(key, s);
+  }
+  c.drawImage(s.cv, x - s.ax * k, y - s.ay * k, s.cv.width * k, s.cv.height * k);
 }
 function softWorldText(c, txt, x, y, col, px) { c.textAlign = 'center'; c.font = px + 'px ' + SFONT; c.lineJoin = 'round'; c.strokeStyle = 'rgba(27,21,38,.9)'; c.lineWidth = px * .3; c.strokeText(txt, x, y); c.fillStyle = col; c.fillText(txt, x, y); }
 const TXT_SOFT = { dmg: ['#ffffff', 18], crit: ['#ffd23f', 27], critlab: ['#ff9d4a', 13], hurt: ['#ff7a7a', 19], heal: ['#8ff0a0', 17], mp: ['#8ab6ff', 15], gold: ['#ffc85a', 13], exp: ['#8fe8c8', 13], skill: ['#ffe9a0', 16], adv: ['#8ff0a0', 13], dis: ['#b9b3d6', 13], miss: ['#d6d1e6', 13], lv: ['#ffd23f', 24] };
 function softHi(c, ox, oy) {      // 화면 px 로 그리는 것: 색조, 안개, 기술 컷인, 글자
   const S = R.S, m = W.map, cw = R.cv.width, ch = R.cv.height, d = R.dpr;
-  if (m.theme.night) { c.fillStyle = G.s.flags.s4 ? 'rgba(255,196,120,0.08)' : 'rgba(34,36,104,0.16)'; c.fillRect(0, 0, cw, ch); }
-  if (m.theme.fog) { for (let i = 0; i < 4; i++) { const y = ((i * .27 + R.time * .012 * (i % 2 ? 1 : -1)) % 1 + 1) % 1 * ch, g = c.createLinearGradient(0, y, 0, y + ch * .16); g.addColorStop(0, 'rgba(210,235,225,0)'); g.addColorStop(.5, 'rgba(210,235,225,.1)'); g.addColorStop(1, 'rgba(210,235,225,0)'); c.fillStyle = g; c.fillRect(0, y, cw, ch * .16); } }
-  if (!R.vg) { const g = c.createRadialGradient(cw / 2, ch / 2, Math.min(cw, ch) * .35, cw / 2, ch / 2, Math.max(cw, ch) * .72); g.addColorStop(0, 'rgba(10,8,24,0)'); g.addColorStop(1, 'rgba(10,8,24,0.36)'); R.vg = g; }
-  c.fillStyle = R.vg; c.fillRect(0, 0, cw, ch);
+  { const v = m.theme.night ? (G.s.flags.s4 ? 'dawn' : 'night') : ''; if (R.veil !== v) $('veil').className = R.veil = v; }      // 밤 색조와 가장자리 어둠은 화면 위에 덮은 #veil 이 맡는다
+  if (m.theme.fog) { for (let i = 0; i < 4; i++) { const y = ((i * .27 + R.time * .012 * (i % 2 ? 1 : -1)) % 1 + 1) % 1 * ch, s = vSpr('fog', 4, 64, g => { const q = g.createLinearGradient(0, 0, 0, 64); q.addColorStop(0, 'rgba(210,235,225,0)'); q.addColorStop(.5, 'rgba(210,235,225,.1)'); q.addColorStop(1, 'rgba(210,235,225,0)'); g.fillStyle = q; g.fillRect(0, 0, 4, 64); }); c.drawImage(s, 0, y, cw, ch * .16); } }
   const ti = FEEL.tint; if (ti) { c.globalAlpha = ti.a * Math.pow(1 - ti.t / ti.dur, 1.6); c.globalCompositeOperation = 'screen'; c.fillStyle = ti.col; c.fillRect(0, 0, cw, ch); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; }
   c.textAlign = 'center'; c.textBaseline = 'alphabetic';
   const cut = FEEL.cut;
@@ -4646,7 +4659,7 @@ function softHi(c, ox, oy) {      // 화면 px 로 그리는 것: 색조, 안개
     const x = ((f.x + .5 + f.ox + (f.vx || 0) * (1 - Math.pow(1 - k, 2)) * .55) * 16 - ox) * S, y = ((f.y + .3) * 16 - oy - (f.cls === 'skill' ? 4 + k * 6 : (1 - Math.pow(1 - k, 2)) * 15)) * S;
     c.globalAlpha = k > .72 ? Math.max(0, (1 - k) / .28) : 1;
     let pop = 1; if (f.pop) { const p = Math.min(1, k / .16); pop = 1 + (1 - p) * .85 + Math.sin(p * 3.14) * .12; }
-    softText(c, f.txt, x, y, st[0], st[1] * d * pop);
+    softText(c, f.txt, x, y, st[0], st[1] * d, pop);
   }
   c.globalAlpha = 1;
 }
@@ -4679,7 +4692,7 @@ function render() {
     }
     c.globalAlpha = 1;
   }
-  const night = FEEL.dark > .01; if (!night) softFx(c, true); softArena(c, vw, vh); softTarget(c);
+  const night = FEEL.dark > .01, lit = u => B.on && !u.off && u.kind !== 'npc' && u.p === undefined; if (!night) softFx(c, true); softArena(c, vw, vh); softTarget(c);
   const rows = R.rows; for (let y = y0; y <= y1; y++) { if (rows[y]) rows[y].length = 0; else rows[y] = []; }
   for (const u of W.units) { const ry = clamp(Math.round(u.fy), y0, y1); if (u.fx >= x0 - 1 && u.fx <= x1 + 1 && Math.round(u.fy) >= y0 && Math.round(u.fy) <= y1) rows[ry].push(u); }
   for (const u of W.amb || []) { const ry = Math.round(u.fy); if (ry >= y0 && ry <= y1 && u.fx >= x0 && u.fx <= x1) rows[ry].push(u); }
@@ -4697,11 +4710,11 @@ function render() {
       if (ob.k.slice(0, 6) === 'house_') houseFx(c, HFX[ob.k.slice(6)], X, Y, ob.x);
     }
     const us = rows[y]; if (us.length > 1) us.sort((a, b) => (a.fy === undefined ? a.y : a.fy) - (b.fy === undefined ? b.y : b.fy));
-    for (const u of us) { if (u.p) softPetDraw(c); else softUnit(c, u); }
+    for (const u of us) { if (u.p) softPetDraw(c); else if (!(night && lit(u))) softUnit(c, u); }
   }
   if (night) {      // 큰 기술: 세상이 어두워지고 싸우는 사람과 기술의 빛만 떠오른다
     c.globalAlpha = 1; c.fillStyle = 'rgba(8,6,24,' + FEEL.dark.toFixed(3) + ')'; c.fillRect(ox - 40, oy - 40, vw + 80, vh + 80); softFx(c, true);
-    W.units.filter(u => B.on && !u.off && u.kind !== 'npc').sort((a, b) => a.fy - b.fy).forEach(u => softUnit(c, u));
+    W.units.filter(lit).sort((a, b) => a.fy - b.fy).forEach(u => softUnit(c, u));
   }
   softProj(c); softFx(c, false); softParts(c);
   if (m.dark) { softLight(c, ox, oy); c.setTransform(base); }
@@ -4907,14 +4920,14 @@ const AURA = {
   weak: { f(c, x, y, h, t) { icon1(c, x, y - h * 1.12, 'broken', 'earth', t); } }, sunder: { f(c, x, y, h, t) { icon1(c, x, y - h * 1.12, 'armor', 'blood', t); } }, msunder: { f(c, x, y, h, t) { icon1(c, x, y - h * 1.12, 'gem', 'arc', t); } }, mweak: { f(c, x, y, h, t) { icon1(c, x, y - h * 1.12, 'orb', 'dark', t); } }
 };
 AURA.frenzy.over = 1;
-function icon1(c, x, y, g, el, t) { c.save(); c.globalCompositeOperation = 'source-over'; c.globalAlpha = .75 + .25 * Math.sin(t * 5); c.translate(x, y + Math.sin(t * 3)); c.scale(.36, .36); skGlyph(c, g, EL[el][0], EL[el][1], 0); c.restore(); }
+function icon1(c, x, y, g, el, t) { c.save(); c.globalCompositeOperation = 'source-over'; c.globalAlpha = .75 + .25 * Math.sin(t * 5); c.translate(x, y + Math.sin(t * 3)); c.scale(.36, .36); skGlyph(c, g, EL[el][0], EL[el][1]); c.restore(); }
 function blade1(c, X, Y, a, col, al) { c.save(); c.translate(X, Y); c.rotate(a + 1.571); gl(c, 0, 0, 6, col, al * .8); c.globalAlpha = al; c.fillStyle = '#fff2d8'; vPg(c, [0, -5.4, 1.7, 0, 0, 5.4, -1.7, 0]); c.restore(); }
 function sword1(c, X, Y, a) { gl(c, X, Y - 3, 5.4, '#ffe07a', a * .8); c.save(); c.translate(X, Y + 2); c.globalAlpha = a; vShape(c, 'sword', .34, '#e0a83a', '#fff6d0'); c.restore(); }
 function rock1(c, X, Y, i, a) { c.save(); c.globalCompositeOperation = 'source-over'; c.globalAlpha = a; c.translate(X, Y); c.rotate(i); c.fillStyle = '#b59a78'; vPg(c, [-2.6, -1.4, -.4, -2.9, 2.6, -1, 2, 2.2, -1.6, 2.4]); c.strokeStyle = '#5a4632'; c.lineWidth = .5; c.stroke(); c.restore(); }
 function ice1(c, X, Y, a) { c.save(); c.globalCompositeOperation = 'source-over'; c.globalAlpha = a * .95; c.translate(X, Y); c.fillStyle = '#8fd6ff'; vPg(c, [0, -4.4, 1.7, 0, 0, 4.4, -1.7, 0]); c.fillStyle = '#f0fcff'; vPg(c, [0, -4.4, 0, 4.4, -1.7, 0]); c.restore(); }
 function softAura(c, u, px, py, front) {      // 걸린 효과가 몸을 감싼다. 너무 겹치면 알아보기 어려우니 늦게 걸린 넷까지
   const h = clamp(u.spr.h || 20, 14, 44), L = []; for (const k in u.buffs) if (AURA[k]) L.push(k); if (!L.length) return;
-  c.save(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round'; for (const k of L.slice(-4)) { const d = AURA[k][front ? 'f' : 'b']; if (d) { c.save(); d(c, px, py, h, R.time + u.id * .37, u); c.restore(); } } c.restore();
+  c.save(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round'; for (const k of L.slice(R.q > 1 ? -2 : -4)) { const d = AURA[k][front ? 'f' : 'b']; if (d) { c.save(); d(c, px, py, h, R.time + u.id * .37, u); c.restore(); } } c.restore();
 }
 
 /* ---------- 스킬 아이콘: -10~10 칸 안의 그림. A 밝은 색, D 짙은 색 ---------- */
@@ -4964,17 +4977,18 @@ const SKG = (() => {
     pray: (c, A, D) => { pg(c, [0, -9, 1.6, -7, 4.6, 5, 3, 8.6, 0, 8.6], A); pg(c, [0, -9, -1.6, -7, -4.6, 5, -3, 8.6, 0, 8.6], mixHex(A, D, .45)); for (const a of [-2.4, -1.9, -1.24, -.74]) ln(c, [Math.cos(a) * 7, Math.sin(a) * 7 - 1, Math.cos(a) * 10, Math.sin(a) * 10 - 1], D, 1.2); }, cross: (c, A, D) => { pg(c, [-2.2, -9.6, 2.2, -9.6, 2.2, -5, 7, -5, 7, -.8, 2.2, -.8, 2.2, 9.6, -2.2, 9.6, -2.2, -.8, -7, -.8, -7, -5, -2.2, -5], D); pg(c, [-1, -8.4, 1, -8.4, 1, -3.9, 5.8, -3.9, 5.8, -1.9, 1, -1.9, 1, 8.4, -1, 8.4, -1, -1.9, -5.8, -1.9, -5.8, -3.9, -1, -3.9], A); }
   };
 })();
-function skGlyph(c, id, A, D, rim) {      // rim: 어떤 배경에서도 보이게 어두운 테두리를 두른다
-  const f = SKG[id] || SKG.star; c.lineJoin = 'round'; c.lineCap = 'round'; if (rim) { c.save(); c.shadowColor = 'rgba(10,4,24,.9)'; c.shadowBlur = 5; f(c, A, D); c.restore(); } f(c, A, D);
+function skGlyph(c, id, A, D) {
+  const f = SKG[id] || SKG.star; c.lineJoin = 'round'; c.lineCap = 'round'; f(c, A, D);
 }
 const _ski = {};
 function skIcon(s, css, dim) {      // 단추와 스킬 트리에 쓰는 네모 아이콘 (같은 그림은 한 번만 굽고 베껴 쓴다)
-  const key = s.id + (s.alted ? 'a' : ''), E = EL[s.el] || EL.steel, src = _ski[key] || (_ski[key] = (() => { const cv = mkCanvas(96, 96), g = cv.getContext('2d'); let q = g.createRadialGradient(48, 38, 6, 48, 48, 66); q.addColorStop(0, mixHex(E[1], '#1a1230', .35)); q.addColorStop(.6, mixHex(E[1], '#140e28', .72)); q.addColorStop(1, '#0d0918'); g.fillStyle = q; g.fillRect(0, 0, 96, 96); g.save(); g.globalCompositeOperation = 'lighter'; gl(g, 48, 48, 44, E[1], .45); g.restore(); g.globalAlpha = 1; g.save(); g.translate(48, 48); g.scale(3.7, 3.7); skGlyph(g, s.ic, E[0], E[1], 1); g.restore(); if (s.alted) { g.fillStyle = '#ffd23f'; g.beginPath(); g.moveTo(96, 0); g.lineTo(66, 0); g.lineTo(96, 30); g.fill(); } q = g.createLinearGradient(0, 0, 0, 44); q.addColorStop(0, 'rgba(255,255,255,.26)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 96, 40); return cv; })());
+  const key = s.id + (s.alted ? 'a' : ''), E = EL[s.el] || EL.steel, src = _ski[key] || (_ski[key] = (() => { const cv = mkCanvas(96, 96), g = cv.getContext('2d'); let q = g.createRadialGradient(48, 38, 6, 48, 48, 66); q.addColorStop(0, mixHex(E[1], '#1a1230', .35)); q.addColorStop(.6, mixHex(E[1], '#140e28', .72)); q.addColorStop(1, '#0d0918'); g.fillStyle = q; g.fillRect(0, 0, 96, 96); g.save(); g.globalCompositeOperation = 'lighter'; gl(g, 48, 48, 44, E[1], .45); g.restore(); g.globalAlpha = 1; { const m = mkCanvas(96, 96), n = m.getContext('2d'); n.translate(48, 48); n.scale(3.7, 3.7); skGlyph(n, s.ic, E[0], E[1]); const d = softWhite({ c: m }, '#0a0418'); g.globalAlpha = .45; for (const [x, y] of [[-2, 0], [2, 0], [0, -2], [0, 2], [0, 4]]) g.drawImage(d, x, y); g.globalAlpha = 1; g.drawImage(m, 0, 0); }      // 어두운 테두리: 번짐 그림자는 느려서 검은 그림자를 조금씩 어긋나게 겹친다
+    if (s.alted) { g.fillStyle = '#ffd23f'; g.beginPath(); g.moveTo(96, 0); g.lineTo(66, 0); g.lineTo(96, 30); g.fill(); } q = g.createLinearGradient(0, 0, 0, 44); q.addColorStop(0, 'rgba(255,255,255,.26)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 96, 40); return cv; })());
   const c = mkCanvas(96, 96); c.getContext('2d').drawImage(src, 0, 0); c.className = 'ski'; if (css) c.style.width = c.style.height = css + 'px'; if (dim) c.style.filter = 'grayscale(1) brightness(.55)'; return c;
 }
 /* ================= 06 ui · HUD, 메뉴, 상점, 타이틀 ================= */
 const UI = { stack: [], sel: 0, rec: null, cr: null };
-const HUD = { dirty: true, last: {}, miniT: 0, denyTm: 0, banners: [], bannerT: 0, mh: [], faceKey: '', sk: [] };
+const HUD = { dirty: true, last: {}, miniT: 0, denyTm: 0, banners: [], bannerT: 0, mh: [], faceKey: '', sk: [], ico: {}, faces: {}, pre: [] };
 function josa(w, a, b) { const c = w.charCodeAt(w.length - 1); if (c < 0xAC00 || c > 0xD7A3) return w + b; return w + (((c - 0xAC00) % 28) ? a : b); }
 function iconEl(spr, scale) {
   let k = scale || 2; if (spr.soft) k = Math.min(k, (spr.h > 22 ? 64 : 34) / Math.max(spr.w, spr.h));      // 일러스트 그림은 여백이 넓어 칸에 맞춰 줄인다
@@ -5057,10 +5071,10 @@ function hudRebuild() {
     if (cm.bench) return ''; HUD.mh[i] = calcStats(cm).maxHp;
     const un = W.units.find(v => v.kind === 'cmd' && v.ci === i && !v.dead), down = inB ? !un : cm.hp <= 0;
     return h('div', { class: 'pmw' }, h('button', { class: 'pm' + (u && u.ci === i ? ' on' : '') + (down ? ' down' : '') + (inB && un && un.done && B.phase === 'player' ? ' bench' : ''), 'aria-label': cm.name + ' 선택 · 경험치 ' + expPct(cm) + '%', onclick: () => partyTap(i) },
-      faceCanvas(cm), h('u', null, h('i', { id: 'pm-hp' + i })), h('u', { class: 'xp' }, h('i', { style: 'width:' + expPct(cm) + '%' }))), h('small', null, h('b', null, cm.lv), expPct(cm) + '%'));
+      HUD.faces[i + cm.cls + cm.tier + cm.who] || (HUD.faces[i + cm.cls + cm.tier + cm.who] = faceCanvas(cm)), h('u', null, h('i', { id: 'pm-hp' + i })), h('u', { class: 'xp' }, h('i', { style: 'width:' + expPct(cm) + '%' }))), h('small', null, h('b', null, cm.lv), expPct(cm) + '%'));
   }).filter(Boolean));
   const slots = skSlots(c), know = skLoad(c).length, two = know > 4, hud = $('hud'); HUD.two = two; hud.classList.toggle('two', two);
-  const icon = (o, key, make) => { if (o.key !== key) { o.key = key; o.ic.replaceChildren(make()); } };
+  const icon = (o, key, make) => { if (o.key !== key) { o.key = key; o.ic.replaceChildren(key ? HUD.ico[key] || (HUD.ico[key] = make()) : make()); } };      // 자동 전투는 사람이 쉴 새 없이 바뀌니 만든 아이콘을 다시 쓴다
   icon(HUD.basic, 'b' + c.cls, () => skIcon(basicSk(c), 28)); HUD.basic.name.textContent = '평타'; HUD.basic.cost.textContent = ATK_COST; HUD.basic.lv.textContent = '';
   HUD.basic.el.classList.toggle('q', my && B.mode !== 'skill'); HUD.basic.el.setAttribute('aria-label', '평타 · 틱 ' + ATK_COST);
   for (let i = 0; i < SK_SLOT; i++) {
@@ -5095,6 +5109,7 @@ function hudRebuild() {
 function setW(el, key, v) { v = Math.round(v * 100); if (HUD.last[key] !== v) { HUD.last[key] = v; el.style.width = v + '%'; } }
 function setT(el, key, t) { if (HUD.last[key] !== t) { HUD.last[key] = t; el.textContent = t; } }
 function hudUpdate(dt) {
+  if (HUD.pre.length) skIcon(HUD.pre.pop());      // 스킬 아이콘은 시작할 때 한 프레임에 하나씩 미리 굽는다: 첫 전투에서 한꺼번에 구우면 멈칫한다
   if (HUD.dirty) { HUD.dirty = false; HUD.last = {}; hudRebuild(); }
   const u = hudUnit(), s = G.s; if (!u || !s) return;
   setW($('hp-fill'), 'hp', clamp(u.hp / u.maxHp, 0, 1)); setT($('hp-txt'), 'hpt', Math.ceil(Math.max(0, u.hp)) + '/' + u.maxHp);
@@ -6551,6 +6566,7 @@ async function cloudInit() {
 
 /* ---------- 게임 시작·종료 ---------- */
 function startGame(isNew) {
+  HUD.pre = crew().flatMap(skLoad);
   while (UI.stack.length) { const M = UI.stack.pop(); M.wrap.remove(); }
   storyHide();
   G.paused = 0; $('title').hidden = true; $('hud').hidden = false; G.started = true; G.saveT = 0; W.auto = false;
@@ -6684,7 +6700,8 @@ function bindInput() {
 let _last = 0;
 function frame(ts) {
   requestAnimationFrame(frame);
-  const now = ts || performance.now(); let dt = _last ? (now - _last) / 1000 : 0.016; _last = now;
+  const now = ts || performance.now(); if (now - _last < (G.paused ? 60 : 10.5)) return;      // 120Hz 화면에서도 초당 60장까지만, 메뉴 뒤에 멈춰 선 장면은 16장만 그린다
+  let dt = _last ? (now - _last) / 1000 : 0.016; _last = now; if (!G.paused) quality(dt);
   if (!(dt > 0)) dt = 0.016; if (dt > 0.1) dt = 0.1;
   bannerTick(dt); R.dt = dt; R.time += dt;
   if (!G.started || !W.map) return;
@@ -6696,16 +6713,22 @@ function frame(ts) {
     if (!G.paused && !growCheck()) storyCheck();
   } else IN.keys = {};
   render(); hudUpdate(dt);
-  // 이 기기에서 버거우면(3초 넘게 초당 25장 아래) 해상도를 한 단계씩 낮춘다
-  if (R.cap > 1.25 && !G.paused) { R.slow = dt > 0.04 ? R.slow + dt : Math.max(0, R.slow - dt * 2); if (R.slow > 3) { R.slow = 0; R.cap = R.cap > 1.5 ? 1.5 : 1.25; resize(); } }
 }
+const QCAP = [2, 1.5, 1.25, 1], QKEY = 'neocrown_q';
+function quality(dt) {      // 1초 평균이 세 번 이어서 초당 45장 아래면 해상도를 한 단계 낮추고, 셋째 단계부터는 흩날리는 조각도 줄인다
+  if (dt > .25 || R.q >= QCAP.length - 1) { R.qn = R.qt = 0; return; }
+  R.qn++; R.qt += dt; if (R.qt < 1) return;
+  R.bad = R.qt / R.qn > 1 / 45 ? R.bad + 1 : 0; R.qn = R.qt = 0; if (R.bad > 2) { R.bad = 0; setQuality(R.q + 1); }
+}
+function setQuality(q) { R.q = q; R.cap = QCAP[q]; resize(); try { localStorage.setItem(QKEY, q); } catch (e) { } }
+
 const FONT_SRC = ['https://cdn.jsdelivr.net/npm/@fontsource/jua@6.0.0/400.css', ['16px Jua']];      // 제목용 웹 글꼴. 화면을 막지 않게 뒤늦게 붙이고, 없으면 기기 글꼴로 나온다
 let _fontAsked = false;
 function loadFont() {
   if (_fontAsked) return; _fontAsked = true;
   try {
     const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = FONT_SRC[0];
-    l.onload = () => { try { if (document.fonts && document.fonts.load) for (const f of FONT_SRC[1]) { const p = document.fonts.load(f, 'NeoCrown 전직 승리 0123456789'); if (p && p.catch) p.catch(() => { }); } } catch (e) { } };
+    l.onload = () => { try { if (document.fonts && document.fonts.load) for (const f of FONT_SRC[1]) { const p = document.fonts.load(f, 'NeoCrown 전직 승리 0123456789'); if (p && p.catch) p.catch(() => { }); } if (document.fonts) document.fonts.onloadingdone = () => _txt.clear(); } catch (e) { } };
     document.head.append(l);
   } catch (e) { }
 }
@@ -6714,6 +6737,8 @@ function boot(d) {
   document.documentElement.dataset.gfx = 'soft';
   try { FEEL.calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { }      // 움직임 줄이기를 켠 기기: 흔들림·멈춤·느린 화면 없이
   G.spr = buildSoftSprites();
+  try { R.q = clamp((localStorage.getItem(QKEY) | 0) - 1, 0, QCAP.length - 1); } catch (e) { }      // 지난번보다 한 단계 좋은 화질로 시작해 본다: 한때 느렸다고 내내 흐려지지 않게
+  R.cap = QCAP[R.q];
   hudInit(); resize(); bindInput();
   SAVE.local = loadLocal(); cloudInit();
   loadFont();

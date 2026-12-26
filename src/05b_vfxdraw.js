@@ -197,14 +197,14 @@ const AURA = {
   weak: { f(c, x, y, h, t) { icon1(c, x, y - h * 1.12, 'broken', 'earth', t); } }, sunder: { f(c, x, y, h, t) { icon1(c, x, y - h * 1.12, 'armor', 'blood', t); } }, msunder: { f(c, x, y, h, t) { icon1(c, x, y - h * 1.12, 'gem', 'arc', t); } }, mweak: { f(c, x, y, h, t) { icon1(c, x, y - h * 1.12, 'orb', 'dark', t); } }
 };
 AURA.frenzy.over = 1;
-function icon1(c, x, y, g, el, t) { c.save(); c.globalCompositeOperation = 'source-over'; c.globalAlpha = .75 + .25 * Math.sin(t * 5); c.translate(x, y + Math.sin(t * 3)); c.scale(.36, .36); skGlyph(c, g, EL[el][0], EL[el][1], 0); c.restore(); }
+function icon1(c, x, y, g, el, t) { c.save(); c.globalCompositeOperation = 'source-over'; c.globalAlpha = .75 + .25 * Math.sin(t * 5); c.translate(x, y + Math.sin(t * 3)); c.scale(.36, .36); skGlyph(c, g, EL[el][0], EL[el][1]); c.restore(); }
 function blade1(c, X, Y, a, col, al) { c.save(); c.translate(X, Y); c.rotate(a + 1.571); gl(c, 0, 0, 6, col, al * .8); c.globalAlpha = al; c.fillStyle = '#fff2d8'; vPg(c, [0, -5.4, 1.7, 0, 0, 5.4, -1.7, 0]); c.restore(); }
 function sword1(c, X, Y, a) { gl(c, X, Y - 3, 5.4, '#ffe07a', a * .8); c.save(); c.translate(X, Y + 2); c.globalAlpha = a; vShape(c, 'sword', .34, '#e0a83a', '#fff6d0'); c.restore(); }
 function rock1(c, X, Y, i, a) { c.save(); c.globalCompositeOperation = 'source-over'; c.globalAlpha = a; c.translate(X, Y); c.rotate(i); c.fillStyle = '#b59a78'; vPg(c, [-2.6, -1.4, -.4, -2.9, 2.6, -1, 2, 2.2, -1.6, 2.4]); c.strokeStyle = '#5a4632'; c.lineWidth = .5; c.stroke(); c.restore(); }
 function ice1(c, X, Y, a) { c.save(); c.globalCompositeOperation = 'source-over'; c.globalAlpha = a * .95; c.translate(X, Y); c.fillStyle = '#8fd6ff'; vPg(c, [0, -4.4, 1.7, 0, 0, 4.4, -1.7, 0]); c.fillStyle = '#f0fcff'; vPg(c, [0, -4.4, 0, 4.4, -1.7, 0]); c.restore(); }
 function softAura(c, u, px, py, front) {      // 걸린 효과가 몸을 감싼다. 너무 겹치면 알아보기 어려우니 늦게 걸린 넷까지
   const h = clamp(u.spr.h || 20, 14, 44), L = []; for (const k in u.buffs) if (AURA[k]) L.push(k); if (!L.length) return;
-  c.save(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round'; for (const k of L.slice(-4)) { const d = AURA[k][front ? 'f' : 'b']; if (d) { c.save(); d(c, px, py, h, R.time + u.id * .37, u); c.restore(); } } c.restore();
+  c.save(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round'; for (const k of L.slice(R.q > 1 ? -2 : -4)) { const d = AURA[k][front ? 'f' : 'b']; if (d) { c.save(); d(c, px, py, h, R.time + u.id * .37, u); c.restore(); } } c.restore();
 }
 
 /* ---------- 스킬 아이콘: -10~10 칸 안의 그림. A 밝은 색, D 짙은 색 ---------- */
@@ -254,11 +254,12 @@ const SKG = (() => {
     pray: (c, A, D) => { pg(c, [0, -9, 1.6, -7, 4.6, 5, 3, 8.6, 0, 8.6], A); pg(c, [0, -9, -1.6, -7, -4.6, 5, -3, 8.6, 0, 8.6], mixHex(A, D, .45)); for (const a of [-2.4, -1.9, -1.24, -.74]) ln(c, [Math.cos(a) * 7, Math.sin(a) * 7 - 1, Math.cos(a) * 10, Math.sin(a) * 10 - 1], D, 1.2); }, cross: (c, A, D) => { pg(c, [-2.2, -9.6, 2.2, -9.6, 2.2, -5, 7, -5, 7, -.8, 2.2, -.8, 2.2, 9.6, -2.2, 9.6, -2.2, -.8, -7, -.8, -7, -5, -2.2, -5], D); pg(c, [-1, -8.4, 1, -8.4, 1, -3.9, 5.8, -3.9, 5.8, -1.9, 1, -1.9, 1, 8.4, -1, 8.4, -1, -1.9, -5.8, -1.9, -5.8, -3.9, -1, -3.9], A); }
   };
 })();
-function skGlyph(c, id, A, D, rim) {      // rim: 어떤 배경에서도 보이게 어두운 테두리를 두른다
-  const f = SKG[id] || SKG.star; c.lineJoin = 'round'; c.lineCap = 'round'; if (rim) { c.save(); c.shadowColor = 'rgba(10,4,24,.9)'; c.shadowBlur = 5; f(c, A, D); c.restore(); } f(c, A, D);
+function skGlyph(c, id, A, D) {
+  const f = SKG[id] || SKG.star; c.lineJoin = 'round'; c.lineCap = 'round'; f(c, A, D);
 }
 const _ski = {};
 function skIcon(s, css, dim) {      // 단추와 스킬 트리에 쓰는 네모 아이콘 (같은 그림은 한 번만 굽고 베껴 쓴다)
-  const key = s.id + (s.alted ? 'a' : ''), E = EL[s.el] || EL.steel, src = _ski[key] || (_ski[key] = (() => { const cv = mkCanvas(96, 96), g = cv.getContext('2d'); let q = g.createRadialGradient(48, 38, 6, 48, 48, 66); q.addColorStop(0, mixHex(E[1], '#1a1230', .35)); q.addColorStop(.6, mixHex(E[1], '#140e28', .72)); q.addColorStop(1, '#0d0918'); g.fillStyle = q; g.fillRect(0, 0, 96, 96); g.save(); g.globalCompositeOperation = 'lighter'; gl(g, 48, 48, 44, E[1], .45); g.restore(); g.globalAlpha = 1; g.save(); g.translate(48, 48); g.scale(3.7, 3.7); skGlyph(g, s.ic, E[0], E[1], 1); g.restore(); if (s.alted) { g.fillStyle = '#ffd23f'; g.beginPath(); g.moveTo(96, 0); g.lineTo(66, 0); g.lineTo(96, 30); g.fill(); } q = g.createLinearGradient(0, 0, 0, 44); q.addColorStop(0, 'rgba(255,255,255,.26)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 96, 40); return cv; })());
+  const key = s.id + (s.alted ? 'a' : ''), E = EL[s.el] || EL.steel, src = _ski[key] || (_ski[key] = (() => { const cv = mkCanvas(96, 96), g = cv.getContext('2d'); let q = g.createRadialGradient(48, 38, 6, 48, 48, 66); q.addColorStop(0, mixHex(E[1], '#1a1230', .35)); q.addColorStop(.6, mixHex(E[1], '#140e28', .72)); q.addColorStop(1, '#0d0918'); g.fillStyle = q; g.fillRect(0, 0, 96, 96); g.save(); g.globalCompositeOperation = 'lighter'; gl(g, 48, 48, 44, E[1], .45); g.restore(); g.globalAlpha = 1; { const m = mkCanvas(96, 96), n = m.getContext('2d'); n.translate(48, 48); n.scale(3.7, 3.7); skGlyph(n, s.ic, E[0], E[1]); const d = softWhite({ c: m }, '#0a0418'); g.globalAlpha = .45; for (const [x, y] of [[-2, 0], [2, 0], [0, -2], [0, 2], [0, 4]]) g.drawImage(d, x, y); g.globalAlpha = 1; g.drawImage(m, 0, 0); }      // 어두운 테두리: 번짐 그림자는 느려서 검은 그림자를 조금씩 어긋나게 겹친다
+    if (s.alted) { g.fillStyle = '#ffd23f'; g.beginPath(); g.moveTo(96, 0); g.lineTo(66, 0); g.lineTo(96, 30); g.fill(); } q = g.createLinearGradient(0, 0, 0, 44); q.addColorStop(0, 'rgba(255,255,255,.26)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 96, 40); return cv; })());
   const c = mkCanvas(96, 96); c.getContext('2d').drawImage(src, 0, 0); c.className = 'ski'; if (css) c.style.width = c.style.height = css + 'px'; if (dim) c.style.filter = 'grayscale(1) brightness(.55)'; return c;
 }

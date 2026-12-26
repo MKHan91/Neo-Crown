@@ -1,6 +1,6 @@
 /* ================= 06 ui · HUD, 메뉴, 상점, 타이틀 ================= */
 const UI = { stack: [], sel: 0, rec: null, cr: null };
-const HUD = { dirty: true, last: {}, miniT: 0, denyTm: 0, banners: [], bannerT: 0, mh: [], faceKey: '', sk: [] };
+const HUD = { dirty: true, last: {}, miniT: 0, denyTm: 0, banners: [], bannerT: 0, mh: [], faceKey: '', sk: [], ico: {}, faces: {}, pre: [] };
 function josa(w, a, b) { const c = w.charCodeAt(w.length - 1); if (c < 0xAC00 || c > 0xD7A3) return w + b; return w + (((c - 0xAC00) % 28) ? a : b); }
 function iconEl(spr, scale) {
   let k = scale || 2; if (spr.soft) k = Math.min(k, (spr.h > 22 ? 64 : 34) / Math.max(spr.w, spr.h));      // 일러스트 그림은 여백이 넓어 칸에 맞춰 줄인다
@@ -83,10 +83,10 @@ function hudRebuild() {
     if (cm.bench) return ''; HUD.mh[i] = calcStats(cm).maxHp;
     const un = W.units.find(v => v.kind === 'cmd' && v.ci === i && !v.dead), down = inB ? !un : cm.hp <= 0;
     return h('div', { class: 'pmw' }, h('button', { class: 'pm' + (u && u.ci === i ? ' on' : '') + (down ? ' down' : '') + (inB && un && un.done && B.phase === 'player' ? ' bench' : ''), 'aria-label': cm.name + ' 선택 · 경험치 ' + expPct(cm) + '%', onclick: () => partyTap(i) },
-      faceCanvas(cm), h('u', null, h('i', { id: 'pm-hp' + i })), h('u', { class: 'xp' }, h('i', { style: 'width:' + expPct(cm) + '%' }))), h('small', null, h('b', null, cm.lv), expPct(cm) + '%'));
+      HUD.faces[i + cm.cls + cm.tier + cm.who] || (HUD.faces[i + cm.cls + cm.tier + cm.who] = faceCanvas(cm)), h('u', null, h('i', { id: 'pm-hp' + i })), h('u', { class: 'xp' }, h('i', { style: 'width:' + expPct(cm) + '%' }))), h('small', null, h('b', null, cm.lv), expPct(cm) + '%'));
   }).filter(Boolean));
   const slots = skSlots(c), know = skLoad(c).length, two = know > 4, hud = $('hud'); HUD.two = two; hud.classList.toggle('two', two);
-  const icon = (o, key, make) => { if (o.key !== key) { o.key = key; o.ic.replaceChildren(make()); } };
+  const icon = (o, key, make) => { if (o.key !== key) { o.key = key; o.ic.replaceChildren(key ? HUD.ico[key] || (HUD.ico[key] = make()) : make()); } };      // 자동 전투는 사람이 쉴 새 없이 바뀌니 만든 아이콘을 다시 쓴다
   icon(HUD.basic, 'b' + c.cls, () => skIcon(basicSk(c), 28)); HUD.basic.name.textContent = '평타'; HUD.basic.cost.textContent = ATK_COST; HUD.basic.lv.textContent = '';
   HUD.basic.el.classList.toggle('q', my && B.mode !== 'skill'); HUD.basic.el.setAttribute('aria-label', '평타 · 틱 ' + ATK_COST);
   for (let i = 0; i < SK_SLOT; i++) {
@@ -121,6 +121,7 @@ function hudRebuild() {
 function setW(el, key, v) { v = Math.round(v * 100); if (HUD.last[key] !== v) { HUD.last[key] = v; el.style.width = v + '%'; } }
 function setT(el, key, t) { if (HUD.last[key] !== t) { HUD.last[key] = t; el.textContent = t; } }
 function hudUpdate(dt) {
+  if (HUD.pre.length) skIcon(HUD.pre.pop());      // 스킬 아이콘은 시작할 때 한 프레임에 하나씩 미리 굽는다: 첫 전투에서 한꺼번에 구우면 멈칫한다
   if (HUD.dirty) { HUD.dirty = false; HUD.last = {}; hudRebuild(); }
   const u = hudUnit(), s = G.s; if (!u || !s) return;
   setW($('hp-fill'), 'hp', clamp(u.hp / u.maxHp, 0, 1)); setT($('hp-txt'), 'hpt', Math.ceil(Math.max(0, u.hp)) + '/' + u.maxHp);

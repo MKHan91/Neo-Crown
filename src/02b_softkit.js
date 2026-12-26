@@ -34,7 +34,10 @@ function sTone(g, col, y0, y1, lw) {      // 지금 경로를 위는 밝게·아
 }
 function sFlat(g, col, lw) { g.fillStyle = col; g.fill(); if (lw) { g.strokeStyle = ink(col); g.lineWidth = lw; g.stroke(); } }
 function sGloss(g, x, y, rx, ry, rot, a) { g.save(); g.globalAlpha = a == null ? .45 : a; g.fillStyle = '#ffffff'; sEll(g, x, y, rx, ry, rot); g.fill(); g.restore(); }
-function sGlow(g, x, y, r, col, a) { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, rgba(col, a == null ? .7 : a)); gr.addColorStop(1, rgba(col, 0)); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+function sGlow(g, x, y, r, col, a) {      // 색마다 한 번 구워 두고 늘려 쓴다: 프레임마다 그라데이션을 만들면 휴대폰에서 느리다
+  if (r <= 0) return; const s = vSpr('s' + col, 64, 64, q => { const gr = q.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, rgba(col, 1)); gr.addColorStop(1, rgba(col, 0)); q.fillStyle = gr; q.fillRect(0, 0, 64, 64); });
+  const al = g.globalAlpha; g.globalAlpha = al * (a == null ? .7 : a); g.drawImage(s, x - r, y - r, r * 2, r * 2); g.globalAlpha = al;
+}
 function sLimb(g, x0, y0, x1, y1, w, col) { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.strokeStyle = ink(col); g.lineWidth = w + .9; g.stroke(); g.strokeStyle = col; g.lineWidth = w; g.stroke(); }
 function sLine(g, p, col, w) { g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.strokeStyle = col; g.lineWidth = w; g.stroke(); }
 function sEyes(g, x, y, dx, r, col, o) {      // 반짝이는 눈 한 쌍

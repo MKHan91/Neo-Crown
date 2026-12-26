@@ -285,6 +285,7 @@ async function cloudInit() {
 
 /* ---------- 게임 시작·종료 ---------- */
 function startGame(isNew) {
+  HUD.pre = crew().flatMap(skLoad);
   while (UI.stack.length) { const M = UI.stack.pop(); M.wrap.remove(); }
   storyHide();
   G.paused = 0; $('title').hidden = true; $('hud').hidden = false; G.started = true; G.saveT = 0; W.auto = false;
@@ -418,7 +419,8 @@ function bindInput() {
 let _last = 0;
 function frame(ts) {
   requestAnimationFrame(frame);
-  const now = ts || performance.now(); let dt = _last ? (now - _last) / 1000 : 0.016; _last = now;
+  const now = ts || performance.now(); if (now - _last < (G.paused ? 60 : 10.5)) return;      // 120Hz 화면에서도 초당 60장까지만, 메뉴 뒤에 멈춰 선 장면은 16장만 그린다
+  let dt = _last ? (now - _last) / 1000 : 0.016; _last = now; if (!G.paused) quality(dt);
   if (!(dt > 0)) dt = 0.016; if (dt > 0.1) dt = 0.1;
   bannerTick(dt); R.dt = dt; R.time += dt;
   if (!G.started || !W.map) return;
@@ -430,16 +432,22 @@ function frame(ts) {
     if (!G.paused && !growCheck()) storyCheck();
   } else IN.keys = {};
   render(); hudUpdate(dt);
-  // 이 기기에서 버거우면(3초 넘게 초당 25장 아래) 해상도를 한 단계씩 낮춘다
-  if (R.cap > 1.25 && !G.paused) { R.slow = dt > 0.04 ? R.slow + dt : Math.max(0, R.slow - dt * 2); if (R.slow > 3) { R.slow = 0; R.cap = R.cap > 1.5 ? 1.5 : 1.25; resize(); } }
 }
+const QCAP = [2, 1.5, 1.25, 1], QKEY = 'neocrown_q';
+function quality(dt) {      // 1초 평균이 세 번 이어서 초당 45장 아래면 해상도를 한 단계 낮추고, 셋째 단계부터는 흩날리는 조각도 줄인다
+  if (dt > .25 || R.q >= QCAP.length - 1) { R.qn = R.qt = 0; return; }
+  R.qn++; R.qt += dt; if (R.qt < 1) return;
+  R.bad = R.qt / R.qn > 1 / 45 ? R.bad + 1 : 0; R.qn = R.qt = 0; if (R.bad > 2) { R.bad = 0; setQuality(R.q + 1); }
+}
+function setQuality(q) { R.q = q; R.cap = QCAP[q]; resize(); try { localStorage.setItem(QKEY, q); } catch (e) { } }
+
 const FONT_SRC = ['https://cdn.jsdelivr.net/npm/@fontsource/jua@6.0.0/400.css', ['16px Jua']];      // 제목용 웹 글꼴. 화면을 막지 않게 뒤늦게 붙이고, 없으면 기기 글꼴로 나온다
 let _fontAsked = false;
 function loadFont() {
   if (_fontAsked) return; _fontAsked = true;
   try {
     const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = FONT_SRC[0];
-    l.onload = () => { try { if (document.fonts && document.fonts.load) for (const f of FONT_SRC[1]) { const p = document.fonts.load(f, 'NeoCrown 전직 승리 0123456789'); if (p && p.catch) p.catch(() => { }); } } catch (e) { } };
+    l.onload = () => { try { if (document.fonts && document.fonts.load) for (const f of FONT_SRC[1]) { const p = document.fonts.load(f, 'NeoCrown 전직 승리 0123456789'); if (p && p.catch) p.catch(() => { }); } if (document.fonts) document.fonts.onloadingdone = () => _txt.clear(); } catch (e) { } };
     document.head.append(l);
   } catch (e) { }
 }
@@ -448,6 +456,8 @@ function boot(d) {
   document.documentElement.dataset.gfx = 'soft';
   try { FEEL.calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { }      // 움직임 줄이기를 켠 기기: 흔들림·멈춤·느린 화면 없이
   G.spr = buildSoftSprites();
+  try { R.q = clamp((localStorage.getItem(QKEY) | 0) - 1, 0, QCAP.length - 1); } catch (e) { }      // 지난번보다 한 단계 좋은 화질로 시작해 본다: 한때 느렸다고 내내 흐려지지 않게
+  R.cap = QCAP[R.q];
   hudInit(); resize(); bindInput();
   SAVE.local = loadLocal(); cloudInit();
   loadFont();

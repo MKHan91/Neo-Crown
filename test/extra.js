@@ -101,6 +101,14 @@ const path = require('path');
     const st = await page.evaluate(() => ({ started: G.started, title: !document.getElementById('title').hidden, saved: localStorage.getItem(SAVE_KEY) }));
     return { w, st };
   });
+  await step('slow phones: picture quality steps down only when it stays slow, and is kept', async () => {
+    const r = await page.evaluate(() => {
+      const o = {}, run = (dt, sec) => { for (let t = 0; t < sec; t += dt) quality(dt); return R.q; }, f = frame; frame = () => { };
+      setQuality(0); R.bad = R.qn = R.qt = 0; o.good = run(1 / 60, 10); o.hitch = [run(.05, 1.6), run(1 / 60, 3)]; o.slow = run(1 / 30, 4.5); o.cap = [R.cap, R.cv.width / R.w]; o.floor = run(.05, 60); o.saved = localStorage.getItem(QKEY); setQuality(0);
+      const n = _txt.size; for (let i = 0; i < 400; i++) softText(R.ctx, 't' + i, 9, 9, '#ffffff', 12); o.txt = _txt.size <= 151; _txt.clear(); frame = f; return o;
+    });
+    if (r.good || r.hitch.join() !== '0,0' || r.slow !== 1 || r.cap.join() !== '1.5,1.5' || r.floor !== 3 || r.saved !== '3' || !r.txt) throw new Error(JSON.stringify(r)); return r;
+  });
   await T.done();
 
   // ---- hot reload 복원 + 클라우드 저장 모의 ----
