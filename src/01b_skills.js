@@ -114,6 +114,7 @@ function skLoad(c) {      // 전투에 들고 나갈 다섯. c.sk 는 사람이 
   return mine ? L : L.sort((a, b) => a.tier - b.tier);
 }
 function skSlots(c) { const L = skLoad(c); return L.concat(CLASSES[c.cls].skills.filter(s => s.tier > c.tier)).slice(0, SK_SLOT); }      // 단추 다섯 칸: 모자라면 다음에 배울 것을 잠근 채로
-function tierGain(cls, tier) {      // 그 단에 오르면 얻는 것 (전직 화면과 연출에 쓴다)
-  return '새 스킬 · ' + CLASSES[cls].skills.filter(s => s.tier === tier).map(s => s.name).join(' · ') + (tier === 6 || tier === 11 ? ' · 틱 한도 +10' : '');
+function tierGain(cls, tier) {      // 그 단으로 성장하면 얻는 것
+  const m = CLASSES[cls].main.map(k => STAT_NAME[k]).join('·');
+  return '모든 능력 +1 (' + m + ' +2)\n새 스킬 · ' + CLASSES[cls].skills.filter(s => s.tier === tier).map(s => s.name).join(' · ') + (tier === 6 || tier === 11 ? ' · 틱 한도 +10' : '');
 }

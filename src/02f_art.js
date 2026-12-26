@@ -11,10 +11,11 @@ function artOf(cls, tier, who) { const k = artName(cls, tier, who); artFetch(k);
 function artReady(k) {      // 뒤늦게 온 그림: 이미 서 있는 사람과 얼굴 칸도 새 그림으로
   for (const n in _cmdSprS) if (n.startsWith(k.replace('girl', 'priest'))) delete _cmdSprS[n];
   for (const u of W.units || []) if (u.c) u.spr = cmdSprite(u.c.cls, u.c.tier, u.c.who); if (HUD.faceKey) { HUD.faceKey = null; hudDirty(); }
+  if (k === 'uni' && STY.on && STY.uni && !$('st-l').hidden) storyPic('l', rigBig(storyLook('hero', STY.ex || 'calm'), 14));
 }
 function artParty(s) { const L = []; for (const c of (s && s.cmd) || []) for (const t of [c.tier, c.tier + 1]) L.push(artName(c.cls, t, c.who)); return L; }
 function artLoad(s) {      // 첫 화면·주인공 정하기·지금 부대에 필요한 것만 먼저. 느린 연결에서는 4초만 기다린다
-  const L = CLASS_ORDER.map(k => k + 1).concat('girl1', 'pike5', 'girl8', 'inf9', artParty(s)); return Promise.race([Promise.all(L.map(artFetch)), new Promise(ok => setTimeout(ok, 4000))]);
+  const L = CLASS_ORDER.map(k => k + 1).concat('girl1', 'pike5', 'girl8', 'inf9', 'uni', artParty(s)); return Promise.race([Promise.all(L.map(artFetch)), new Promise(ok => setTimeout(ok, 4000))]);
 }
 /* 스킬마다 어울리는 몸짓(01b_skills 의 mv). slam 뛰어올라 내려치기 · spin 돌며 베기 · dash 길게 파고들기 · flurry 잇달아 찌르기 · back 물러나며 쏘기 · guard 웅크려 막기 · raise 무기를 높이 들기 · double 두 번 쏘기 · sky 하늘로 쏘기 · snipe 오래 겨누기 */
 const ART_N = Object.assign({ slam: 11, spin: 11, dash: 11, guard: 11, raise: 11, double: 11, sky: 11, snipe: 11, flurry: 11, back: 11 }, RIG_N);
@@ -73,4 +74,4 @@ function artSprite(a, wp, rider, col) {      // rigSprite 와 같은 모양이�
   };
   Object.defineProperty(sp, 'fr', { get: () => [sp.get('idle', 0)] }); return sp;
 }
-function artBig(a, res) { const b = artBox(a, 'idle'); return sprS(b[0], b[1], b[2], b[3], g => artDraw(g, a, artPose('idle', 0, a)), 1, res); }
+function artBig(a, res, k) { const b = artBox(a, k || 'idle'); return sprS(b[0], b[1], b[2], b[3], g => artDraw(g, a, Object.assign(artPose('idle', 0, a), k ? { k } : null)), 1, res); }      // k: 다른 자세나 표정 (교복 그림 uni)

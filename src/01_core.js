@@ -44,53 +44,52 @@ const ARM = { S: '검', P: '창', R: '기', A: '궁', M: '마', H: '성', N: '�
 const ARM_FULL = { S: '검병형', P: '창병형', R: '기병형', A: '궁병형', M: '마법형', H: '신성형', N: '무속성' };
 const TRI = { S: 'P', P: 'R', R: 'S' };           // key 가 value 에게 강하다
 function monExp(lv) { return 8 + lv * 5 + lv * lv * 0.3; }      // 같은 레벨 몬스터 한 마리의 경험치
-function expNeed(lv) { return Math.round(monExp(lv) * (4.5 + Math.min(7.5, lv * 0.5))); }      // 레벨업까지: 처음엔 대여섯 마리, 나중엔 열두 마리쯤(전투 서너 판)
+function expNeed(lv) { return Math.round(monExp(lv) * (4.5 + lv * .32 + lv * lv * .002)); }      // 레벨업까지 잡아야 하는 같은 레벨 몬스터: 1레벨 다섯 → 30레벨 열여섯 → 60레벨 서른 → 100레벨 쉰여섯
 
 /* ---------- 직업 ---------- */
 const CLASSES = {
   inf: {
-    name: '보병', arm: 'S', wtype: 'sword', atype: 'heavy', range: 1, mv: 15, dtype: 'phys', bm: 1.12,
+    name: '보병', arm: 'S', wtype: 'sword', otype: 'shield', main: ['str', 'vit'], atype: 'heavy', range: 1, mv: 15, dtype: 'phys', bm: 1.12,
     base: { str: 8, dex: 4, int: 2, vit: 7 }, rec: ['str', 'str', 'vit'], hpB: 70, hpL: 13, mpB: 20, mpL: 2,
     tiers: ['훈련병', '검병', '중검병', '검기사', '수호기사', '성검사', '수호대장', '검성', '여명의 검제'],
     desc: '검과 방패를 든 균형 잡힌 근접 병종. 튼튼해서 처음 하기 좋다.', tip: '창병형에 강함 · 기병형에 약함'
   },
   pike: {
-    name: '창병', arm: 'P', wtype: 'spear', atype: 'heavy', range: 2, mv: 15, dtype: 'phys', bm: 1,
+    name: '창병', arm: 'P', wtype: 'spear', otype: 'buckler', main: ['str', 'dex'], atype: 'heavy', range: 2, mv: 15, dtype: 'phys', bm: 1,
     base: { str: 8, dex: 5, int: 2, vit: 6 }, rec: ['str', 'str', 'dex'], hpB: 62, hpL: 12, mpB: 20, mpL: 2,
     tiers: ['창잡이', '장창병', '미늘창병', '창기사', '철벽기사', '용창사', '철벽대장', '창성', '여명의 창제'],
     desc: '긴 창으로 2칸 밖에서 찌르는 병종. 거리를 두고 싸운다.', tip: '기병형에 강함 · 검병형에 약함'
   },
   cav: {
-    name: '기병', arm: 'R', wtype: 'lance', atype: 'heavy', range: 1, mv: 8, dtype: 'phys', bm: 1.05,
+    name: '기병', arm: 'R', wtype: 'lance', otype: 'kite', main: ['str', 'dex'], atype: 'heavy', range: 1, mv: 8, dtype: 'phys', bm: 1.05,
     base: { str: 7, dex: 6, int: 2, vit: 6 }, rec: ['str', 'dex', 'vit'], hpB: 66, hpL: 12, mpB: 20, mpL: 2,
     tiers: ['견습 기수', '경기병', '창기병', '중기병', '철기병', '용기병', '돌격대장', '기성', '여명의 기사왕'],
     desc: '말을 타고 전장을 누비는 병종. 이동에 드는 틱이 절반이다.', tip: '검병형에 강함 · 창병형에 약함'
   },
   arc: {
-    name: '궁병', arm: 'A', wtype: 'bow', atype: 'light', range: 4, mv: 15, dtype: 'phys', bm: 1, dexAtk: true,
+    name: '궁병', arm: 'A', wtype: 'bow', otype: 'quiver', main: ['dex', 'str'], atype: 'light', range: 4, mv: 15, dtype: 'phys', bm: 1, dexAtk: true,
     base: { str: 4, dex: 9, int: 3, vit: 4 }, rec: ['dex', 'dex', 'vit'], hpB: 50, hpL: 9, mpB: 24, mpL: 3,
     tiers: ['사냥꾼', '궁병', '장궁병', '저격수', '명사수', '바람궁수', '명궁', '궁성', '여명의 신궁'],
     desc: '4칸 밖에서 활을 쏘는 병종. 민첩이 높아 턴마다 받는 틱이 많다.', tip: '비행형에 특효 · 몸이 약함'
   },
   mage: {
-    name: '마법사', arm: 'M', wtype: 'staff', atype: 'robe', range: 4, mv: 20, dtype: 'magic', bm: 1,
+    name: '마법사', arm: 'M', wtype: 'staff', otype: 'tome', main: ['int', 'dex'], atype: 'robe', range: 4, mv: 20, dtype: 'magic', bm: 1,
     base: { str: 2, dex: 4, int: 10, vit: 4 }, rec: ['int', 'int', 'vit'], hpB: 44, hpL: 8, mpB: 50, mpL: 6,
     tiers: ['견습 마법사', '마법사', '원소술사', '대마법사', '마도사', '대마도사', '현자', '대현자', '여명의 마도왕'],
     desc: '넓은 범위를 휩쓰는 마법 병종. 단단한 적도 마법에는 약하다.', tip: '마법 방어만 적용 · 몸이 약하고 걸음이 느림'
   },
   priest: {
-    name: '신관', arm: 'H', wtype: 'mace', atype: 'robe', range: 3, mv: 15, dtype: 'holy', bm: 0.9,
+    name: '신관', arm: 'H', wtype: 'mace', otype: 'scripture', main: ['int', 'vit'], atype: 'robe', range: 3, mv: 15, dtype: 'holy', bm: 0.9,
     base: { str: 3, dex: 4, int: 8, vit: 6 }, rec: ['int', 'vit', 'int'], hpB: 54, hpL: 10, mpB: 44, mpL: 5,
     tiers: ['수습 신관', '신관', '사제', '대사제', '주교', '대주교', '성자', '대성자', '여명의 사도'],
     desc: '아군을 치유하고 축복하는 병종. 언데드를 정화한다.', tip: '언데드에 특효 · 치유와 강화'
   },
 };
 const CLASS_ORDER = ['inf', 'pike', 'cav', 'arc', 'mage', 'priest'];
-const STAT_NAME = { str: '힘', dex: '민첩', int: '지력', vit: '체력' };
-/* ---------- 전직 12단 ---------- */
+const STAT_NAME = { str: '힘', dex: '민첩', int: '지력', vit: '체력' }, STAT_DO = { str: '물리 공격', dex: '치명타 · 틱 · 활 공격', int: '마법 공격 · MP', vit: 'HP · 방어' };
+/* ---------- 성장 12단 ---------- */
 const NT = 12;
 const TIER_LV = [1, 6, 16, 26, 36, 46, 56, 66, 76, 86, 96, 106];
-const TIER_FEE = [0, 200, 800, 1500, 2200, 3000, 3800, 4600, 5500, 6500, 8000, 10000];
 const TIER_COMMON = ['그랜드마스터', '레전드마스터', '챌린저기사단'];      // 10~12단은 모든 병종이 같은 이름
 for (const k in CLASSES) CLASSES[k].tiers = CLASSES[k].tiers.concat(TIER_COMMON);
 function tierForLv(lv) { let t = 1; while (t < NT && lv >= TIER_LV[t]) t++; return t; }
@@ -111,100 +110,22 @@ const ITEMS = {
 const ITEM_ORDER = ['hp1', 'hp2', 'hp3', 'mp1', 'mp2', 'fruit', 'scroll'];
 const ITEM_TICK = 20;      // 전투 중 물약 한 병에 드는 틱
 
-const GEAR_PRE = ['낡은', '철', '강철', '은빛', '백은', '미스릴', '흑요', '용린', '성광', '여명의', '전설의', '기사단의'];
-const WNOUN = { sword: '검', spear: '창', lance: '랜스', bow: '활', staff: '지팡이', mace: '홀' };
-const ANOUN = { heavy: '갑주', light: '경갑', robe: '로브' };
-const WCLS = { sword: 'inf', spear: 'pike', lance: 'cav', bow: 'arc', staff: 'mage', mace: 'priest' };
-const ACLS = { heavy: ['inf', 'pike', 'cav'], light: ['arc'], robe: ['mage', 'priest'] };
-const T_ATK = TIER_LV.map(l => Math.round(5 + l * 2.2)), T_DEF = TIER_LV.map(l => Math.round(3 + l));
-const T_PW = [60, 400, 1800, 3200, 4800, 6400, 8200, 10000, 12000, 14500, 17000, 20000], T_PA = T_PW.map(p => Math.round(p * .8 / 10) * 10);
-function gearTierFor(lv) { let t = 0; while (t < NT - 1 && lv + 3 >= TIER_LV[t + 1]) t++; return t; }
-const ACC = {
-  c_str: { name: '힘의 반지', st: { str: 8 }, price: 900, icon: 'ring', info: '힘 +8' },
-  c_dex: { name: '민첩의 반지', st: { dex: 8 }, price: 900, icon: 'ring', info: '민첩 +8' },
-  c_int: { name: '지혜의 반지', st: { int: 8 }, price: 900, icon: 'ring', info: '지력 +8' },
-  c_vit: { name: '생명의 목걸이', st: { vit: 10 }, price: 900, icon: 'amulet', info: '체력 +10' },
-  c_crit: { name: '매의 깃털', crit: 0.06, price: 2500, icon: 'feather', info: '치명타 +6%' },
-  c_tick: { name: '태엽 부적', tick: 8, price: 3500, icon: 'amulet', info: '틱 한도 +8' },
-  c_dawn: { name: '여명의 문장', st: { str: 12, dex: 12, int: 12, vit: 12 }, tick: 6, price: 30000, icon: 'amulet', info: '모든 능력 +12 · 틱 한도 +6', rare: 1 },
-};
-const MAX_PLUS = 7;
-const PLUS_RATE = [1, 0.95, 0.9, 0.8, 0.7, 0.6, 0.5];
-const _gi = {};
-function gearInfo(id) {
-  if (id in _gi) return _gi[id];
-  let g = null; const p = String(id).split('_');
-  if (p[0] === 'w' && WNOUN[p[1]] && +p[2] >= 0 && +p[2] < NT) {
-    const ty = p[1], t = +p[2], magic = (ty === 'staff' || ty === 'mace');
-    g = { id, slot: 'w', type: ty, tier: t, name: GEAR_PRE[t] + ' ' + WNOUN[ty], lv: TIER_LV[t], price: T_PW[t], cls: [WCLS[ty]], icon: 'w_' + ty };
-    if (magic) { g.matk = T_ATK[t]; g.atk = Math.round(T_ATK[t] * 0.4); } else g.atk = T_ATK[t];
-  } else if (p[0] === 'a' && ANOUN[p[1]] && +p[2] >= 0 && +p[2] < NT) {
-    const ty = p[1], t = +p[2], dm = { heavy: [1.25, 0.5], light: [1, 0.8], robe: [0.7, 1.3] }[ty];
-    g = { id, slot: 'a', type: ty, tier: t, name: GEAR_PRE[t] + ' ' + ANOUN[ty], lv: TIER_LV[t], price: T_PA[t], cls: ACLS[ty], icon: 'a_' + ty, def: Math.round(T_DEF[t] * dm[0]), mdef: Math.round(T_DEF[t] * dm[1]) };
-  } else if (ACC[id]) {
-    g = Object.assign({ id, slot: 'c', lv: 1, tier: 2 }, ACC[id]);
-  }
-  _gi[id] = g; return g;
-}
-function gearName(it) { const g = gearInfo(it.id); return g ? (g.name + (it.plus ? ' +' + it.plus : '')) : '?'; }
-function gearStat(it) {
-  const g = gearInfo(it.id); if (!g) return '';
-  const k = 1 + 0.1 * (it.plus || 0), a = [];
-  if (g.slot === 'w') { if (g.matk) a.push('마공 ' + Math.round(g.matk * k)); else a.push('공격 ' + Math.round(g.atk * k)); }
-  if (g.slot === 'a') a.push('방어 ' + Math.round(g.def * k) + ' · 마방 ' + Math.round(g.mdef * k));
-  if (g.info) a.push(g.info);
-  return a.join(' · ');
-}
-function gearWho(g) { return g.cls ? g.cls.map(c => CLASSES[c].name).join('·') : '공용'; }
-function canEquip(c, g) { return !!g && c.lv >= g.lv && (!g.cls || g.cls.includes(c.cls)); }
-function plusCost(it) { const g = gearInfo(it.id); return Math.round(g.price * 0.22 * ((it.plus || 0) + 1)) + 40; }
-
-function calcStats(c) {
-  const cl = CLASSES[c.cls];
-  const st = { str: c.st.str, dex: c.st.dex, int: c.st.int, vit: c.st.vit };
-  const tb = c.tier - 1;
-  st.str += tb * 2; st.dex += tb * 2; st.int += tb * 2; st.vit += tb * 2; st[cl.rec[0]] += tb * 4;
-  let wAtk = 0, wMatk = 0, aDef = 0, aMdef = 0, crit = 0, tick = 0;
-  for (const slot of ['w', 'a', 'c']) {
-    const it = c.eq[slot]; if (!it) continue;
-    const g = gearInfo(it.id); if (!g) continue;
-    const k = 1 + 0.1 * (it.plus || 0);
-    if (g.atk) wAtk += g.atk * k; if (g.matk) wMatk += g.matk * k;
-    if (g.def) aDef += g.def * k; if (g.mdef) aMdef += g.mdef * k;
-    if (g.st) for (const s in g.st) st[s] += g.st[s];
-    if (g.crit) crit += g.crit; if (g.tick) tick += g.tick;
-  }
-  return {
-    st,
-    atk: wAtk + (cl.dexAtk ? st.dex * 1.3 + st.str * 0.4 : st.str * 1.4 + st.dex * 0.3),
-    matk: wMatk + st.int * 1.6,
-    def: aDef + st.vit * 0.7 + st.str * 0.1,
-    mdef: aMdef + st.int * 0.5 + st.vit * 0.3,
-    maxHp: Math.round(cl.hpB + c.lv * cl.hpL + st.vit * 8),
-    maxMp: Math.round(cl.mpB + c.lv * cl.mpL + st.int * 5),
-    crit: Math.min(0.45, 0.03 + st.dex * 0.0025 + crit),
-    maxTick: 100 + (c.tier >= 6 ? 10 : 0) + (c.tier >= 11 ? 10 : 0) + Math.min(20, Math.floor(st.dex / 12)) + tick,      // 턴마다 받는 틱
-  };
-}
 function skillPower(c) { return 1 + Math.max(0, c.tier - 3) * 0.07; }
 function autoAlloc(c) {
   const rec = CLASSES[c.cls].rec;
   while (c.sp > 0) { c.st[rec[(c.ai || 0) % 3]]++; c.ai = ((c.ai || 0) + 1) % 3; c.sp--; }
 }
-function freshCmd(name, cls, lv) {
-  const cl = CLASSES[cls];
-  const c = { name, cls, lv: 1, exp: 0, sp: 0, tier: 1, ai: 0, auto: true, st: Object.assign({}, cl.base), hp: 1, mp: 1,
-    eq: { w: { id: 'w_' + cl.wtype + '_0', plus: 0 }, a: { id: 'a_' + cl.atype + '_0', plus: 0 }, c: null } };
+function freshCmd(name, cls, lv) {      // 능력 포인트는 나눠 두지 않는다. 나누는 것은 사람 몫
+  const c = { name, cls, lv: 1, exp: 0, sp: 0, tier: 1, ai: 0, auto: false, st: Object.assign({}, CLASSES[cls].base), hp: 1, mp: 1, eq: {} };
   for (let i = 1; i < lv; i++) { c.lv++; c.sp += 3; }
-  if (lv > 1) { const t = gearTierFor(lv - 3); c.eq.w.id = 'w_' + cl.wtype + '_' + t; c.eq.a.id = 'a_' + cl.atype + '_' + t; }
-  c.tier = tierForLv(c.lv);
-  autoAlloc(c);
+  c.tier = tierForLv(c.lv); const t = lv > 1 ? gearTierFor(lv - 3) : 0;
+  for (const sl of SLOTS) c.eq[sl] = sl === 'l' || sl === 'r' || (lv === 1 && /[hgb]/.test(sl)) ? null : { id: slotId(cls, sl, t), plus: 0 };
   const s = calcStats(c); c.hp = s.maxHp; c.mp = s.maxMp;
   return c;
 }
 function freshSave(name, cls) {
   return {
-    v: 2, savedAt: Date.now(), play: 0, gold: 120, inv: { hp1: 5, mp1: 2 }, gear: [], cmd: [Object.assign(freshCmd(name, cls, 1), { who: 'hero' })], active: 0, story: {},
+    v: 3, savedAt: Date.now(), play: 0, gold: 120, inv: { hp1: 5, mp1: 2 }, gear: [], cmd: [Object.assign(freshCmd(name, cls, 1), { who: 'hero' })], active: 0, story: {},
     pets: [], petActive: -1, egg: null, eggs: {}, q: { i: 0, n: 0 }, flags: {}, seen: { town: 1 }, kills: 0, map: 'town', x: 15, y: 13,
     opt: { sfx: true, bgm: true, shake: true, flash: true, fast: false }, tips: {}
   };
@@ -294,7 +215,8 @@ const MON = {
 };
 function monStats(d, lv) {      // 턴제 기준: 같은 레벨이면 대여섯 번 때려야 쓰러지고, 한 대에 앞줄 체력의 1할쯤을 깎는다
   lv = lv || d.lv;
-  let hp = (28 + lv * 31) * (d.hp || 1), atk = (15 + lv * 4.1) * (d.atk || 1);
+  const late = 1 + clamp((lv - 30) / 80, 0, 1) * .14;      // 뒤로 갈수록 주운 장비가 좋아지는 만큼 몬스터도 조금 더 세다
+  let hp = (28 + lv * 31) * late * (d.hp || 1), atk = (15 + lv * 4.1) * late * (d.atk || 1);
   if (d.elite) { hp *= 3.2; atk *= 1.2; }
   if (d.boss) { hp *= d.bossHp || 12; atk *= 1.35; }
   return {
@@ -373,7 +295,7 @@ const QUESTS = [
   { t: '촌장에게 인사', d: '해오름 마을 북쪽의 촌장 마루와 대화하기', type: 'talk', npc: 'chief', rw: { gold: 60, items: { hp1: 5 } } },
   { t: '초원 정리', d: '동쪽 문 너머 이슬 초원에서 몬스터 처치', type: 'kill', zone: 'meadow', n: 6, rw: { gold: 150, items: { hp1: 5 }, egg: 'ember' } },
   { t: '알 품기', d: '메뉴 ▸ 펫에서 알을 품고 전투로 부화시키기', type: 'pet', rw: { gold: 120, items: { mp1: 3 } } },
-  { t: '첫 전직', d: '레벨 6이 되면 교관 한울에게서 전직', type: 'tier', n: 2, rw: { gold: 400, items: { hp1: 5, mp1: 3 } } },
+  { t: '첫 성장', d: '레벨 6이 되면 모습이 바뀌며 2단으로 성장합니다', type: 'tier', n: 2, rw: { gold: 400, items: { hp1: 5, mp1: 3 } } },
   { t: '숲의 비명', d: '초원 동쪽 속삭임 숲에서 들려온 소리 따라가기', type: 'recruit', n: 3, rw: { gold: 200, items: { hp2: 3 } } },
   { t: '숲의 위협', d: '초원 동쪽 속삭임 숲에서 몬스터 처치', type: 'kill', zone: 'forest', n: 15, rw: { gold: 700, items: { hp2: 5, fruit: 1 } } },
   { t: '족장 토벌', d: '시나리오 「숲의 족장」 클리어 (마을 게시판)', type: 'scn', id: 's1', rw: { gold: 800, items: { hp2: 5 } } },
@@ -383,9 +305,9 @@ const QUESTS = [
   { t: '늪의 군주', d: '시나리오 「늪의 군주」 클리어', type: 'scn', id: 's3', rw: { gold: 6000, items: { hp3: 5, fruit: 2 } } },
   { t: '성채 진입', d: '습지 동쪽 검은 성채에서 몬스터 처치', type: 'kill', zone: 'citadel', n: 30, rw: { gold: 9000, items: { hp3: 8, mp2: 8 } } },
   { t: '새벽을 되찾아라', d: '시나리오 「칠흑의 군주」 클리어', type: 'scn', id: 's4', rw: { gold: 20000 } },
-  { t: '그랜드마스터', d: '레벨 86이 되면 교관 한울에게서 10단 전직', type: 'tier', n: 10, rw: { gold: 20000, items: { hp3: 10, mp2: 10 } } },
+  { t: '그랜드마스터', d: '레벨 86에 10단으로 성장하기', type: 'tier', n: 10, rw: { gold: 20000, items: { hp3: 10, mp2: 10 } } },
   { t: '심연의 회랑', d: '검은 성채 북동쪽 문 너머 심연의 회랑에서 몬스터 처치', type: 'kill', zone: 'abyss', n: 40, rw: { gold: 30000, items: { hp3: 10, fruit: 3 } } },
-  { t: '챌린저기사단', d: '레벨 106이 되면 교관 한울에게서 12단 전직', type: 'tier', n: 12, rw: { gold: 100000 } },
+  { t: '챌린저기사단', d: '레벨 106에 12단으로 성장하기', type: 'tier', n: 12, rw: { gold: 100000 } },
 ];
 
 /* ---------- 펫 ---------- */

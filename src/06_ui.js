@@ -9,6 +9,15 @@ function iconEl(spr, scale) {
 }
 function unitPic(sp, px) { const f = sp.get('idle', 0), k = px / sp.h, el = iconEl(f, 2); el.style.width = f.w * k + 'px'; el.style.height = f.h * k + 'px'; el.style.margin = (sp.h - f.ay) * k + 'px 0 ' + (f.ay - f.h) * k + 'px'; return el; }      // 여백이 아니라 인물 키를 px에 맞춘다
 function gearIcon(g) { return iconEl(G.spr.icon[g.icon] || G.spr.icon.ring, 2); }
+function gearLabel(it) { return h('span', { class: 'q' + (it.q | 0) }, gearName(it)); }      // 희귀도 색 이름
+function gearDesc(it) { const o = gearOps(it); return h('span', null, gearStat(it), o ? h('span', { class: 'q1' }, h('br'), o) : null); }
+function powTag(d) { return h('span', { class: d > 0 ? 'good' : (d < 0 ? 'bad' : 'muted') }, '전투력 ' + (d > 0 ? '▲ ' + d : (d < 0 ? '▼ ' + -d : '그대로'))); }
+function cmdChips(M) {
+  const s = G.s; if (UI.sel >= s.cmd.length) UI.sel = 0; if (s.cmd.length < 2) return null;
+  const box = h('div', { class: 'cmds' }, s.cmd.map((cm, k) => h('button', { class: 'cmd-chip' + (k === UI.sel ? ' on' : '') + (cm.sp ? ' pt' : ''), onclick: () => { UI.sel = k; M.refresh(); sfx('ui'); } }, faceCanvas(cm, 32), h('span', null, cm.name, h('small', null, 'Lv.' + cm.lv + ' ' + tierName(cm))))));
+  requestAnimationFrame(() => { const on = box.children[UI.sel]; if (on) box.scrollLeft = on.offsetLeft - box.offsetLeft - 40; });      // 고른 사람이 화면 밖에 있지 않게
+  return box;
+}
 function faceCanvas(c, css) {
   const spec = cmdSprite(c.cls, c.tier, c.who), sp = spec.fr[0], cv = mkCanvas(96, 96), g = cv.getContext('2d');
   const f = spec.face, r = f[2] * 1.1; g.drawImage(sp.c, (sp.ax + f[0] - r) * SK, (sp.ay + f[1] - .8 - r) * SK, r * 2 * SK, r * 2 * SK, 0, 0, 96, 96);
@@ -60,7 +69,7 @@ function hudRebuild() {
   $('me-name').textContent = c.name; $('me-lv').textContent = 'Lv.' + c.lv + ' ' + tierName(c);
   const fk = c.cls + c.tier + c.who; if (HUD.faceKey !== fk) { HUD.faceKey = fk; $('me-face').replaceChildren(faceCanvas(c)); }
   $('exp-fill').style.width = (c.lv >= MAXLV ? 100 : Math.floor(c.exp / expNeed(c.lv) * 100)) + '%';
-  $('gold').textContent = fmt(s.gold) + ' G';
+  $('gold').textContent = fmt(s.gold) + ' G'; $('btn-menu').classList.toggle('pt', s.cmd.some(x => x.sp > 0));
   $('zone').textContent = W.map ? W.map.name + (W.map.def.lv ? ' · Lv.' + W.map.def.lv : '') : '';
   const q = curQuest();
   $('quest').textContent = q ? ('▶ ' + q.t + (q.type === 'kill' ? ' ' + Math.min(s.q.n, q.n) + '/' + q.n : '')) : '▶ 모든 퀘스트 완료';
@@ -209,26 +218,24 @@ function tabCmd(M) {
   const s = G.s; if (UI.sel >= s.cmd.length) UI.sel = 0;
   const i = UI.sel, c = s.cmd[i], cl = CLASSES[c.cls], st = calcStats(c), frag = h('div', null);
   const unit = W.units.find(v => v.kind === 'cmd' && v.ci === i && !v.dead), hp = unit ? Math.ceil(unit.hp) : c.hp, mp = unit ? Math.floor(unit.mp) : c.mp;
-  if (s.cmd.length > 1) frag.append(h('div', { class: 'cmds' }, s.cmd.map((cm, k) => h('button', { class: 'cmd-chip' + (k === i ? ' on' : ''), onclick: () => { UI.sel = k; M.refresh(); sfx('ui'); } },
-    faceCanvas(cm, 32), h('span', null, cm.name, h('small', null, 'Lv.' + cm.lv + ' ' + tierName(cm)))))));
+  const chips = cmdChips(M); if (chips) frag.append(chips);
   frag.append(h('div', { class: 'hero' }, h('div', { class: 'pic' }, unitPic(cmdSprite(c.cls, c.tier, c.who), 60)), h('div', null,
     h('div', null, h('b', null, c.name), ' ', h('span', { class: 'tag' }, cl.name + ' · ' + ARM_FULL[cl.arm])),
     h('div', { class: 'small muted' }, 'Lv.' + c.lv + ' ' + cl.tiers[c.tier - 1] + (c.lv >= MAXLV ? ' · 최고 레벨' : ' · 다음 레벨까지 ' + fmt(expNeed(c.lv) - c.exp))),
     h('div', { class: 'mbar' }, h('i', { style: 'width:' + (c.lv >= MAXLV ? 100 : Math.floor(c.exp / expNeed(c.lv) * 100)) + '%' })),
-    h('div', { class: 'small', style: 'margin-top:4px' }, cl.tip))));
+    h('div', { class: 'small', style: 'margin-top:4px' }, cl.tip, h('br'), c.tier < NT ? '레벨 ' + TIER_LV[c.tier] + '에 성장 ▶ ' + cl.tiers[c.tier] : '더 오를 곳이 없는 경지'))));
+  const cell = sl => { const it = c.eq[sl]; return h('button', { class: 'eq' + (it ? ' b' + (it.q | 0) : ''), 'aria-label': slotName(c.cls, sl) + ' ' + (it ? gearName(it) : '비어 있음'), onclick: () => equipPicker(i, sl, M) }, h('i', null, it ? gearIcon(gearInfo(it.id)) : h('span', { class: 'muted' }, '+')), h('span', null, h('small', null, slotName(c.cls, sl)), it ? gearLabel(it) : h('span', { class: 'muted' }, '비어 있음'))); };
+  frag.append(h('h3', null, '장비 · 전투력 ' + fmt(cmdPower(c))), h('div', { class: 'doll' }, h('div', null, ['h', 'w', 'g', 'l'].map(cell)), h('div', null, ['a', 'o', 'b', 'r'].map(cell))));
+  frag.append(h('div', { class: 'm-foot', style: 'justify-content:flex-start;margin-top:8px' }, h('button', { class: 'btn sm', disabled: !s.gear.length, onclick: () => { const n = wearBest(c); uiLog(n ? c.name + ': 더 좋은 장비 ' + n + '개로 갈아입었습니다.' : '가방에 더 좋은 장비가 없습니다.', n ? 'good' : 'tip'); afterCmdChange(M); } }, '가방에서 가장 좋은 것으로')));
   frag.append(h('h3', null, '능력치'), h('div', { class: 'stats' }, [['HP', hp + ' / ' + st.maxHp], ['MP', mp + ' / ' + st.maxMp], ['공격', Math.round(st.atk)], ['마법 공격', Math.round(st.matk)], ['방어', Math.round(st.def)], ['마법 방어', Math.round(st.mdef)], ['치명타', Math.round(st.crit * 100) + '%'], ['턴당 틱', st.maxTick], ['이동', '한 칸에 틱 ' + cl.mv]]
     .map(([k, v]) => h('div', null, h('span', null, k), h('b', null, v)))));
-  frag.append(h('h3', null, '능력 분배 · 남은 포인트 ' + c.sp));
-  frag.append(h('div', { class: 'alloc' }, ['str', 'dex', 'int', 'vit'].map(k => h('div', null, h('span', null, STAT_NAME[k] + ' ', h('b', null, st.st[k])),
-    h('button', { class: 'btn sm', disabled: c.sp <= 0, 'aria-label': STAT_NAME[k] + ' 올리기', onclick: () => { if (c.sp > 0) { c.st[k]++; c.sp--; afterCmdChange(M); } } }, '+1')))));
+  frag.append(h('h3', null, '능력 분배 · 남은 포인트 ', h('span', { class: c.sp ? 'pts' : 'muted' }, String(c.sp))));
+  const add = (k, n) => { n = Math.min(n, c.sp); if (n > 0) { c.st[k] += n; c.sp -= n; afterCmdChange(M); } };
+  frag.append(h('div', { class: 'alloc' }, ['str', 'dex', 'int', 'vit'].map(k => h('div', null, h('span', null, STAT_NAME[k] + ' ', h('b', null, st.st[k]), cl.main.includes(k) ? h('em', null, '직업 능력') : null, h('small', null, STAT_DO[k])),
+    [1, 5].map(n => h('button', { class: 'btn sm', disabled: c.sp <= 0, 'aria-label': STAT_NAME[k] + ' ' + n + ' 올리기', onclick: () => add(k, n) }, '+' + n))))));
   frag.append(h('div', { class: 'm-foot', style: 'justify-content:flex-start;margin-top:8px' },
-    h('button', { class: 'btn sm', disabled: c.sp <= 0, onclick: () => { autoAlloc(c); afterCmdChange(M); } }, '추천대로 분배'),
-    h('button', { class: 'btn sm', onclick: () => { c.auto = !c.auto; if (c.auto) autoAlloc(c); afterCmdChange(M); } }, '레벨업 자동 분배: ' + (c.auto ? '켬' : '끔'))));
-  frag.append(h('h3', null, '장비'));
-  for (const [slot, label] of [['w', '무기'], ['a', '방어구'], ['c', '장신구']]) {
-    const it = c.eq[slot], g = it ? gearInfo(it.id) : null;
-    frag.append(rowEl(g ? gearIcon(g) : null, label + ' · ' + (it ? gearName(it) : '없음'), it ? gearStat(it) : '장착한 것이 없습니다', h('button', { class: 'btn sm', onclick: () => equipPicker(i, slot, M) }, '변경')));
-  }
+    h('button', { class: 'btn sm', disabled: c.sp <= 0, onclick: () => { autoAlloc(c); afterCmdChange(M); } }, '남은 것 추천대로'),
+    h('button', { class: 'btn sm', onclick: () => { c.auto = !c.auto; if (c.auto) autoAlloc(c); afterCmdChange(M); } }, '레벨업 때 자동 분배: ' + (c.auto ? '켬' : '끔'))));
   const L = skLoad(c), all = cl.skills.slice().sort((a, b) => a.tier - b.tier);
   frag.append(h('h3', null, '스킬 · 전투에는 다섯까지'));
   if (c.sk) frag.append(h('div', { class: 'm-foot', style: 'justify-content:flex-start' }, h('button', { class: 'btn sm', disabled: B.on, onclick: () => { delete c.sk; afterCmdChange(M); } }, '추천대로 장착')));
@@ -250,24 +257,21 @@ function skillPicker(ci, sk, M) {      // 고른 스킬을 몇 번 단추에 둘
   });
 }
 function equipPicker(ci, slot, M) {
-  const s = G.s, c = s.cmd[ci];
+  const s = G.s, c = s.cmd[ci], nm = slotName(c.cls, slot), done = () => { refreshCmdUnits(); G.dirty = true; closeModal(); M.refresh(); sfx('ui'); };
   openModal({
-    title: { w: '무기', a: '방어구', c: '장신구' }[slot] + ' 변경', cls: 'small', body: () => {
-      const frag = h('div', null), cur = c.eq[slot];
-      frag.append(h('p', { class: 'small muted' }, c.name + ' · 지금: ' + (cur ? gearName(cur) + ' (' + gearStat(cur) + ')' : '없음')));
-      const list = s.gear.map((it, idx) => ({ it, idx, g: gearInfo(it.id) })).filter(o => o.g && o.g.slot === slot);
-      if (!list.length) frag.append(h('p', null, '가방에 바꿔 낄 장비가 없습니다. 대장장이에게서 사거나 몬스터에게서 얻을 수 있습니다.'));
-      list.forEach(o => {
-        const ok = canEquip(c, o.g);
-        frag.append(rowEl(gearIcon(o.g), gearName(o.it), gearStat(o.it) + ' · ' + gearWho(o.g) + ' · Lv.' + o.g.lv,
-          h('button', { class: 'btn sm gold', disabled: !ok, onclick: () => { s.gear.splice(o.idx, 1); if (cur) s.gear.push(cur); c.eq[slot] = o.it; refreshCmdUnits(); G.dirty = true; closeModal(); M.refresh(); } }, ok ? '장착' : '착용 불가')));
-      });
-      if (cur && slot === 'c') frag.append(h('div', { class: 'm-foot' }, h('button', { class: 'btn sm', onclick: () => { s.gear.push(cur); c.eq[slot] = null; refreshCmdUnits(); G.dirty = true; closeModal(); M.refresh(); } }, '해제')));
+    title: nm + ' 바꾸기', cls: 'small', body: () => {
+      const frag = h('div', null), cur = c.eq[slot], p0 = cmdPower(c);
+      frag.append(cur ? rowEl(gearIcon(gearInfo(cur.id)), h('span', null, h('span', { class: 'muted small' }, '지금 '), gearLabel(cur)), gearDesc(cur), slot === 'w' ? null : h('button', { class: 'btn sm', onclick: () => { s.gear.push(cur); c.eq[slot] = null; done(); } }, '벗기')) : h('p', { class: 'small muted' }, c.name + '의 ' + nm + ' 칸이 비어 있습니다.'));
+      const all = s.gear.map((it, idx) => ({ it, idx, g: gearInfo(it.id) })).filter(o => o.g && fits(slot, o.g)), list = all.filter(o => !o.g.cls || o.g.cls.includes(c.cls)).map(o => Object.assign(o, { d: powerWith(c, slot, o.it) - p0 })).sort((a, b) => b.d - a.d);
+      frag.append(h('h3', null, '가방에 있는 ' + nm + ' ' + list.length + '개'));
+      if (!list.length) frag.append(h('p', { class: 'small' }, '바꿔 낄 것이 없습니다. 마을 대장장이에게서 사거나 몬스터에게서 얻을 수 있습니다.'));
+      list.forEach(o => { const ok = canEquip(c, o.g); frag.append(rowEl(gearIcon(o.g), gearLabel(o.it), h('span', null, gearDesc(o.it), h('br'), ok ? powTag(o.d) : h('span', { class: 'bad' }, 'Lv.' + o.g.lv + '부터')), h('button', { class: 'btn sm gold', disabled: !ok, onclick: () => { putOn(c, slot, o.idx); done(); } }, '장착'))); });
+      if (all.length > list.length) frag.append(h('p', { class: 'small muted' }, josa(CLASSES[c.cls].name, '이', '가') + ' 쓸 수 없는 ' + (all.length - list.length) + '개는 가렸습니다.'));
       return frag;
     }
   });
 }
-function sellPrice(it) { const g = gearInfo(it.id); return Math.round(g.price * 0.35 * (1 + 0.2 * (it.plus || 0))); }
+function bagSorted() { return G.s.gear.slice().sort((a, b) => (b.q | 0) - (a.q | 0) || gearInfo(b.id).tier - gearInfo(a.id).tier); }
 function tabBag(M) {
   const s = G.s, frag = h('div', null);
   frag.append(h('p', null, h('b', { class: 'gold' }, fmt(s.gold) + ' G'), h('span', { class: 'muted small' }, ' · 물약은 가장 지친 지휘관에게 씁니다. 저절로 낫지는 않으니 여관도 들르세요')));
@@ -278,9 +282,9 @@ function tabBag(M) {
     frag.append(rowEl(iconEl(G.spr.icon[it.icon], 2), it.name + ' ×' + n, it.desc, h('button', { class: 'btn sm', onclick: () => { if (id === 'scroll') { closeModal(); useItem(id); } else { useItem(id); W.units.forEach(syncCmd); M.refresh(); } } }, '사용')));
   }
   if (!any) frag.append(h('p', { class: 'muted' }, '소모품이 없습니다.'));
-  frag.append(h('h3', null, '남는 장비 ' + s.gear.length + '개'));
+  frag.append(h('h3', null, '남는 장비 ' + s.gear.length + '/' + BAG));
   if (!s.gear.length) frag.append(h('p', { class: 'muted' }, '남는 장비가 없습니다. 장착은 지휘관 탭, 판매는 마을 상점에서 합니다.'));
-  s.gear.forEach(it => { const g = gearInfo(it.id); if (g) frag.append(rowEl(gearIcon(g), gearName(it), gearStat(it) + ' · ' + gearWho(g) + ' · Lv.' + g.lv, h('span', { class: 'ds' }, fmt(sellPrice(it)) + 'G'))); });
+  bagSorted().forEach(it => { const g = gearInfo(it.id); frag.append(rowEl(gearIcon(g), gearLabel(it), h('span', null, gearDesc(it), h('br'), gearWho(g) + ' · Lv.' + g.lv), h('span', { class: 'ds' }, fmt(sellPrice(it)) + 'G'))); });
   return frag;
 }
 function petEffect(p) {
@@ -332,7 +336,7 @@ function tabQuest() {
 }
 function helpBlock() {
   return h('div', null,
-    h('div', { class: 'keys' }, [['필드', '빈 땅 = 이동 · 몬스터 = 다가가 전투 · 사람 = 대화'], ['내 차례', '지휘관을 고르고 파란 칸 = 이동 · 적 = 공격'], ['스킬', '아래 단추를 누르고 대상을 누른다 (자기·주변 스킬은 한 번 더)'], ['턴 종료', '할 일이 끝나면 저절로 넘어간다(화면을 누르면 더 기다린다). 붉은 칸은 다음 적 턴에 터진다'], ['방향키·WASD', '한 칸씩 이동'], ['스킬 고르기', '메뉴 → 지휘관에서 배운 스킬 가운데 다섯을 골라 장착한다'], ['1~5', '스킬'], ['Q E', '빨간 물약 · 파란 물약 (전투 중 틱 20)'], ['Tab', '다음 지휘관'], ['Enter', '턴 종료'], ['Z · X', '이동 되돌리기 · 대기'], ['F', '자동'], ['M · Esc', '메뉴 열기 · 닫기']]
+    h('div', { class: 'keys' }, [['필드', '빈 땅 = 이동 · 몬스터 = 다가가 전투 · 사람 = 대화'], ['내 차례', '지휘관을 고르고 파란 칸 = 이동 · 적 = 공격'], ['스킬', '아래 단추를 누르고 대상을 누른다 (자기·주변 스킬은 한 번 더)'], ['턴 종료', '할 일이 끝나면 저절로 넘어간다(화면을 누르면 더 기다린다). 붉은 칸은 다음 적 턴에 터진다'], ['방향키·WASD', '한 칸씩 이동'], ['성장', '레벨 6, 16, 26…에 닿으면 저절로 모습이 바뀌고 새 스킬을 배운다. 직업을 바꾸는 전직만 교관을 찾아간다'], ['메뉴 ▶ 지휘관', '능력 포인트를 나누고(남아 있으면 메뉴에 붉은 점), 장비 여덟 칸과 스킬 다섯 칸을 고른다'], ['장비', '무기부터 신발, 왼팔·오른팔 장신구까지. 마법·희귀·전설 장비는 몬스터가 떨어뜨린다'], ['1~5', '스킬'], ['Q E', '빨간 물약 · 파란 물약 (전투 중 틱 20)'], ['Tab', '다음 지휘관'], ['Enter', '턴 종료'], ['Z · X', '이동 되돌리기 · 대기'], ['F', '자동'], ['M · Esc', '메뉴 열기 · 닫기']]
       .flatMap(([k, v]) => [h('kbd', null, k), h('span', { class: 'small' }, v)])),
     h('div', { class: 'note small' }, h('b', null, '틱 '), '지휘관마다 턴마다 틱 100쯤을 받아 나눠 씁니다. 이동은 한 칸에 15(기병 8, 마법사 20), 공격은 40, 스킬은 그보다 많이 듭니다.'),
     h('div', { class: 'tri' }, h('b', null, '검'), '▶', h('b', null, '창'), '▶', h('b', null, '기'), '▶', h('b', null, '검')),
@@ -378,53 +382,50 @@ function buyItem(id, n) {
   const s = G.s, cost = ITEMS[id].price * n; if (s.gold < cost) { uiDeny('골드가 부족합니다'); return false; }
   s.gold -= cost; s.inv[id] = (s.inv[id] || 0) + n; G.dirty = true; hudDirty(); sfx('coin'); return true;
 }
-function buyGear(id, equip) {
+function buyGear(id, c, slot) {      // slot 을 주면 그 자리에 바로 입는다
   const s = G.s, g = gearInfo(id); if (s.gold < g.price) { uiDeny('골드가 부족합니다'); return false; }
   s.gold -= g.price; const it = { id, plus: 0 };
-  if (equip) { const old = equip.eq[g.slot]; equip.eq[g.slot] = it; if (old) s.gear.push(old); refreshCmdUnits(); uiLog(equip.name + ': ' + g.name + ' 장착', 'item'); }
+  if (slot) { const old = c.eq[slot]; c.eq[slot] = it; if (old) s.gear.push(old); refreshCmdUnits(); uiLog(c.name + ': ' + g.name + ' 장착', 'item'); }
   else { s.gear.push(it); uiLog(g.name + ' 구매 · 메뉴 ▶ 지휘관에서 장착하세요.', 'item'); }
   G.dirty = true; hudDirty(); sfx('coin'); return true;
 }
-function equipTarget(g) {      // 이 장비로 바꾸면 좋아지는 지휘관
-  let best = null, bt = 99;
-  for (const c of G.s.cmd) { if (!canEquip(c, g)) continue; const cur = c.eq[g.slot], ct = cur ? (gearInfo(cur.id).slot === 'c' ? 99 : gearInfo(cur.id).tier) : -1; if (g.slot === 'c' ? !cur : ct < g.tier) { if (ct < bt) { bt = ct; best = c; } } }
-  return best;
+const armFor = c => powerWith(c, 'l', null) >= powerWith(c, 'r', null) ? 'l' : 'r';      // 새 팔 장신구는 덜 아쉬운 팔에
+function gearRow(id, c, slot, M) {      // 진열된 장비 한 줄. 지금 낀 것과 견줘 보여 준다
+  const s = G.s, g = gearInfo(id), ok = canEquip(c, g), d = powerWith(c, slot, { id, plus: 0 }) - cmdPower(c), poor = s.gold < g.price;
+  return rowEl(gearIcon(g), g.name, h('span', null, gearStat({ id }), h('br'), ok ? powTag(d) : h('span', { class: 'bad' }, 'Lv.' + g.lv + '부터'), ' · ' + fmt(g.price) + 'G'), [
+    ok && d > 0 ? h('button', { class: 'btn sm gold', disabled: poor, onclick: () => { if (buyGear(id, c, slot)) M.refresh(); } }, '사서 장착') : null,
+    h('button', { class: 'btn sm', disabled: poor, onclick: () => { if (buyGear(id, c)) M.refresh(); } }, '구매')]);
 }
 function shopBuy(M, list) {
   const s = G.s, frag = h('div', null, goldLine());
-  for (const e of list) {
-    if (e.item) {
-      const it = ITEMS[e.item];
-      frag.append(rowEl(iconEl(G.spr.icon[it.icon], 2), [it.name + ' ', h('span', { class: 'muted small' }, '보유 ' + (s.inv[e.item] || 0))], it.desc + ' · ' + it.price + 'G', [
-        h('button', { class: 'btn sm', disabled: s.gold < it.price, onclick: () => { if (buyItem(e.item, 1)) M.refresh(); } }, '1개'),
-        h('button', { class: 'btn sm', disabled: s.gold < it.price * 10, onclick: () => { if (buyItem(e.item, 10)) M.refresh(); } }, '10개')]));
-    } else {
-      const g = gearInfo(e.gear), it = { id: e.gear, plus: 0 }, tg = equipTarget(g), lvOk = s.cmd.some(c => canEquip(c, g));
-      frag.append(rowEl(gearIcon(g), g.name, gearStat(it) + ' · ' + gearWho(g) + ' · Lv.' + g.lv + ' · ' + fmt(g.price) + 'G', [
-        tg ? h('button', { class: 'btn sm gold', disabled: s.gold < g.price, onclick: () => { if (buyGear(e.gear, tg)) M.refresh(); } }, tg.name + ' 장착') : null,
-        h('button', { class: 'btn sm', disabled: s.gold < g.price, onclick: () => { if (buyGear(e.gear, null)) M.refresh(); } }, lvOk ? '구매' : '구매(레벨 부족)')]));
-    }
+  for (const id of list) {
+    const it = ITEMS[id];
+    frag.append(rowEl(iconEl(G.spr.icon[it.icon], 2), [it.name + ' ', h('span', { class: 'muted small' }, '보유 ' + (s.inv[id] || 0))], it.desc + ' · ' + it.price + 'G',
+      [1, 10].map(n => h('button', { class: 'btn sm', disabled: s.gold < it.price * n, onclick: () => { if (buyItem(id, n)) M.refresh(); } }, n + '개'))));
   }
   return frag;
 }
 function shopSell(M) {
-  const s = G.s, frag = h('div', null, goldLine());
+  const s = G.s, frag = h('div', null, goldLine()), sell = L => { L.forEach(it => { s.gold += sellPrice(it); s.gear.splice(s.gear.indexOf(it), 1); }); G.dirty = true; hudDirty(); sfx('coin'); M.refresh(); };
   if (!s.gear.length) frag.append(h('p', { class: 'muted' }, '팔 장비가 없습니다.'));
-  s.gear.forEach((it, idx) => { const g = gearInfo(it.id); if (g) frag.append(rowEl(gearIcon(g), gearName(it), gearStat(it) + ' · ' + gearWho(g), h('button', { class: 'btn sm', onclick: () => { s.gold += sellPrice(it); s.gear.splice(idx, 1); G.dirty = true; hudDirty(); sfx('coin'); M.refresh(); } }, fmt(sellPrice(it)) + 'G 판매'))); });
+  else frag.append(h('div', { class: 'm-foot', style: 'justify-content:flex-start;margin:0 0 6px' }, [0, 1].map(q => { const L = s.gear.filter(it => (it.q | 0) <= q && !it.plus); return h('button', { class: 'btn sm', disabled: !L.length, onclick: () => uiConfirm('한꺼번에 팔기', RARITY[q] + (q ? ' 등급까지' : ' 등급') + ' 장비 ' + L.length + '개를 ' + fmt(L.reduce((a, it) => a + sellPrice(it), 0)) + 'G에 팝니다. 강화한 것과 낀 것은 팔지 않습니다.', '판다', () => sell(L)) }, RARITY[q] + (q ? '까지' : '') + ' 모두 팔기 ' + L.length); })));
+  bagSorted().forEach(it => { const g = gearInfo(it.id); frag.append(rowEl(gearIcon(g), gearLabel(it), h('span', null, gearDesc(it), h('br'), gearWho(g) + ' · Lv.' + g.lv), h('button', { class: 'btn sm', onclick: () => sell([it]) }, fmt(sellPrice(it)) + 'G 판매'))); });
   return frag;
 }
 function npcShop() {
-  const list = ITEM_ORDER.map(id => ({ item: id })).concat(['c_str', 'c_dex', 'c_int', 'c_vit', 'c_crit', 'c_tick'].map(id => ({ gear: id })));
-  openModal({ title: NPCS.shop.name, tabs: [{ id: 'buy', label: '구매' }, { id: 'sell', label: '장비 판매' }], tab: 'buy', body: M => M.o.tab === 'buy' ? shopBuy(M, list) : shopSell(M) });
+  openModal({ title: NPCS.shop.name, tabs: [{ id: 'buy', label: '물약·도구' }, { id: 'acc', label: '특별한 장신구' }, { id: 'sell', label: '장비 판매' }], tab: 'buy', body: M => {
+    if (M.o.tab === 'buy') return shopBuy(M, ITEM_ORDER); if (M.o.tab === 'sell') return shopSell(M);
+    const chips = cmdChips(M), c = G.s.cmd[UI.sel];
+    return h('div', null, goldLine(), chips, h('p', { class: 'small muted' }, '직업을 가리지 않는 팔 장신구입니다. 왼팔과 오른팔에 하나씩 낍니다.'), ['c_crit', 'c_tick'].map(id => gearRow(id, c, armFor(c), M)));
+  } });
 }
 function smithPlus(M) {
-  const s = G.s, frag = h('div', null, goldLine(), h('p', { class: 'small muted' }, '강화 한 단계마다 성능이 10% 오릅니다. 실패해도 장비는 그대로입니다. (최대 +' + MAX_PLUS + ')'));
-  const items = [];
-  s.cmd.forEach(c => { for (const sl of ['w', 'a']) if (c.eq[sl]) items.push({ it: c.eq[sl], who: c.name }); });
-  s.gear.forEach(it => { const g = gearInfo(it.id); if (g && g.slot !== 'c') items.push({ it, who: '가방' }); });
+  const s = G.s, frag = h('div', null, goldLine(), h('p', { class: 'small muted' }, '장착한 장비를 강화합니다. 한 단계마다 기본 성능이 10% 오르고, 실패해도 장비는 그대로입니다. (최대 +' + MAX_PLUS + ')'));
+  const chips = cmdChips(M), c = s.cmd[UI.sel]; if (chips) frag.append(chips);
+  const items = SLOTS.filter(sl => c.eq[sl] && gearInfo(c.eq[sl].id).type !== 'one').map(sl => ({ it: c.eq[sl], who: slotName(c.cls, sl) }));
   items.forEach(o => {
     const it = o.it, g = gearInfo(it.id), p = it.plus || 0, max = p >= MAX_PLUS, cost = max ? 0 : plusCost(it);
-    frag.append(rowEl(gearIcon(g), [gearName(it) + ' ', h('span', { class: 'muted small' }, o.who)], max ? '더 강화할 수 없습니다' : gearStat(it) + ' · 성공률 ' + Math.round(PLUS_RATE[p] * 100) + '%',
+    frag.append(rowEl(gearIcon(g), [gearLabel(it), ' ', h('span', { class: 'muted small' }, o.who)], max ? '더 강화할 수 없습니다' : gearStat(it) + ' · 성공률 ' + Math.round(PLUS_RATE[p] * 100) + '%',
       h('button', { class: 'btn sm', disabled: max || s.gold < cost, onclick: () => {
         if (max || s.gold < cost) return; s.gold -= cost;
         if (Math.random() < PLUS_RATE[p]) { it.plus = p + 1; sfx('level'); uiLog(gearName(it) + ' 강화 성공!', 'good'); } else { sfx('deny'); uiLog('강화 실패… 장비는 무사합니다.', 'bad'); }
@@ -435,21 +436,29 @@ function smithPlus(M) {
 }
 function npcSmith() {
   openModal({
-    title: NPCS.smith.name, tabs: [{ id: 'w', label: '무기' }, { id: 'a', label: '방어구' }, { id: 'plus', label: '강화' }, { id: 'sell', label: '판매' }], tab: 'w', body: M => {
-      const t = M.o.tab; if (t === 'plus') return smithPlus(M); if (t === 'sell') return shopSell(M);
-      const types = [];      // 병종별로, 지금 레벨에 맞는 등급과 그 다음 등급까지 네 가지를 진열한다
-      for (const c of G.s.cmd) { const ty = t === 'w' ? CLASSES[c.cls].wtype : CLASSES[c.cls].atype, e = types.find(o => o.ty === ty); if (e) e.lv = Math.max(e.lv, c.lv); else types.push({ ty, lv: c.lv }); }
-      const list = [];
-      for (const o of types) { let top = 0; while (top < NT - 1 && o.lv >= TIER_LV[top + 1]) top++; const hi = Math.min(NT - 1, top + 1), lo = Math.max(0, hi - 3); for (let tier = hi; tier >= lo; tier--) list.push({ gear: t + '_' + o.ty + '_' + tier }); }
-      const frag = shopBuy(M, list);
-      frag.append(h('p', { class: 'small muted', style: 'margin-top:8px' }, '우리 부대 병종의 장비를, 지금 레벨에 맞는 등급 위주로 진열합니다. 전직 레벨에 닿을 때마다 윗 등급이 들어옵니다.'));
+    title: NPCS.smith.name, tabs: [{ id: 'buy', label: '장비 구매' }, { id: 'plus', label: '강화' }, { id: 'sell', label: '판매' }], tab: 'buy', body: M => {
+      if (M.o.tab === 'plus') return smithPlus(M); if (M.o.tab === 'sell') return shopSell(M);
+      const chips = cmdChips(M), c = G.s.cmd[UI.sel], frag = h('div', null, goldLine(), chips, h('p', { class: 'small muted' }, josa(CLASSES[c.cls].name, '이', '가') + ' 쓰는 장비만 보여 드립니다. 마법·희귀·전설 장비는 몬스터에게서만 나옵니다.'));
+      let top = 0; while (top < NT - 1 && c.lv >= TIER_LV[top + 1]) top++;      // 지금 레벨에 맞는 등급과 그 다음 등급
+      for (const sl of ['w', 'o', 'h', 'a', 'g', 'b']) { frag.append(h('h3', null, slotName(c.cls, sl))); for (const t of [top, top + 1]) if (t < NT) frag.append(gearRow(slotId(c.cls, sl, t), c, sl, M)); }
+      frag.append(h('h3', null, '팔 장신구 (왼팔·오른팔에 하나씩)')); for (const k of ['str', 'dex', 'int', 'vit']) frag.append(gearRow('c_' + k + '_' + top, c, armFor(c), M));
       return frag;
     }
   });
 }
+function growCheck() {      // 손이 빈 순간마다: 레벨이 찬 지휘관은 그 자리에서 성장한다. 교관을 찾아갈 필요가 없다
+  if (EVO.on || EVO.wait) return true; if (B.on || W.mode === 'scn' || STY.on || UI.stack.length || !W.ctrl) return false;
+  const i = G.s.cmd.findIndex(c => c.tier < tierForLv(c.lv)); if (i >= 0) doTierUp(i); return i >= 0;
+}
+function changeClass(i, cls) {      // 전직: 레벨과 단은 그대로, 능력 포인트는 돌려받고 장비는 같은 급의 새 직업 것으로
+  const s = G.s, c = s.cmd[i], old = c.cls; c.cls = cls; c.st = Object.assign({}, CLASSES[cls].base); c.sp = (c.lv - 1) * 3; c.ai = 0; c.auto = false; delete c.sk;
+  for (const sl of SLOTS) c.eq[sl] = reclassGear(c.eq[sl], cls) || null;
+  const st = calcStats(c); c.hp = st.maxHp; c.mp = st.maxMp; const u = W.units.find(v => v.kind === 'cmd' && v.ci === i && !v.dead); if (u) { applyCmdStats(u); u.hp = u.maxHp; u.mp = u.maxMp; }
+  hudDirty(); G.dirty = true; saveGame(); evoStart(c, c.tier, false, old);
+}
 function doTierUp(i) {
-  const s = G.s, c = s.cmd[i]; if (B.on || c.tier >= NT || c.lv < TIER_LV[c.tier] || s.gold < TIER_FEE[c.tier]) return;
-  s.gold -= TIER_FEE[c.tier]; c.tier++;
+  const c = G.s.cmd[i]; if (B.on || c.tier >= tierForLv(c.lv)) return;
+  c.tier++;
   const st = calcStats(c); c.hp = st.maxHp; c.mp = st.maxMp;
   const u = W.units.find(v => v.kind === 'cmd' && v.ci === i && !v.dead);
   if (u) { applyCmdStats(u); u.hp = u.maxHp; u.mp = u.maxMp; fx('levelup', u.x, u.y, { dur: 1, u }); }
@@ -457,7 +466,7 @@ function doTierUp(i) {
   const nw = CLASSES[c.cls].skills.filter(k => k.tier === c.tier && !skLoad(c).includes(k)); if (nw.length) uiLog(nw.map(k => k.name).join(', ') + ' 습득! 메뉴의 지휘관 화면에서 장착할 수 있습니다.', 'gold');
   evoStart(c, c.tier - 1);
 }
-/* ---------- 전직 연출: 빛이 모여들고 → 번쩍 → 새 모습 ---------- */
+/* ---------- 성장·전직 연출: 빛이 모여들고 → 번쩍 → 새 모습 ---------- */
 const EVO = { on: false, t: 0, raf: 0, last: 0, g: null, w: 0, h: 0, dpr: 1, A: null, B: null, parts: [], sparks: [], swapped: false, canClose: false, closing: false, calm: false, col: '#ffd23f', u: 6, up: 10 };
 const EVO_T1 = 1.15;      // 빛을 모으는 시간(초)
 function evoSprite(c0, tier, res) {
@@ -469,22 +478,22 @@ function evoSize() {
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   EVO.w = w; EVO.h = h; EVO.dpr = dpr; EVO.g = cv.getContext('2d');
 }
-function evoStart(c, oldTier, late) {
-  const miss = late ? [] : [oldTier, c.tier].map(t => artName(c.cls, t, c.who)).filter(k => ART_META[k] && !(ART[k] && ART[k].ok));      // 느린 연결: 새 모습이 올 때까지 2초까지만 기다렸다가 튼다
-  if (miss.length) { Promise.race([Promise.all(miss.map(artFetch)), new Promise(ok => setTimeout(ok, 2000))]).then(() => { if (G.s && G.s.cmd.includes(c)) evoStart(c, oldTier, true); }); return; }
+function evoStart(c, oldTier, late, oldCls) {      // oldCls 를 주면 직업이 바뀌는 연출
+  const was = oldCls || c.cls, miss = late ? [] : [artName(was, oldTier, c.who), artName(c.cls, c.tier, c.who)].filter(k => ART_META[k] && !(ART[k] && ART[k].ok));      // 느린 연결: 새 모습이 올 때까지 2초까지만 기다렸다가 튼다
+  if (miss.length) { Promise.race([Promise.all(miss.map(artFetch)), new Promise(ok => setTimeout(ok, 2000))]).then(() => { EVO.wait = false; if (G.s && G.s.cmd.includes(c)) evoStart(c, oldTier, true, oldCls); }); EVO.wait = true; return; }
   const el = $('evo'), cl = CLASSES[c.cls], pix = false, rider = !!cmdLook(c.cls, c.tier).rider;
   if (EVO.on) evoEnd();
   el.hidden = false; el.className = ''; evoSize();
   const m = Math.min(EVO.w, EVO.h), r = Math.random;
   const fit = Math.min(EVO.w * .62, EVO.h * (EVO.h < 480 ? .4 : .44));      // 가운데 그림이 차지할 높이
   EVO.u = pix ? Math.max(3, Math.round(fit / 30)) : clamp(fit / 38, 3.2, 13); EVO.up = (pix ? 9 : 11.5) + (rider ? 4 : 0);
-  EVO.A = evoSprite(c, oldTier, EVO.u * EVO.dpr); EVO.B = evoSprite(c, c.tier, EVO.u * EVO.dpr);
+  EVO.A = evoSprite({ cls: was, who: c.who }, oldTier, EVO.u * EVO.dpr); EVO.B = evoSprite(c, c.tier, EVO.u * EVO.dpr);
   EVO.col = cmdLook(c.cls, c.tier).cloth || '#ffd23f';
   EVO.calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);      // 움직임 줄이기를 켠 사람에게는 번쩍임 없이 결과만
   EVO.parts = []; EVO.sparks = [];
   for (let i = 0; i < 48; i++) EVO.parts.push({ a: r() * 6.283, r: m * (.4 + r() * .34), t0: r() * .78, dur: .32 + r() * .3, sw: (r() - .5) * 1.3, s: 2 + r() * 3.4, c: r() < .5 ? '#fff7c2' : (r() < .5 ? '#ffd23f' : '#ffffff') });
-  $('evo-name').textContent = c.name; $('evo-from').textContent = cl.tiers[oldTier - 1]; $('evo-to').textContent = cl.tiers[c.tier - 1];
-  $('evo-gain').textContent = tierGain(c.cls, c.tier); $('evo-step').textContent = c.tier + '단';
+  $('evo-name').textContent = c.name; $('evo-from').textContent = CLASSES[was].tiers[oldTier - 1]; $('evo-title').textContent = oldCls ? '전직!' : '성장!'; $('evo-to').textContent = cl.tiers[c.tier - 1];
+  $('evo-gain').textContent = oldCls ? CLASSES[was].name + ' ▶ ' + cl.name + '\n능력 포인트 ' + c.sp + '점을 다시 나눌 수 있습니다' : tierGain(c.cls, c.tier); $('evo-step').textContent = c.tier + '단';
   EVO.on = true; EVO.t = EVO.calm ? EVO_T1 + .55 : 0; EVO.last = 0; EVO.swapped = false; EVO.canClose = false; EVO.closing = false; G.paused++;
   if (!EVO.calm) sfx('evo1');
   EVO.raf = requestAnimationFrame(evoFrame);
@@ -555,14 +564,13 @@ function evoEnd() {
   if (!EVO.on) return;
   EVO.on = false; cancelAnimationFrame(EVO.raf); const el = $('evo'); el.hidden = true; el.className = ''; EVO.A = EVO.B = null; EVO.parts = []; EVO.sparks = []; G.paused = Math.max(0, G.paused - 1);
 }
-function trTier(M) {
-  const s = G.s, frag = h('div', null, goldLine(), h('p', { class: 'small muted' }, '전직은 열두 단입니다. 레벨 6, 16, 26 … 106에 한 단씩 오르며, 단마다 모습이 바뀌고 능력이 오릅니다.'));
-  s.cmd.forEach((c, i) => {
-    const cl = CLASSES[c.cls], max = c.tier >= NT, need = max ? 0 : TIER_LV[c.tier], fee = max ? 0 : TIER_FEE[c.tier], ok = !max && c.lv >= need && s.gold >= fee;
-    frag.append(rowEl(faceCanvas(c, 32), c.name + ' · ' + c.tier + '단 ' + cl.tiers[c.tier - 1] + (max ? '' : ' ▶ ' + cl.tiers[c.tier]),
-      max ? '더 오를 곳이 없는 경지입니다' : (c.lv >= need ? '전직 가능' : '레벨 ' + need + ' 필요 (지금 ' + c.lv + ')') + ' · ' + fmt(fee) + 'G · ' + tierGain(c.cls, c.tier + 1),
-      h('button', { class: 'btn sm gold', disabled: !ok, onclick: () => { doTierUp(i); M.refresh(); } }, '전직')));
-  });
+function trClass(M) {      // 전직: 직업 자체를 바꾼다
+  const s = G.s, chips = cmdChips(M), c = s.cmd[UI.sel], frag = h('div', null, goldLine(), chips), cl = CLASSES[c.cls], fee = 300 + c.lv * 80;
+  if (CAST[c.who]) { frag.append(h('p', null, josa(c.name, '은', '는') + ' 지금의 길을 스스로 고른 사람입니다. 다른 직업으로 바꿀 수 없습니다.')); return frag; }
+  if (!CLASSES[UI.cc] || UI.cc === c.cls) UI.cc = CLASS_ORDER.find(k => k !== c.cls); const to = UI.cc;
+  frag.append(h('p', { class: 'small muted' }, '직업을 바꿉니다. 레벨과 단은 그대로이고, 능력 포인트는 모두 돌려받아 새로 나눕니다. 장비는 같은 급의 새 직업 것으로 바꿔 드립니다. 모습이 자라는 성장은 레벨만 되면 저절로 일어납니다.'),
+    classCards(to, k => { if (k === c.cls) { uiDeny('지금 직업입니다'); return; } UI.cc = k; M.refresh(); }), classNote(to),
+    h('div', { class: 'm-foot' }, h('button', { class: 'btn gold', disabled: s.gold < fee, onclick: () => uiConfirm('전직', c.name + '의 직업을 ' + cl.name + '에서 ' + josa(CLASSES[to].name, '으로', '로') + ' 바꿉니다. (' + fmt(fee) + 'G)', '전직한다', () => { if (s.gold < fee) return; s.gold -= fee; while (UI.stack.length) closeModal(); changeClass(UI.sel, to); }) }, s.gold < fee ? '골드 부족 (' + fmt(fee) + 'G)' : cl.name + ' ▶ ' + CLASSES[to].name + ' 전직 (' + fmt(fee) + 'G)')));
   return frag;
 }
 function classCards(sel, onSel) {
@@ -575,7 +583,7 @@ function classCards(sel, onSel) {
 function classNote(k) {
   const cl = CLASSES[k];
   return h('div', { class: 'note' }, h('b', null, cl.name), ' ', h('span', { class: 'tag' }, ARM_FULL[cl.arm]), h('span', { class: 'tag' }, '사거리 ' + cl.range + '칸'),
-    h('div', null, cl.desc), h('div', { class: 'small gold' }, cl.tip), h('div', { class: 'small muted' }, '스킬: ' + cl.skills.map(sk => sk.name).join(' · ')));
+    h('div', null, cl.desc), h('div', { class: 'small gold' }, cl.tip + ' · 직업 능력 ' + cl.main.map(k => STAT_NAME[k]).join('·')), h('div', { class: 'small muted' }, '장비: ' + [NOUN.w[cl.wtype], NOUN.o[cl.otype]].concat(['h', 'a', 'g', 'b'].map(k => NOUN[k][cl.atype])).join(' · ')), h('div', { class: 'small muted' }, '스킬: ' + cl.skills.map(sk => sk.name).join(' · ')));
 }
 function trRecruit(M) {
   const s = G.s, n = s.cmd.length, frag = h('div', null, goldLine());
@@ -591,7 +599,7 @@ function trRecruit(M) {
     if (!ok) return;
     const nm = (st.name || '').trim().slice(0, 8) || ('부관 ' + cl.name), lv = Math.max(1, main.lv - 2);
     s.gold -= fee; s.cmd.push(freshCmd(nm, st.cls, lv)); UI.rec = null;
-    uiBanner('부지휘관 영입', nm + ' · ' + cl.name + ' Lv.' + lv); sfx('level'); hudDirty(); G.dirty = true; questCheck(); saveGame(); M.refresh();
+    uiBanner('부지휘관 영입', nm + ' · ' + cl.name + ' Lv.' + lv); if (lv > 1) uiLog(nm + '의 능력 포인트 ' + (lv - 1) * 3 + '점을 메뉴 ▶ 지휘관에서 나눠 주세요.', 'gold'); sfx('level'); hudDirty(); G.dirty = true; questCheck(); saveGame(); M.refresh();
   } }, ok ? '영입한다 (' + fmt(fee) + 'G)' : (main.lv < needLv ? '레벨 ' + needLv + ' 필요' : '골드 부족'))));
   return frag;
 }
@@ -605,7 +613,7 @@ function trReset(M) {
   return frag;
 }
 function npcTrainer() {
-  openModal({ title: NPCS.trainer.name, tabs: [{ id: 'tier', label: '전직' }, { id: 'rec', label: '영입' }, { id: 'reset', label: '능력 재분배' }], tab: 'tier', body: M => ({ tier: trTier, rec: trRecruit, reset: trReset }[M.o.tab])(M) });
+  openModal({ title: NPCS.trainer.name, tabs: [{ id: 'cls', label: '전직' }, { id: 'rec', label: '영입' }, { id: 'reset', label: '능력 재분배' }], tab: 'cls', body: M => ({ cls: trClass, rec: trRecruit, reset: trReset }[M.o.tab])(M) });
 }
 function npcPet() {
   openModal({
@@ -658,13 +666,13 @@ function uiScnPrompt(id, blocked) {
       h('div', { class: 'm-foot' }, h('button', { class: 'btn', onclick: () => closeModal() }, '돌아간다'), h('button', { class: 'btn gold', id: 'btn-sortie', onclick: () => { closeModal(); startScenario(id); } }, '출전한다')))
   });
 }
-function uiScnResult(win, sn, first, gold, exp) {
+function uiScnResult(win, sn, first, gold, exp, got) {
   const sc = sn.sc;
   openModal({
     title: win ? '승리!' : '패배…', cls: 'small', noClose: true, body: () => h('div', null,
       h('p', null, win ? josa(MON[sc.boss].name, '을', '를') + ' 쓰러뜨렸습니다.' : '부대가 전멸했습니다. 장비를 갖추고 레벨을 올려 다시 도전하세요.'),
       win ? h('div', { class: 'note' }, h('div', { class: 'gold' }, '골드 +' + fmt(gold) + ' · 전원 경험치 +' + fmt(exp)),
-        (first && sc.reward.gear) ? h('div', null, '획득: ' + gearInfo(sc.reward.gear).name) : null,
+        h('div', null, '획득: ', got.map((it, k) => [k ? ', ' : '', gearLabel(it)])),
         first ? h('div', { class: 'good' }, sc.open) : h('div', { class: 'small muted' }, '재도전 보상(30%)입니다.')) : null,
       h('div', { class: 'm-foot' }, h('button', { class: 'btn gold', id: 'btn-scn-ok', onclick: () => { closeModal(); leaveScenario(); } }, '마을로 돌아간다')))
   });

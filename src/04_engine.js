@@ -338,18 +338,21 @@ function onLevelUp(c, st0) {      // 회복은 없다: 늘어난 한도만큼만
   const u = W.units.find(x => x.kind === 'cmd' && x.c === c && !x.dead), st = calcStats(c);
   if (u) { applyCmdStats(u); u.hp += st.maxHp - st0.maxHp; u.mp += st.maxMp - st0.maxMp; fx('levelup', u.x, u.y, { dur: 1.0, u }); floatText(u.x, u.y - 1.3, 'LEVEL UP!', 'lv', 0, { pop: 1 }); }
   else if (c.hp > 0) { c.hp += st.maxHp - st0.maxHp; c.mp += st.maxMp - st0.maxMp; }
-  uiLog(c.name + ' 레벨 ' + c.lv + ' 달성!', 'good'); sfx('level'); hudDirty();
-  if (c.tier < NT && c.lv === TIER_LV[c.tier]) uiLog(c.name + ' 전직 가능! 마을의 교관 한울을 찾아가세요.', 'gold');
+  uiLog(c.name + ' 레벨 ' + c.lv + ' 달성!' + (c.sp ? ' 능력 포인트 ' + c.sp + '점이 남아 있습니다.' : ''), 'good'); sfx('level'); hudDirty();
+  if (c.tier < tierForLv(c.lv) && B.on) uiLog(c.name + ', 전투가 끝나면 성장합니다!', 'gold');
   const s = G.s;
   if (c === s.cmd[0] && s.cmd.length < 4 && c.lv === RECRUIT_LV[s.cmd.length]) uiLog('새 부지휘관을 영입할 수 있습니다. 교관 한울에게 가 보세요.', 'gold');
   G.dirty = true;
 }
 function addGold(n) { G.s.gold += n; if (B.on && B.sum) B.sum.gold += n; hudDirty(); }
 function addItem(id, n, quiet) { G.s.inv[id] = (G.s.inv[id] || 0) + n; if (B.on && B.sum) B.sum.items.push(ITEMS[id].name + (n > 1 ? ' ×' + n : '')); else if (!quiet) uiLog(ITEMS[id].name + (n > 1 ? ' ×' + n : '') + ' 획득', 'item'); hudDirty(); }
-function addGear(id, quiet) {
-  const g = gearInfo(id); if (!g) return; G.s.gear.push({ id, plus: 0 });
-  if (B.on && B.sum) B.sum.items.push(g.name); else if (!quiet) uiLog('장비 획득: ' + g.name, 'gold');
-  if (G.s.gear.length > 60) { const it = G.s.gear.shift(); G.s.gold += Math.round(gearInfo(it.id).price * 0.35); }
+const BAG = 80;
+function addGear(it, quiet) {
+  const s = G.s, g = gearInfo(it.id); if (!g) return; s.gear.push(it); const nm = gearName(it) + (it.q ? ' [' + RARITY[it.q] + ']' : '');
+  if (B.on && B.sum) B.sum.items.push(nm); else if (!quiet) uiLog('장비 획득: ' + nm, 'gold');
+  if (s.gear.length > BAG) {      // 가방이 넘치면 가장 값싼 것부터 판다
+    let k = 0; s.gear.forEach((x, i) => { if (sellPrice(x) < sellPrice(s.gear[k])) k = i; }); const x = s.gear.splice(k, 1)[0]; s.gold += sellPrice(x); uiLog('가방이 가득 차 ' + josa(gearName(x), '을', '를') + ' 팔았습니다.', 'tip');
+  }
 }
 function dropLoot(m) {
   const s = G.s, d = m.d, lv = m.lv, el = !!d.elite;
@@ -357,13 +360,11 @@ function dropLoot(m) {
   addGold(gold); floatText(m.x, m.y - 0.15, '+' + gold + 'G', 'gold', 0, { t: -0.32 });
   if (chance(el ? 1 : 0.13)) addItem(lv < 14 ? 'hp1' : (lv < 40 ? (chance(.6) ? 'hp2' : 'hp1') : (chance(.5) ? 'hp3' : 'hp2')), el ? 3 : 1);
   if (chance(el ? 0.7 : 0.06)) addItem(lv < 30 ? 'mp1' : 'mp2', el ? 2 : 1);
-  if (chance(el ? 1 : 0.05)) {
-    const tier = Math.min(NT - 1, gearTierFor(lv) + ((el && chance(.5)) ? 1 : 0));
-    const cls = chance(.75) ? pick(s.cmd).cls : pick(CLASS_ORDER), cl = CLASSES[cls];
-    addGear(chance(.5) ? 'w_' + cl.wtype + '_' + tier : 'a_' + cl.atype + '_' + tier);
+  for (let k = 0; k < 2; k++) if (chance([el ? 1 : .11, el ? .5 : 0][k])) {      // 네 번에 세 번은 우리 부대가 쓰는 것
+    const it = dropGear(lv, el ? 1 : 0, chance(.75) ? pick(s.cmd).cls : pick(CLASS_ORDER)); addGear(it);
+    if (it.q >= 2) { floatText(m.x, m.y - .7, RARITY[it.q] + '!', it.q === 3 ? 'lv' : 'gold', 0, { t: -.2, pop: 1 }); fx('smite', m.x, m.y, { dur: it.q === 3 ? 1 : .6 }); sfx('quest'); }
   }
   if (chance(el ? 0.12 : 0.004)) { const k = pick(PET_ORDER); s.eggs[k] = (s.eggs[k] || 0) + 1; uiLog(PETS[k].egg + '을 주웠다!', 'gold'); }
-  if (chance(el ? 0.3 : 0.006)) addGear(pick(['c_str', 'c_dex', 'c_int', 'c_vit']));
   if (chance(0.01)) addItem('fruit', 1);
 }
 function petKill() {
@@ -828,11 +829,11 @@ function scnEnd(win) {
       const gold = Math.round(rw.gold * k), exp = Math.round(expNeed(sn.sc.rec) * (rw.expK || 1) * k);
       W.units.forEach(syncCmd);
       s.gold += gold; s.cmd.forEach(c => { c.hp = Math.max(c.hp, 1); addExp(c, exp); });
-      if (first && rw.gear) addGear(rw.gear, true);
+      const got = [dropGear(sn.sc.rec, first ? 2 : 1, pick(s.cmd).cls)]; if (first && rw.gear) got.push({ id: rw.gear, plus: 0 }); got.forEach(it => addGear(it, true));      // 보스 전리품
       s.flags[sn.id] = 1; questCheck();
-      uiScnResult(true, sn, first, gold, exp);
+      uiScnResult(true, sn, first, gold, exp, got);
     });
-  } else addTimer(1.3, () => uiScnResult(false, sn, false, 0, 0));
+  } else addTimer(1.3, () => uiScnResult(false, sn, false, 0, 0, []));
 }
 function leaveScenario() {
   const s = G.s;

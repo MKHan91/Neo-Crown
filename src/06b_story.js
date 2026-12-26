@@ -312,10 +312,10 @@ function storyText(t) {
 }
 function storyLook(who, ex) {      // 대화할 때는 투구를 벗고 말에서 내린다
   const s = G.s, c = who === 'hero' ? s.cmd[0] : s.cmd.find(x => x.who === who); let o;
-  if (who === 'hero' && STY.uni) o = Object.assign({ hero: 1, uniform: 1, cloth: '#33406a', trim: '#2a3558', legs: '#5a6078', boots: '#2a2630', head: [] }, WHO_LOOK.hero);
+  if (who === 'hero' && STY.uni) o = Object.assign({ art: ART.uni && ART.uni.ok ? ART.uni : null, artK: ex, hero: 1, uniform: 1, cloth: '#33406a', trim: '#2a3558', legs: '#5a6078', boots: '#2a2630', head: [] }, WHO_LOOK.hero);
   else if (CAST[who] || who === 'hero') { o = cmdLook(c ? c.cls : CAST[who].cls(s.cmd[0]), c ? c.tier : s.cmd[0].tier, who); o.head = o.head.filter(k => !['helm', 'crest', 'hood', 'hat', 'hatgem', 'mitre'].includes(k)); if (o.rider) { o.rider = 0; o.weapon = 'spear'; } }
   else o = Object.assign({}, SNPC[who]);
-  o.expr = ex; return o;
+  if (who === 'hero') STY.ex = ex; o.expr = ex; return o;
 }
 function storyPic(side, sp) {
   const cv = $('st-' + side), k = Math.min(cv.width / sp.w, cv.height / sp.h), g = cv.getContext('2d');

@@ -177,22 +177,24 @@ const SAVE = { local: null, cloud: null, ref: null, ready: false, blocked: false
 function oldGearId(id) { const p = String(id).split('_'); if ((p[0] === 'w' || p[0] === 'a') && p.length === 3) p[2] = [0, 1, 1, 2, 2][+p[2]] || 0; return p.join('_'); }      // 예전 5단 장비 → 12단 체계
 function migrate(s) {
   if (!s || typeof s !== 'object' || !Array.isArray(s.cmd)) return null;
-  const d = freshSave('지휘관', 'inf'), old = (s.v | 0) < 2;
+  const d = freshSave('지휘관', 'inf'), old = (s.v | 0) < 2, two = (s.v | 0) < 3;      // two: 장비가 세 칸이고 성장을 교관에게서 하던 때
   if (old) { s.map = 'town'; s.x = d.x; s.y = d.y; s.tips = {}; }
   for (const k in d) if (s[k] === undefined || s[k] === null && k !== 'egg') s[k] = d[k];
   s.cmd = s.cmd.filter(c => c && CLASSES[c.cls]).slice(0, 4); if (!s.cmd.length) return null;
   for (const c of s.cmd) {
     c.name = String(c.name || '지휘관').slice(0, 8); c.lv = clamp(c.lv | 0, 1, MAXLV); c.tier = Math.min(clamp(c.tier | 0, 1, NT), tierForLv(c.lv));
-    c.exp = Math.max(0, +c.exp || 0); c.sp = Math.max(0, c.sp | 0); c.ai = (c.ai | 0) % 3; if (c.auto === undefined) c.auto = true;
+    c.exp = Math.max(0, +c.exp || 0); c.sp = Math.max(0, c.sp | 0); c.ai = (c.ai | 0) % 3; c.auto = !two && !!c.auto;
     if (!c.st || typeof c.st !== 'object') c.st = Object.assign({}, CLASSES[c.cls].base);
     for (const k of ['str', 'dex', 'int', 'vit']) c.st[k] = Math.max(1, c.st[k] | 0);
-    if (!c.eq || typeof c.eq !== 'object') c.eq = { w: null, a: null, c: null };
+    if (!c.eq || typeof c.eq !== 'object') c.eq = {};
     if (old) for (const sl of ['w', 'a']) { const it = c.eq[sl]; if (it && it.id) it.id = oldGearId(it.id); }
-    for (const sl of ['w', 'a', 'c']) { const it = c.eq[sl]; c.eq[sl] = (it && gearInfo(it.id)) ? { id: it.id, plus: clamp(it.plus | 0, 0, MAX_PLUS) } : null; }
+    if (two) c.eq.l = c.eq.c;
+    c.eq = Object.fromEntries(SLOTS.map(sl => { const it = normGear(c.eq[sl]); return [sl, it && fits(sl, gearInfo(it.id)) ? it : null]; }));
+    if (two) { const t = gearInfo((c.eq.a || c.eq.w || { id: 'a_heavy_0' }).id).tier; for (const sl of ['w', 'o', 'h', 'a', 'g', 'b']) if (!c.eq[sl]) c.eq[sl] = { id: slotId(c.cls, sl, sl === 'w' ? 0 : t), plus: 0 }; }      // 새로 생긴 칸은 입던 갑옷과 같은 등급으로 채워 준다
     c.hp = Math.max(0, +c.hp || 0); c.mp = Math.max(0, +c.mp || 0);
   }
   if (old && Array.isArray(s.gear)) for (const it of s.gear) if (it && it.id) it.id = oldGearId(it.id);
-  s.gear = (Array.isArray(s.gear) ? s.gear : []).filter(it => it && gearInfo(it.id)).map(it => ({ id: it.id, plus: clamp(it.plus | 0, 0, MAX_PLUS) }));
+  s.gear = (Array.isArray(s.gear) ? s.gear : []).map(normGear).filter(Boolean);
   s.pets = (Array.isArray(s.pets) ? s.pets : []).filter(p => p && PETS[p.kind]).map(p => ({ kind: p.kind, lv: clamp(p.lv | 0, 1, PET_MAXLV), exp: Math.max(0, p.exp | 0) }));
   s.petActive = s.pets.length ? clamp(s.petActive | 0, -1, s.pets.length - 1) : -1;
   if (s.egg && !PETS[s.egg.kind]) s.egg = null;
@@ -202,7 +204,7 @@ function migrate(s) {
   s.cmd[0].who = 'hero';
   for (const k of ['opt', 'tips', 'flags', 'seen', 'inv', 'eggs', 'story']) if (!s[k] || typeof s[k] !== 'object') s[k] = d[k];
   for (const k in d.opt) if (s.opt[k] === undefined) s.opt[k] = d.opt[k];
-  s.v = 2;
+  s.v = 3;
   return s;
 }
 function serialize() {
@@ -419,7 +421,7 @@ function frame(ts) {
     for (let i = 0, n = (G.speed || 1) * ((B.on || W.auto) && G.s.opt.fast ? 2 : 1); i < n; i++) worldUpdate(dt);
     G.s.play += dt; G.saveT += dt;
     if (G.saveT > 20) { G.saveT = 0; if (G.dirty) saveGame(); else cloudPush(false); }
-    if (!G.paused) storyCheck();
+    if (!G.paused && !growCheck()) storyCheck();
   } else IN.keys = {};
   render(); hudUpdate(dt);
   // 이 기기에서 버거우면(3초 넘게 초당 25장 아래) 해상도를 한 단계씩 낮춘다

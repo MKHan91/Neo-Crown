@@ -7,23 +7,25 @@ const CLS = process.argv[2] || 'inf', MAXT = +(process.argv[3] || 30000), REAL =
     G.s = freshSave('봇', cls); G.s.tips = { battle: 1, srpg: 1, auto: 1 }; W.units = []; startGame(false);
     while (UI.stack.length) closeModal();
     storyJoin('girl'); questEvent('talk', 'chief');
-    window.BOT = { t: 0, defeats: 0, log: [], lastLv: 1, scnTries: {}, lvTime: {}, lvBattle: {}, turns: 0, bt: 0, spent: 0, pots: 0, lvGold: {} };
+    window.BOT = { drops: 0, bought: 0, t: 0, defeats: 0, log: [], lastLv: 1, scnTries: {}, lvTime: {}, lvBattle: {}, turns: 0, bt: 0, spent: 0, pots: 0, lvGold: {} };
     const F = () => G.s.flags;
     const zoneFor = lv => lv < 12 ? 'meadow' : (lv < 31 || !F().s1) ? 'forest' : (lv < 51 || !F().s2) ? 'mine' : (lv < 69 || !F().s3) ? 'marsh' : (lv < 89 || !F().s4) ? 'citadel' : 'abyss';
     const potFor = lv => lv < 14 ? 'hp1' : lv < 40 ? 'hp2' : 'hp3';
+    window.botGrow = () => { G.s.cmd.forEach((c, i) => { autoAlloc(c); while (c.tier < tierForLv(c.lv) && !B.on) { doTierUp(i); if (EVO.on) evoEnd(); } }); };
     window.botTown = () => {
       const s = G.s; W.units.forEach(syncCmd); if (W.map.id !== 'town') enterMap('town');
       const cost = s.gold < 100 ? 0 : Math.min(s.cmd.reduce((a, c) => a + c.lv, 0) * 4, s.gold); s.gold -= cost;
       s.cmd.forEach(c => { const st = calcStats(c); c.hp = st.maxHp; c.mp = st.maxMp; }); W.units.forEach(u => { if (u.kind === 'cmd') { u.hp = u.maxHp; u.mp = u.maxMp; } });
       const g0 = s.gold; if (s.seen.forest) storyJoin('kai');
-      s.cmd.forEach((c, i) => { while (c.tier < NT && c.lv >= TIER_LV[c.tier] && s.gold >= TIER_FEE[c.tier]) { doTierUp(i); if (EVO.on) evoEnd(); } });
+      botGrow();
       const order = ['priest', 'arc', 'mage', 'cav', 'pike', 'inf'];
-      while (s.cmd.length < 4 && s.cmd[0].lv >= RECRUIT_LV[s.cmd.length] && s.gold >= RECRUIT_FEE[s.cmd.length] + 100) { const k = order.find(o => !s.cmd.some(c => c.cls === o)); s.gold -= RECRUIT_FEE[s.cmd.length]; s.cmd.push(freshCmd('부관' + s.cmd.length, k, Math.max(1, s.cmd[0].lv - 2))); }
-      // 가방에 주운 더 좋은 장비가 있으면 끼고, 없으면 산다
-      for (const c of s.cmd) for (const slot of ['w', 'a']) {
-        const cl = CLASSES[c.cls]; let cur = gearInfo(c.eq[slot].id);
-        s.gear.forEach((it, idx) => { const g = gearInfo(it.id); if (g && g.slot === slot && canEquip(c, g) && g.tier > cur.tier) { const old = c.eq[slot]; c.eq[slot] = it; s.gear[idx] = old; cur = g; } });
-        for (let t = NT - 1; t > cur.tier; t--) { const id = slot + '_' + (slot === 'w' ? cl.wtype : cl.atype) + '_' + t, g = gearInfo(id); if (c.lv >= g.lv && s.gold >= g.price + 300) { s.gold -= g.price; c.eq[slot] = { id, plus: 0 }; break; } }
+      while (s.cmd.length < 4 && s.cmd[0].lv >= RECRUIT_LV[s.cmd.length] && s.gold >= RECRUIT_FEE[s.cmd.length] + 100) { const k = order.find(o => !s.cmd.some(c => c.cls === o)); s.gold -= RECRUIT_FEE[s.cmd.length]; s.cmd.push(freshCmd('부관' + s.cmd.length, k, Math.max(1, s.cmd[0].lv - 2))); botGrow(); }
+      // 주운 것 가운데 좋은 것을 끼고, 남는 것은 팔고, 돈이 되는 대로 값에 견줘 가장 이득인 칸부터 산다
+      s.cmd.forEach(wearBest); BOT.drops += s.gear.length; for (const it of s.gear.splice(0)) s.gold += sellPrice(it);
+      for (let n = 0; n < 40; n++) {
+        let best = null; for (const c of s.cmd) { const p0 = cmdPower(c); let t = 0; while (t < NT - 1 && c.lv >= TIER_LV[t + 1]) t++;
+          for (const sl of SLOTS) for (const id of /[lr]/.test(sl) ? ['str', 'dex', 'int', 'vit'].map(k => 'c_' + k + '_' + t) : [slotId(c.cls, sl, t)]) { const g = gearInfo(id), d = powerWith(c, sl, { id, plus: 0 }) - p0; if (d > 0 && s.gold >= g.price + 300 && (!best || d / g.price > best.v)) best = { v: d / g.price, c, sl, id, price: g.price }; } }
+        if (!best) break; s.gold -= best.price; best.c.eq[best.sl] = { id: best.id, plus: 0 }; BOT.bought++;
       }
       const pid = potFor(s.cmd[0].lv), want = 20; while ((s.inv[pid] || 0) < want && s.gold >= ITEMS[pid].price + 100) { s.gold -= ITEMS[pid].price; s.inv[pid] = (s.inv[pid] || 0) + 1; BOT.pots++; }
       while ((s.inv.mp2 || 0) + (s.inv.mp1 || 0) < 8 && s.gold >= 400) { const m = s.cmd[0].lv < 25 ? 'mp1' : 'mp2'; s.gold -= ITEMS[m].price; s.inv[m] = (s.inv[m] || 0) + 1; BOT.pots++; }
@@ -39,6 +41,7 @@ const CLS = process.argv[2] || 'inf', MAXT = +(process.argv[3] || 30000), REAL =
         while (UI.stack.length) closeModal(); }
       if (G.paused) return 'paused';
       if (B.on) { const t = sim(chunk); Bo.t += t; Bo.bt += t; if (B.on) Bo.cur = B.turn; else { Bo.turns += Math.max(Bo.cur || 1, B.turn); Bo.cur = 0; } return W.scn ? 'scn' : 'battle'; }
+      if (W.mode !== 'scn') { botGrow(); if (s.gear.length) s.cmd.forEach(wearBest); }
       if (W.mode === 'scn') { const t = sim(chunk); Bo.t += t; return 'scn'; }
       const pots = (s.inv.hp1 || 0) + (s.inv.hp2 || 0) + (s.inv.hp3 || 0), lv = s.cmd[0].lv;
       const canBuy = s.gold >= ITEMS[potFor(lv)].price * 6 + 100;
@@ -72,10 +75,10 @@ const CLS = process.argv[2] || 'inf', MAXT = +(process.argv[3] || 30000), REAL =
     if (r.t >= MAXT || r.lv[0] >= 108) { console.log('END', JSON.stringify(r)); break; }
     if (Date.now() - t0 > REAL * 1000) { console.log('TIMEOUT(real)', JSON.stringify(r)); break; }
   }
-  const Bq = await page.evaluate(() => ({ lvGold: BOT.lvGold, downs: G.s.downs | 0, turnSum: G.s.turnSum | 0, potsBought: BOT.pots, spent: BOT.spent, gear: G.s.cmd.map(c => gearInfo(c.eq.w.id).tier + '/' + gearInfo(c.eq.a.id).tier).join(' '), used: BOT.used | 0, usedM: BOT.usedM | 0, inn: BOT.inn | 0, lvTime: BOT.lvTime, lvBattle: BOT.lvBattle, log: BOT.log, defeats: BOT.defeats, play: Math.round(BOT.t), turns: BOT.turns, bt: Math.round(BOT.bt), battles: G.s.battles | 0 }));
+  const Bq = await page.evaluate(() => ({ lvGold: BOT.lvGold, downs: G.s.downs | 0, turnSum: G.s.turnSum | 0, potsBought: BOT.pots, spent: BOT.spent, gear: G.s.cmd.map(c => SLOTS.map(sl => c.eq[sl] ? gearInfo(c.eq[sl].id).tier + 'nmrl'[c.eq[sl].q | 0] : '-').join('')).join(' '), drops: BOT.drops, bought: BOT.bought, power: G.s.cmd.map(cmdPower), used: BOT.used | 0, usedM: BOT.usedM | 0, inn: BOT.inn | 0, lvTime: BOT.lvTime, lvBattle: BOT.lvBattle, log: BOT.log, defeats: BOT.defeats, play: Math.round(BOT.t), turns: BOT.turns, bt: Math.round(BOT.bt), battles: G.s.battles | 0 }));
   const pick = o => Object.keys(o).filter(k => k % 5 === 1 || k == 6).map(k => k + ':' + o[k]).join(' ');
   console.log('level@sec   ', pick(Bq.lvTime)); console.log('level@battle', pick(Bq.lvBattle));
   console.log('gold earned/held', pick(Bq.lvGold)); console.log('downs', Bq.downs, 'pots bought', Bq.potsBought, 'spent', Bq.spent, 'gear tiers', Bq.gear, 'avg turns(true)', (Bq.turnSum / Math.max(1, Bq.battles)).toFixed(2));
-  console.log('log', Bq.log.slice(0, 40).join(' | ')); console.log('potions used', Bq.used, 'mp', Bq.usedM, 'inn trips', Bq.inn, 'defeats', Bq.defeats, 'simT', Bq.play, 'battles', Bq.battles, 'avg turns', (Bq.turns / Math.max(1, Bq.battles)).toFixed(2), 'avg battle sec', (Bq.bt / Math.max(1, Bq.battles)).toFixed(1), 'real', Math.round((Date.now() - t0) / 1000) + 's');
+  console.log('sold drops', Bq.drops, 'bought', Bq.bought, 'power', Bq.power.join(' ')); console.log('log', Bq.log.slice(0, 40).join(' | ')); console.log('potions used', Bq.used, 'mp', Bq.usedM, 'inn trips', Bq.inn, 'defeats', Bq.defeats, 'simT', Bq.play, 'battles', Bq.battles, 'avg turns', (Bq.turns / Math.max(1, Bq.battles)).toFixed(2), 'avg battle sec', (Bq.bt / Math.max(1, Bq.battles)).toFixed(1), 'real', Math.round((Date.now() - t0) / 1000) + 's');
   await T.done();
 })();

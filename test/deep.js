@@ -59,29 +59,25 @@ const { open } = require('./lib');
     return [r1, r2];
   });
 
-  await step('class change through all 12 tiers', async () => {
+  await step('growth through all 12 tiers, no trainer and no fee', async () => {
     const r = await page.evaluate(() => {
-      dbgParty(5, ['inf'], { gold: 60000 }); const c = G.s.cmd[0], out = { blocked: 0, names: [], hp: [] };
-      doTierUp(0); out.blocked = c.tier;      // Lv.5 는 아직 2단이 안 된다
-      c.lv = 110; c.tier = 1;
-      for (let i = 0; i < 12; i++) { const t = c.tier; doTierUp(0); if (c.tier === t) break; out.names.push(tierName(c)); out.hp.push(calcStats(c).maxHp); if (EVO.on) { EVO.canClose = true; evoEnd(); } }
-      out.tier = c.tier; out.gold = G.s.gold; out.fee = TIER_FEE.reduce((a, b) => a + b, 0); out.skills = [0, 1, 2, 3, 4].map(i => !!skillAt(W.ctrl, i)); out.evo = EVO.on;
-      return out;
+      dbgParty(5, ['inf'], { gold: 777 }); const c = G.s.cmd[0], out = { names: [], gain: [] }; growCheck(); out.blocked = c.tier;      // Lv.5 는 아직 2단이 안 된다
+      c.lv = 110; c.tier = 1; const st = () => Object.values(calcStats(c).st);
+      for (let i = 0; i < 12; i++) { const t = c.tier, a = st(); if (!growCheck()) break; if (EVO.on) { EVO.canClose = true; evoEnd(); } EVO.wait = false; if (c.tier === t) break; out.names.push(tierName(c)); out.gain.push(st().map((v, k) => v - a[k]).join('')); }
+      out.tier = c.tier; out.gold = G.s.gold; out.skills = [0, 1, 2, 3, 4].map(i => !!skillAt(W.ctrl, i)); return out;
     });
-    if (r.blocked !== 1 || r.tier !== 12 || r.names.length !== 11 || r.gold !== 60000 - r.fee || r.skills.includes(false) || r.evo) throw new Error(JSON.stringify(r));
-    for (let i = 1; i < r.hp.length; i++) if (r.hp[i] < r.hp[i - 1]) throw new Error('hp fell at tier ' + (i + 2));
-    return r;
+    if (r.blocked !== 1 || r.tier !== 12 || r.names.length !== 11 || r.gold !== 777 || r.skills.includes(false) || r.gain.some(g => g !== '2112')) throw new Error(JSON.stringify(r)); return r;      // 보병: 힘·체력 +2, 민첩·지력 +1
   });
 
   await step('town services', async () => {
-    await page.evaluate(() => { dbgParty(16, ['inf'], { gold: 30000 }); const c = G.s.cmd[0]; c.tier = 2; c.eq.w.id = 'w_sword_0'; c.eq.a.id = 'a_heavy_0'; });
+    await page.evaluate(() => { dbgParty(16, ['inf'], { gold: 40000 }); const c = G.s.cmd[0]; for (const sl of SLOTS) c.eq[sl] = null; c.eq.w = { id: 'w_sword_0', plus: 0 }; });
     const res = {};
     await page.evaluate(() => uiNpc('trainer')); await sleep(200); await shot('22_trainer');
-    await page.evaluate(() => { const b = [...document.querySelectorAll('.modal .m-body button')].find(b => /전직/.test(b.textContent) && !b.disabled); b.click(); });
-    await sleep(2600); await shot('22b_evo');
-    res.evo = await page.evaluate(() => ({ on: EVO.on, tier: G.s.cmd[0].tier, step: document.getElementById('evo-step').textContent }));
+    await page.click('.cards .card:nth-child(3)'); await sleep(100); await page.click('.modal .m-foot .btn.gold'); await sleep(200); await page.evaluate(() => [...document.querySelectorAll('.modal')].pop().querySelector('.btn.gold, .btn.red').click());
+    await sleep(3400); await shot('22b_evo');
+    res.evo = await page.evaluate(() => ({ on: EVO.on, cls: G.s.cmd[0].cls, sp: G.s.cmd[0].sp, w: G.s.cmd[0].eq.w.id, title: document.getElementById('evo-title').textContent }));
     await page.evaluate(() => { EVO.canClose = true; evoClose(); }); await sleep(900);
-    res.evoClosed = await page.evaluate(() => !EVO.on);
+    res.evoClosed = await page.evaluate(() => !EVO.on); await page.evaluate(() => uiNpc('trainer')); await sleep(200);
     await page.click('.m-tabs .tab:nth-child(2)'); await sleep(150);
     await page.click('.cards .card:nth-child(5)'); await page.fill('#rec-name', '루나'); await sleep(100); await shot('23_recruit');
     await page.click('.m-foot .btn.gold'); await sleep(150);
@@ -89,8 +85,8 @@ const { open } = require('./lib');
     await page.click('.m-tabs .tab:nth-child(3)'); await sleep(120); await shot('24_reset');
     await page.evaluate(() => closeModal());
     await page.evaluate(() => uiNpc('smith')); await sleep(150); await shot('25_smith');
-    await page.click('.m-body .row .btn.gold'); await sleep(100);
-    await page.click('.m-tabs .tab:nth-child(3)'); await sleep(120);
+    for (let i = 0; i < 6; i++) { await page.evaluate(() => { const b = [...document.querySelectorAll('.modal .m-body .row .btn.gold')].find(b => !b.disabled); if (b) b.click(); }); await sleep(60); }
+    await page.click('.m-tabs .tab:nth-child(2)'); await sleep(120);
     for (let i = 0; i < 4; i++) { await page.click('.m-body .row .btn'); await sleep(40); }
     await shot('26_plus');
     res.eq = await page.evaluate(() => G.s.cmd.map(c => gearName(c.eq.w) + ' | ' + gearName(c.eq.a)));
@@ -106,7 +102,7 @@ const { open } = require('./lib');
     await page.evaluate(() => { closeModal(); uiNpc('inn'); }); await sleep(150); await shot('30_inn');
     await page.click('.modal .btn.gold'); await sleep(500);
     res.gold = await page.evaluate(() => G.s.gold);
-    if (res.evo.tier !== 3 || !res.evo.on || !res.evoClosed || res.party.length !== 2 || res.wtier[0] !== 2) throw new Error(JSON.stringify(res));
+    if (res.evo.cls !== 'cav' || res.evo.w !== 'w_lance_0' || res.evo.sp !== 45 || res.evo.title !== '전직!' || !res.evo.on || !res.evoClosed || res.party.length !== 2 || res.wtier[0] !== 2 || res.wtier[1] < 1 || res.wtier[2] < 6) throw new Error(JSON.stringify(res));
     return res;
   });
 
@@ -137,9 +133,9 @@ const { open } = require('./lib');
   await T2.step('an old (v1) save is converted', async () => {
     const page = T2.page; await T2.shot('34_title_old_save');
     await page.click('#btn-continue'); await sleep(900);
-    const r = await page.evaluate(() => ({ v: G.s.v, map: W.map.id, gold: G.s.gold, kills: G.s.kills, flags: G.s.flags, cmd: G.s.cmd.map(c => [c.name, c.lv, c.tier, tierName(c), c.eq.w && c.eq.w.id, c.eq.a && c.eq.a.id]), gear: G.s.gear.map(g => g.id), opt: G.s.opt, lead: W.ctrl.c.name, modal: UI.stack.length ? String(UI.stack[0].o.title) : null }));
+    const r = await page.evaluate(() => ({ v: G.s.v, map: W.map.id, gold: G.s.gold, kills: G.s.kills, flags: G.s.flags, cmd: G.s.cmd.map(c => [c.name, c.lv, c.tier, tierName(c), c.eq.w && c.eq.w.id, c.eq.a && c.eq.a.id, SLOTS.filter(sl => c.eq[sl]).join(''), c.auto]), gear: G.s.gear.map(g => g.id), opt: G.s.opt, lead: W.ctrl.c.name, modal: UI.stack.length ? String(UI.stack[0].o.title) : null }));
     await T2.shot('35_migrated');
-    if (r.v !== 2 || r.map !== 'town' || r.gold < 4321 || r.cmd[0][1] !== 24 || r.cmd[0][2] !== 3 || r.cmd[1][2] !== 2 || r.cmd[0][4] !== 'w_sword_2' || r.cmd[0][5] !== 'a_heavy_2' || r.gear.length !== 1 || r.opt.shake === undefined || !r.flags.s1) throw new Error(JSON.stringify(r));
+    if (r.v !== 3 || r.cmd[0][6] !== 'wohagb' || r.cmd[0][7] || r.map !== 'town' || r.gold < 4321 || r.cmd[0][1] !== 24 || r.cmd[0][2] !== 3 || r.cmd[1][2] !== 2 || r.cmd[0][4] !== 'w_sword_2' || r.cmd[0][5] !== 'a_heavy_2' || r.gear.length !== 1 || r.opt.shake === undefined || !r.flags.s1) throw new Error(JSON.stringify(r));
     return r;
   });
   await T2.done();

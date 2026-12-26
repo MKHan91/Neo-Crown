@@ -264,7 +264,11 @@ canvas{image-rendering:crisp-edges;image-rendering:pixelated}
 .hero .pic{height:76px;background:#1a1730;box-shadow:inset 0 0 0 2px var(--night);display:grid;place-items:center;overflow:hidden}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;font-variant-numeric:tabular-nums}
 .stats div{display:flex;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,.07);padding:2px 0} .stats span{color:var(--muted)}
-.alloc{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}
+.alloc{display:grid;gap:6px} .alloc span{flex:1} .alloc small{display:block;font:11px/1.3 var(--f-small);color:var(--muted)} .alloc em{font:normal 11px/1 var(--f-small);color:var(--dawn);margin-left:6px} .pts{color:var(--dawn);font-size:1.25em}
+.q0{color:var(--paper)} .q1{color:#8fb4ff} .q2{color:#ffe066} .q3{color:#ffa04d}
+.doll{display:grid;grid-template-columns:1fr 1fr;gap:6px} .doll>div{display:grid;gap:6px;min-width:0} .eq{display:flex;gap:7px;align-items:center;min-height:50px;padding:5px 7px;border:0;background:#1a1730;color:var(--paper);text-align:left;font:13px/1.25 var(--f-body);cursor:pointer;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.1);border-radius:11px;min-width:0}
+.eq i{flex:none;width:34px;display:grid;place-items:center} .eq>span{min-width:0;overflow-wrap:anywhere} .eq small{display:block;font:11px/1.3 var(--f-small);color:var(--muted)} .eq.b1{box-shadow:inset 0 0 0 1.5px #5f86d8} .eq.b2{box-shadow:inset 0 0 0 1.5px #d8b83a} .eq.b3{box-shadow:inset 0 0 0 2px #ff9a3c} .eq:focus-visible{outline:2px solid var(--dawn);outline-offset:2px}
+.pt{position:relative} .pt::after{content:'';position:absolute;right:-3px;top:-3px;width:12px;height:12px;border-radius:50%;background:#ff5a5a;box-shadow:0 0 0 2px var(--night)}
 .alloc div{display:flex;align-items:center;justify-content:space-between;gap:6px;background:#1a1730;padding:4px 4px 4px 8px}
 .mbar{height:8px;background:#0d0b18;box-shadow:inset 0 0 0 1px #000} .mbar i{display:block;height:100%;background:var(--exp)}
 .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -377,7 +381,7 @@ html[data-gfx="soft"] .note{box-shadow:inset 3px 0 0 var(--dawn)}
 .evo-name{font:14px/1.4 var(--f-body);color:#ffe9a0;opacity:0;text-shadow:1px 1px 0 #2a1630}
 .evo-tier{margin-top:2px;font:700 22px/1.3 var(--f-small);color:#fff;opacity:0;transform:translateY(10px);text-shadow:2px 2px 0 #2a1630,-2px -2px 0 #2a1630,2px -2px 0 #2a1630,-2px 2px 0 #2a1630}
 .evo-tier b{color:var(--dawn);margin:0 10px;font-weight:400} .evo-tier span:first-child{color:#b9b3d6}
-.evo-gain{display:inline-block;margin-top:10px;padding:4px 12px;background:rgba(13,11,24,.72);color:var(--good);font:14px/1.4 var(--f-body);opacity:0;transform:translateY(10px)}
+.evo-gain{white-space:pre-line;display:inline-block;margin-top:10px;padding:4px 12px;background:rgba(13,11,24,.72);color:var(--good);font:14px/1.4 var(--f-body);opacity:0;transform:translateY(10px)}
 .evo-hint{margin-top:14px;font:11px/1.4 var(--f-small);color:#b9b3d6;opacity:0}
 #evo.on .evo-title{opacity:1;transform:scale(1);transition:transform .5s cubic-bezier(.2,1.8,.4,1),opacity .15s}
 #evo.on .evo-name{opacity:1;transition:opacity .3s .25s}
@@ -395,7 +399,7 @@ html[data-gfx="soft"] .evo-hint{font:12px/1.4 var(--f-body)}
 </style>
 <div id="evo" hidden>
   <canvas id="evo-cv"></canvas>
-  <div class="evo-t"><div class="evo-title">전직!</div></div>
+  <div class="evo-t"><div class="evo-title" id="evo-title">성장!</div></div>
   <div class="evo-b">
     <div class="evo-name"><span id="evo-name"></span> · <span id="evo-step"></span></div>
     <div class="evo-tier"><span id="evo-from"></span><b>▶</b><span id="evo-to"></span></div>

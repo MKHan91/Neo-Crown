@@ -277,7 +277,7 @@ function bSkill(i) {
   const u = B.sel;
   if (!u || u.dead || u.done) { uiDeny('먼저 지휘관을 고르세요'); return; }
   const sk = skillAt(u, i);
-  if (!sk) { const nx = skSlots(u.c)[i]; if (nx) uiDeny(nx.tier + '단 전직 뒤에 쓸 수 있습니다'); return; }
+  if (!sk) { const nx = skSlots(u.c)[i]; if (nx) uiDeny('레벨 ' + TIER_LV[nx.tier - 1] + '에 배웁니다'); return; }
   if (B.mode === 'skill' && B.sk === sk) { if (/self|around/.test(sk.tgt)) bCast(u, sk, null); else bCancel(); return; }
   if (u.cd[sk.id]) { uiDeny(u.cd[sk.id] + '턴 뒤에 다시 쓸 수 있습니다'); return; }
   if (u.mp < skMp(u, sk)) { uiDeny('마력이 모자랍니다'); return; }
