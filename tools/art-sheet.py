@@ -13,7 +13,8 @@ if im is None: sys.exit('그림을 읽지 못했습니다: ' + a.sheet)
 H, W = im.shape[:2]; up = max(1, round(420 * rows / H)); im = cv2.resize(im, None, fx=up, fy=up, interpolation=cv2.INTER_CUBIC); H, W = im.shape[:2]
 lab = cv2.cvtColor(im, cv2.COLOR_BGR2LAB).astype(np.float32); edge = np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]); bg = np.median(edge, axis=0)
 key = np.hypot(*(bg[1:] - 128)) > 60; d = cv2.GaussianBlur(np.sqrt(((lab - bg) ** 2 * [.6, 1.4, 1.4]).sum(2)), (0, 0), .8).astype(np.float32); lo, hi = (30, 95) if key else (7, 24)
-if key: out = d < hi      # 마젠타·초록 배경: 몸속 빈틈까지 지운다
+if key:      # 마젠타·초록 배경: 몸속 빈틈과, 배경색이 어두워진 바닥 그림자까지 지운다
+    v, b = lab[..., 1:] - 128, bg[1:] - 128; c = np.hypot(v[..., 0], v[..., 1]); same = (v @ b) / np.maximum(c * np.hypot(*b), 1) > .97; d = np.where(same & (c > .3 * np.hypot(*b)), np.minimum(d, np.maximum(0, (.75 - c / np.hypot(*b))) * 140), d).astype(np.float32); out = d < hi
 else:                     # 옅은 배경: 바깥과 이어진 곳만 지운다(밝은 갑옷이 뚫리지 않게)
     n, L = cv2.connectedComponents((d < lo + 4).astype(np.uint8), connectivity=4); rim = np.unique(np.concatenate([L[0], L[-1], L[:, 0], L[:, -1]])); out = np.isin(L, rim[rim > 0])
 near = cv2.dilate(out.astype(np.uint8), np.ones((2 * up + 1,) * 2, np.uint8)) > 0; al = np.ones((H, W), np.float32); al[near] = np.clip((d[near] - lo) / (hi - lo), 0, 1); al[out & (d < lo + 4)] = 0
@@ -29,7 +30,7 @@ for r in range(rows):
         m = cv2.dilate(np.isin(L, ids).astype(np.uint8), np.ones((2 * up + 1,) * 2, np.uint8)); ys, xs = np.where(m); y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
         rgba = np.dstack([col[y0:y1, x0:x1], (al * m * 255)[y0:y1, x0:x1].astype(np.uint8)]);  rgba = rgba[:, ::-1].copy() if a.flip else rgba
         k = max(3, int((y1 - y0) * .035)) | 1; body = cv2.morphologyEx((rgba[..., 3] > 128).astype(np.uint8), cv2.MORPH_OPEN, np.ones((k, k), np.uint8)); by, bx = np.where(body)      # 무기처럼 가는 것은 빼고 몸만 잰다
-        foot = by.max() + 1; ax = float(np.median(bx[by > foot - (foot - by.min()) * .22])); mid = by[np.abs(bx - np.median(bx)) < (foot - by.min()) * .16]; top = mid.min(); cut.append((rgba, float(ax), int(foot), int(foot - top), float(np.median(bx[(by >= top) & (by < top + (foot - top) * .22) & (np.abs(bx - np.median(bx)) < (foot - top) * .3)]))))
+        foot = by.max() + 1; low = bx[by > foot - (foot - by.min()) * .1]; ax = (low.min() + low.max()) / 2; mid = by[np.abs(bx - np.median(bx)) < (foot - by.min()) * .16]; top = mid.min(); cut.append((rgba, float(ax), int(foot), int(foot - top), float(np.median(bx[(by >= top) & (by < top + (foot - top) * .22) & (np.abs(bx - np.median(bx)) < (foot - top) * .3)]))))
 size = float(np.median([c[3] for c in cut])); unit = 35 if a.cls == 'cav' else 30; k = min(1, 360 / size); meta = {}; os.makedirs(a.out, exist_ok=True); f = os.path.join(a.out, 'meta.json')
 if os.path.exists(f): meta = json.load(open(f))
 for j, (g, ax, ay, bh, hx) in enumerate(cut):
