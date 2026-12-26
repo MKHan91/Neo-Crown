@@ -375,6 +375,6 @@ function rigSprite(o, k) {
   return sp;
 }
 function rigBig(o, res) {      // 전직 연출·대화 장면용 큰 그림
-  if (o.art) return sprS(-27, -o.art.h - 8, 27, 4, g => artDraw(g, o.art, artPose('idle', 0)), 1, res);
+  if (o.art) return artBig(o.art, res);
   const b = BX[o.rider ? 'rn' : 'n']; return sprS(b[0], b[1], b[2], b[3], g => { if (o.rider) drawRider(g, o, 'idle', 0); else drawRig(g, o, poseOf(o, 'idle', 0)); }, 1, res);
 }

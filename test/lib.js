@@ -3,7 +3,8 @@ const ENV = require('./env');
 const { chromium } = ENV.playwright();
 const path = require('path'), fs = require('fs');
 const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
-const URL = 'file://' + path.join(__dirname, '..', 'build', 'index.html');
+const BUILD = path.join(__dirname, '..', 'build'), TYPE = { '.html': 'text/html; charset=utf-8', '.webp': 'image/webp' };
+const serve = () => new Promise(ok => { const s = require('http').createServer((q, r) => { const f = path.join(BUILD, path.normalize(q.url.split('?')[0]).replace(/^\/$/, '/index.html')); if (!f.startsWith(BUILD) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TYPE[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); }).listen(0, '127.0.0.1', () => ok(s)); });      // 그림 파일을 읽으려면 file:// 로는 안 된다
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function open(opts) {
@@ -19,7 +20,7 @@ async function open(opts) {
     if (fs.existsSync(f)) r.fulfill({ path: f, headers: { 'access-control-allow-origin': '*' } }); else r.abort();
   });
   if (opts.init) await page.addInitScript(opts.init);      // 페이지가 뜨기 전에 돌릴 것 (예: 예전 저장 심기)
-  await page.goto(URL); await sleep(900);
+  const server = await serve(); await page.goto('http://127.0.0.1:' + server.address().port + '/'); await page.waitForFunction(() => document.querySelector('#btn-new, #btn-continue') || (window.G && G.started) || (typeof G !== 'undefined' && G.started), null, { timeout: 8000 }).catch(() => { }); await sleep(900);
   await page.evaluate((keepStory) => {
     // 화면을 그리지 않고 시뮬레이션만 빠르게 돌린다
     window.sim = (sec) => { const n = Math.round(sec / 0.05); let i = 0; for (; i < n; i++) { if (G.paused || !W.map || !G.started) break; worldUpdate(0.05); } return +(i * 0.05).toFixed(2); };
@@ -53,7 +54,7 @@ async function open(opts) {
   }, !!opts.story);
   const shot = async n => { await page.screenshot({ path: path.join(OUT, n + '.png') }); };
   const step = async (name, fn) => { try { const r = await fn(); console.log('ok  ', name, r === undefined ? '' : JSON.stringify(r)); } catch (e) { console.log('FAIL', name, '\n    ', String(e.message).split('\n')[0]); errors.push('STEP ' + name + ': ' + e.message); } };
-  const done = async () => { console.log(errors.length ? '\nERRORS(' + errors.length + '):\n' + errors.slice(0, 12).join('\n') : '\nno errors'); await browser.close(); };
+  const done = async () => { console.log(errors.length ? '\nERRORS(' + errors.length + '):\n' + errors.slice(0, 12).join('\n') : '\nno errors'); await browser.close(); server.close(); };
   return { browser, page, errors, shot, step, done, sleep };
 }
 module.exports = { open, sleep, OUT };

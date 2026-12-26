@@ -115,7 +115,8 @@ function mkUnit(o) {
 function applyCmdStats(u) {
   const c = u.c, st = calcStats(c), cl = CLASSES[c.cls];
   u.maxHp = st.maxHp; u.maxMp = st.maxMp; u.atk = st.atk; u.matk = st.matk; u.def = st.def; u.mdef = st.mdef; u.crit = st.crit; u.maxTick = st.maxTick;
-  u.range = cl.range; u.arm = cl.arm; u.dtype = cl.dtype; u.mvc = cl.mv; u.ac = ATK_COST; u.name = c.name; u.lv = c.lv; u.spr = cmdSprite(c.cls, c.tier, c.who);
+  u.range = cl.range; u.arm = cl.arm; u.dtype = cl.dtype; u.mvc = cl.mv; u.ac = ATK_COST; u.name = c.name; u.lv = c.lv; u.spr = cmdSprite(c.cls, c.tier, c.who); artFetch(artName(c.cls, c.tier + 1, c.who));      // 다음 단 그림은 전직 연출 전에 미리 받아 둔다
+ 
   if (W.pet && W.pet.p.kind === 'pebble' && u === W.ctrl) u.def *= 1 + 0.1 * petStage(W.pet.p) + 0.004 * W.pet.p.lv;
   if (u.hp > u.maxHp) u.hp = u.maxHp; if (u.mp > u.maxMp) u.mp = u.maxMp;
 }

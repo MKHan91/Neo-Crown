@@ -17,14 +17,23 @@ const { open } = require('./lib');
     });
     if (r.bad.length || r.same.length || r.frames < 1000) throw new Error(JSON.stringify(r).slice(0, 400)); return { frames: r.frames };
   });
-  await t.step('a picture in a slot replaces that tier only', async () => {
-    const r = await t.page.evaluate(() => {
-      const c = document.createElement('canvas'); c.width = 200; c.height = 360; const g = c.getContext('2d'); g.fillStyle = '#ff2020'; g.fillRect(0, 0, 200, 360); delete _cmdSprS.inf5;
-      ART.inf5 = { im: c, ax: 100, ay: 360, px: 12, h: 30, face: [0, -25, 5.7] }; const red = f => { const d = f.c.getContext('2d').getImageData(f.ax / f.w * f.c.width | 0, (f.ay - 12) / f.h * f.c.height | 0, 1, 1).data; return d[0] > 240 && d[1] < 60 && d[3] > 250; };
-      const sp = softCmd('inf', 5), out = { on: red(sp.get('idle', 0)), next: !red(softCmd('inf', 6).get('idle', 0)), big: red(rigBig(cmdLook('inf', 5), 14)), same: Object.keys(sp).sort().join() === Object.keys(softCmd('inf', 6)).sort().join() }, bad = [];
-      for (const st in sp.n) for (let i = 0; i < sp.n[st]; i++) if (!red(sp.get(st, i))) bad.push(st + i); delete ART.inf5; delete _cmdSprS.inf5; out.back = !red(softCmd('inf', 5).get('idle', 0)); out.bad = bad; return out;
+  await t.step('every class and tier has a picture on screen; motion frames come as a full set of four', async () => {
+    const r = await t.page.evaluate(async () => {
+      const bad = []; let moves = 0; await Promise.all(Object.keys(ART_META).map(artFetch));
+      for (const [cls, who] of CLASS_ORDER.map(k => [k, 'hero']).concat([['priest', 'girl']])) for (let tier = 1; tier <= NT; tier++) {
+        const k = artName(cls, tier, who), a = ART[k]; if (!a || !a.ok) { bad.push(k + ' missing'); continue; }
+        if (a.f.up) moves++; for (const f of ['idle'].concat(a.f.up ? ['w1', 'w2', 'up', 'hit'] : [])) { const q = a.f[f]; if (!q) bad.push(k + ' ' + f); else if (q[0] + q[2] > a.im.width || q[1] + q[3] > a.im.height || q[4] < 0 || q[4] > q[2]) bad.push(k + ' ' + f + ' out of the file'); }
+        if (artOf(cls, tier, who) !== a || !softCmd(cls, tier, who).rig) bad.push(k + ' not used');
+      }
+      return { files: Object.keys(ART_META).length, moves, bad };
     });
-    if (!r.on || !r.next || !r.big || !r.same || !r.back || r.bad.length) throw new Error(JSON.stringify(r)); return r;
+    if (r.bad.length) throw new Error(JSON.stringify(r).slice(0, 500)); return r;
+  });
+  await t.step('until a picture arrives the drawn look stands in, then swaps by itself', async () => {
+    const r = await t.page.evaluate(async () => {
+      dbgParty(20, ['inf', 'priest']); const k = artName('inf', G.s.cmd[0].tier, G.s.cmd[0].who), a = ART[k]; delete ART[k]; for (const n in _cmdSprS) delete _cmdSprS[n]; applyCmdStats(W.ctrl); const before = W.ctrl.spr.h; await ART[k].wait; return { k, before, after: W.ctrl.spr.h, want: a.h };
+    });
+    if (r.after !== r.want || r.before === r.want) throw new Error(JSON.stringify(r)); return r;
   });
   await t.step('villagers wander on open tiles only, and leave with the town', async () => {
     const r = await t.page.evaluate(() => {

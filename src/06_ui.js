@@ -451,7 +451,9 @@ function evoSize() {
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   EVO.w = w; EVO.h = h; EVO.dpr = dpr; EVO.g = cv.getContext('2d');
 }
-function evoStart(c, oldTier) {
+function evoStart(c, oldTier, late) {
+  const miss = late ? [] : [oldTier, c.tier].map(t => artName(c.cls, t, c.who)).filter(k => ART_META[k] && !(ART[k] && ART[k].ok));      // 느린 연결: 새 모습이 올 때까지 2초까지만 기다렸다가 튼다
+  if (miss.length) { Promise.race([Promise.all(miss.map(artFetch)), new Promise(ok => setTimeout(ok, 2000))]).then(() => { if (G.s && G.s.cmd.includes(c)) evoStart(c, oldTier, true); }); return; }
   const el = $('evo'), cl = CLASSES[c.cls], pix = false, rider = !!cmdLook(c.cls, c.tier).rider;
   if (EVO.on) evoEnd();
   el.hidden = false; el.className = ''; evoSize();

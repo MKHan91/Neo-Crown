@@ -92,7 +92,7 @@ function cmdLook(cls, tier, who) {
   if (t === 10) { o.metal = mixHex(o.metal, '#f0c040', .5); o.capeIn = '#ffd23f'; if (o.cape) o.cape = mixHex(o.cape, '#1a1430', .25); }      // 11단 레전드마스터: 금빛으로 물든 갑옷
   if (T.arm >= 6) { o.trim = '#f0c75a'; o.capeIn = '#f0c75a'; o.legs = '#d9d2bc'; }
   Object.assign(o, WHO_LOOK[who]);
-  o.art = ART[cls + (t + 1)];
+  o.art = artOf(cls, t + 1, who);
   if (who === 'girl') o.head = o.head.map(k => k === 'mitre' ? 'circlet' : k).concat('ribbon');
   return o;
 }
