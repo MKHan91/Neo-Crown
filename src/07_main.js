@@ -183,7 +183,8 @@ function migrate(s) {
   s.cmd = s.cmd.filter(c => c && CLASSES[c.cls]).slice(0, 4); if (!s.cmd.length) return null;
   for (const c of s.cmd) {
     c.name = String(c.name || '지휘관').slice(0, 8); c.lv = clamp(c.lv | 0, 1, MAXLV); c.tier = Math.min(clamp(c.tier | 0, 1, NT), tierForLv(c.lv));
-    c.exp = Math.max(0, +c.exp || 0); c.sp = Math.max(0, c.sp | 0); c.ai = (c.ai | 0) % 3; c.auto = !two && !!c.auto;
+    c.exp = Math.max(0, +c.exp || 0); c.sp = Math.max(0, c.sp | 0); c.ai = (c.ai | 0) % 3; c.auto = !two && !!c.auto; if (two && c.lv > 1) c.free = 1;      // 저절로 나뉘어 있던 포인트를 한 번은 공짜로 돌려받게
+   
     if (!c.st || typeof c.st !== 'object') c.st = Object.assign({}, CLASSES[c.cls].base);
     for (const k of ['str', 'dex', 'int', 'vit']) c.st[k] = Math.max(1, c.st[k] | 0);
     if (!c.eq || typeof c.eq !== 'object') c.eq = {};

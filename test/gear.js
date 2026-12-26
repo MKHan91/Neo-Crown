@@ -27,9 +27,9 @@ const { open } = require('./lib');
     const r = await page.evaluate(() => {
       const junk = [null, 5, {}, { id: 'w_sword_99' }, { id: 'w_toString_1' }, { id: 'constructor' }, { id: 'o_shield_2', plus: 99, q: 9, op: [['atk', 1e9], ['nope', 3], ['str', 4], 'x', ['constructor', 2]] }].map(normGear);
       const s = freshSave('옛', 'mage'); s.v = 2; const c = s.cmd[0]; c.lv = 30; c.tier = 3; c.auto = true; c.eq = { w: { id: 'w_staff_4', plus: 3 }, a: { id: 'a_robe_3', plus: 1 }, c: { id: 'c_tick', plus: 0 } }; s.gear = [{ id: 'c_str', plus: 0 }, { id: 'zzz' }]; const m = migrate(JSON.parse(JSON.stringify(s))), k = m.cmd[0], again = migrate(JSON.parse(JSON.stringify(m)));
-      return { junk: junk.filter(Boolean), eq: Object.entries(k.eq).map(([a, b]) => a + ':' + (b ? b.id + '+' + b.plus : '-')).join(' '), auto: k.auto, gear: m.gear.length, same: JSON.stringify(again.cmd) === JSON.stringify(m.cmd) };
+      return { junk: junk.filter(Boolean), eq: Object.entries(k.eq).map(([a, b]) => a + ':' + (b ? b.id + '+' + b.plus : '-')).join(' '), auto: k.auto, free: k.free, gear: m.gear.length, same: JSON.stringify(again.cmd) === JSON.stringify(m.cmd) };
     });
-    if (JSON.stringify(r.junk) !== JSON.stringify([{ id: 'o_shield_2', plus: 7, q: 3, op: [['str', 4]] }]) || r.eq !== 'w:w_staff_4+3 o:o_tome_3+0 h:h_robe_3+0 a:a_robe_3+1 g:g_robe_3+0 b:b_robe_3+0 l:c_tick+0 r:-' || r.auto || r.gear !== 1 || !r.same) throw new Error(JSON.stringify(r)); return r;
+    if (JSON.stringify(r.junk) !== JSON.stringify([{ id: 'o_shield_2', plus: 7, q: 3, op: [['str', 4]] }]) || r.eq !== 'w:w_staff_4+3 o:o_tome_3+0 h:h_robe_3+0 a:a_robe_3+1 g:g_robe_3+0 b:b_robe_3+0 l:c_tick+0 r:-' || r.auto || r.free !== 1 || r.gear !== 1 || !r.same) throw new Error(JSON.stringify(r)); return r;
   });
 
   await step('by hand: take off, put on, best of the bag, buy, upgrade, sell all', async () => {

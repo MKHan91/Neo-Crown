@@ -606,9 +606,9 @@ function trRecruit(M) {
 function trReset(M) {
   const s = G.s, frag = h('div', null, goldLine(), h('p', { class: 'small muted' }, '찍어 둔 능력 포인트를 모두 돌려받습니다. 다시 나누는 일은 메뉴 ▶ 지휘관에서 합니다.'));
   s.cmd.forEach(c => {
-    const fee = c.lv * 100, used = (c.lv - 1) * 3 - c.sp;
-    frag.append(rowEl(faceCanvas(c, 32), c.name + ' · Lv.' + c.lv, '쓴 포인트 ' + used + ' · ' + fmt(fee) + 'G',
-      h('button', { class: 'btn sm', disabled: used <= 0 || s.gold < fee, onclick: () => { if (s.gold < fee) return; s.gold -= fee; c.st = Object.assign({}, CLASSES[c.cls].base); c.sp = (c.lv - 1) * 3; c.ai = 0; c.auto = false; refreshCmdUnits(); G.dirty = true; sfx('ui'); M.refresh(); uiLog(c.name + '의 능력 포인트를 돌려받았습니다.', 'tip'); } }, '재분배')));
+    const fee = c.free ? 0 : c.lv * 100, used = (c.lv - 1) * 3 - c.sp;
+    frag.append(rowEl(faceCanvas(c, 32), c.name + ' · Lv.' + c.lv, '쓴 포인트 ' + used + ' · ' + (c.free ? '이번 한 번은 무료' : fmt(fee) + 'G'),
+      h('button', { class: 'btn sm', disabled: used <= 0 || s.gold < fee, onclick: () => { if (s.gold < fee) return; s.gold -= fee; delete c.free; c.st = Object.assign({}, CLASSES[c.cls].base); c.sp = (c.lv - 1) * 3; c.ai = 0; c.auto = false; refreshCmdUnits(); G.dirty = true; sfx('ui'); M.refresh(); uiLog(c.name + '의 능력 포인트를 돌려받았습니다.', 'tip'); } }, '재분배')));
   });
   return frag;
 }
