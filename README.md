@@ -81,6 +81,7 @@ sh build.sh
 | `src/05_render.js` | 화면 그리기 |
 | `src/06_ui.js` | HUD, 메뉴, 마을 시설, 전직 연출 |
 | `src/02f_art.js` `tools/art-sheet.py` `tools/art-embed.js` | 그림 파일로 된 전직 모습: 게임 안 동작, 시트 자르기, 빌드에 넣기 |
+| `tools/art-gen.py` | GPU 서버에서 동작 그림 뽑기(Qwen-Image-Edit-2511)와 후보 고르기 |
 | `tools/uniform.js` | 프롤로그의 교복 차림 주인공: 보병 1단 그림의 얼굴에 교복 몸과 표정 여덟을 그려 붙임 |
 | `src/06b_story.js` | 이야기: 대본, 배경 그림, 대화 장면 |
 | `src/07_main.js` | 소리, 저장, 입력, 시작 |
@@ -94,6 +95,14 @@ sh build.sh
 ```
 python3 tools/art-sheet.py look  시트.png inf 1     # 가로 3 × 세로 2: 1~6단의 기본 자세
 python3 tools/art-sheet.py moves 시트.png inf 1     # 가로 4 × 세로 3: 1~3단의 동작 (기본 자세를 먼저 넣어야 함)
+sh build.sh
+```
+
+GPU 서버(VRAM 48GB 이상, 예: A100 80GB)가 있으면 동작 그림을 직접 뽑을 수 있습니다. 필요한 패키지는 `tools/art-gen.py` 맨 위에 있습니다.
+
+```
+python3 tools/art-gen.py gen  cav 1                  # 기병 1~3단: 자세 넷마다 후보 8장. 멈췄다 다시 해도 이어서 뽑음
+python3 tools/art-gen.py pick cav 1 3105 2210 0417   # gen/cav1~3.jpg 를 보고 단마다 자세 넷의 후보 번호
 sh build.sh
 ```
 
@@ -119,6 +128,7 @@ npm test
 | `test/story.js` | 모든 장면을 끝까지 넘기고, 새 게임의 흐름과 예전 저장의 밀린 장면을 확인 |
 | `test/autoend.js` | 차례가 저절로 넘어가는 조건, HP·MP가 저절로 차지 않는지 |
 | `test/art.js` | 모든 인물·몬스터의 모든 동작 프레임이 그려지는지, 모든 단의 그림과 스킬별 몸짓이 제대로 나오는지, 마을 주민이 걸을 수 있는 칸으로만 다니는지 |
+| `python3 test/art-gen.py` | GPU 없이 가짜 모델로 `tools/art-gen.py`의 뽑기·이어 뽑기·고르기 (`npm test`에는 없음) |
 | `test/bot.js` | 자동으로만 처음부터 끝까지 플레이하며 성장 속도와 골드 흐름을 잼 |
 | `test/scn.js` | 보스전을 권장 레벨 부대로 여러 번 돌려 승률을 잼 |
 | `test/show.js` `tiers.js` `evo.js` | 전투 장면, 72가지 전직 겉모습, 전직 연출을 그림으로 저장 |
