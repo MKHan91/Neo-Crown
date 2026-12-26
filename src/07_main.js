@@ -425,7 +425,7 @@ function loadFont() {
   if (_fontAsked) return; _fontAsked = true;
   try {
     const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = FONT_SRC[0];
-    l.onload = () => { try { if (document.fonts && document.fonts.load) for (const f of FONT_SRC[1]) { const p = document.fonts.load(f, '여명의 지휘관 0123456789'); if (p && p.catch) p.catch(() => { }); } } catch (e) { } };
+    l.onload = () => { try { if (document.fonts && document.fonts.load) for (const f of FONT_SRC[1]) { const p = document.fonts.load(f, 'NeoCrown 전직 승리 0123456789'); if (p && p.catch) p.catch(() => { }); } } catch (e) { } };
     document.head.append(l);
   } catch (e) { }
 }

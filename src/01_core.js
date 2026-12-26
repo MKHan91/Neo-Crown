@@ -1,5 +1,6 @@
 'use strict';
-/* ================= 여명의 지휘관 · 01 core + data ================= */
+/* ================= NeoCrown · 01 core + data ================= */
+// 저장 키의 dawn-commander 는 예전 이름이다. 바꾸면 이미 저장된 기록을 못 찾으므로 그대로 둔다
 const TILE = 16, MAXLV = 110, ATK_COST = 40, SAVE_KEY = 'dawn-commander.save.v2', SAVE_KEY_OLD = 'dawn-commander.save.v1';
 const G = { s: null, spr: {}, gfx: 'soft', started: false, paused: 0, speed: 1, dirty: false, playT: 0 };
 
