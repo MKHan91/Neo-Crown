@@ -3,7 +3,7 @@
 import json, os, runpy, shutil, sys, tempfile, types
 from contextlib import nullcontext
 
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); TOOL = os.path.join(ROOT, 'tools', 'art-gen.py'); calls = []
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); TOOL = os.path.join(ROOT, 'tools', 'art-gen.py'); REFS = json.load(open(os.path.join(ROOT, 'tools', 'ref', 'meta.json'))); calls = []
 
 
 class Fake:
@@ -38,4 +38,9 @@ try:
         print('ok', name)
     try: run('pick', 'cav', '1', '31', '2210', '0417'); raise AssertionError('잘못된 번호를 받아들임')
     except SystemExit as e: assert '네 자리' in str(e); print('ok 잘못된 번호')
+    calls.clear(); run('look', 'mon/wolf', 'mon/gob*', 'house/inn', 'floor/town*', '--seeds', '2', '--say', 'EXTRA'); n = sum(1 for k in REFS if k == 'mon/wolf' or k.startswith(('mon/gob', 'floor/town')) or k == 'house/inn')
+    assert len(calls) == n * 2 and all(p.endswith('EXTRA') for _, p in calls); assert sum(c == 2 for c, _ in calls) == 2 * sum(k.startswith('mon/gob') or k == 'mon/wolf' for k in REFS), '화풍 견본은 몬스터에만'
+    assert 'magenta' in next(p for _, p in calls if 'goblin with a dagger' in p) and 'pure green' in next(p for _, p in calls if 'goblin shaman' in p), '배경색 고르기'
+    calls.clear(); run('look', 'house/inn', '--seeds', '3', '--style', os.path.join(tmp, 'gen', 'look', 'mon', 'wolf', '0.png')); assert [c for c, _ in calls] == [2], '화풍 견본을 준 이어 뽑기'
+    run('take', 'mon/wolf=1', 'house/inn=2'); assert sorted(os.listdir(os.path.join(tmp, 'gen', 'take'))) == ['house-inn.png', 'mon-wolf.png']; print('ok 디자인')
 finally: shutil.rmtree(tmp)

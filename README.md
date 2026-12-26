@@ -81,7 +81,8 @@ sh build.sh
 | `src/05_render.js` | 화면 그리기 |
 | `src/06_ui.js` | HUD, 메뉴, 마을 시설, 전직 연출 |
 | `src/02f_art.js` `tools/art-sheet.py` `tools/art-embed.js` | 그림 파일로 된 전직 모습: 게임 안 동작, 시트 자르기, 빌드에 넣기 |
-| `tools/art-gen.py` | GPU 서버에서 동작 그림 뽑기(Qwen-Image-Edit-2511)와 후보 고르기 |
+| `tools/art-gen.py` | GPU 서버에서 동작 그림과 몬스터·마을·바닥 디자인 뽑기(Qwen-Image-Edit-2511), 후보 고르기 |
+| `tools/art-ref.js` `tools/ref/` | 코드로 그린 몬스터·건물·바닥을 크게 뽑은 밑그림(`art-gen.py look`이 씀)과 뽑는 도구 |
 | `tools/uniform.js` | 프롤로그의 교복 차림 주인공: 보병 1단 그림의 얼굴에 교복 몸과 표정 여덟을 그려 붙임 |
 | `src/06b_story.js` | 이야기: 대본, 배경 그림, 대화 장면 |
 | `src/07_main.js` | 소리, 저장, 입력, 시작 |
@@ -106,6 +107,14 @@ python3 tools/art-gen.py pick cav 1 3105 2210 0417   # gen/cav1~3.jpg 를 보고
 sh build.sh
 ```
 
+몬스터·마을 사람·건물·사물·바닥은 코드로 그린 그림(`tools/ref/`)을 밑그림 삼아 같은 자리에 일러스트로 다시 칠합니다. 게임이 이 그림들을 읽는 기능은 아직 없습니다.
+
+```
+python3 tools/art-gen.py look mon                          # 묶음 전체: mon npc house obj floor
+python3 tools/art-gen.py look house --style gen/take/house-inn.png   # 고른 그림의 화풍에 맞추기
+python3 tools/art-gen.py take mon/wolf=3 mon/gobS=0        # gen/look-*.jpg 를 보고 고른 후보를 gen/take/ 에 모으기
+```
+
 동작 그림이 아직 없는 단은 기본 자세를 기울이고 다리를 번갈아 들어 움직입니다. 그림을 다 받기 전이나 그림이 없는 단에서는 코드로 그린 인물이 대신 나옵니다.
 
 ## 테스트
@@ -128,7 +137,7 @@ npm test
 | `test/story.js` | 모든 장면을 끝까지 넘기고, 새 게임의 흐름과 예전 저장의 밀린 장면을 확인 |
 | `test/autoend.js` | 차례가 저절로 넘어가는 조건, HP·MP가 저절로 차지 않는지 |
 | `test/art.js` | 모든 인물·몬스터의 모든 동작 프레임이 그려지는지, 모든 단의 그림과 스킬별 몸짓이 제대로 나오는지, 마을 주민이 걸을 수 있는 칸으로만 다니는지 |
-| `python3 test/art-gen.py` | GPU 없이 가짜 모델로 `tools/art-gen.py`의 뽑기·이어 뽑기·고르기 (`npm test`에는 없음) |
+| `python3 test/art-gen.py` | GPU 없이 가짜 모델로 `tools/art-gen.py`의 뽑기·이어 뽑기·고르기·디자인 (`npm test`에는 없음) |
 | `test/bot.js` | 자동으로만 처음부터 끝까지 플레이하며 성장 속도와 골드 흐름을 잼 |
 | `test/scn.js` | 보스전을 권장 레벨 부대로 여러 번 돌려 승률을 잼 |
 | `test/show.js` `tiers.js` `evo.js` | 전투 장면, 72가지 전직 겉모습, 전직 연출을 그림으로 저장 |

@@ -1,18 +1,26 @@
 #!/usr/bin/env python3
-"""GPU 서버에서 전직 동작 그림을 뽑는다 (Qwen-Image-Edit-2511, Apache 2.0, VRAM 48GB 이상).
+"""GPU 서버에서 게임 그림을 뽑는다 (Qwen-Image-Edit-2511, Apache 2.0, VRAM 48GB 이상).
+동작: 전직 그림 한 장으로 걷기·공격 자세를 만든다.
   python3 tools/art-gen.py gen  cav 1                  # 기병 1~3단: 자세 넷 × 후보 8장. 멈췄다 다시 해도 이어서 뽑는다
   python3 tools/art-gen.py gen  cav                    # 기병 1~12단 전부
   python3 tools/art-gen.py pick cav 1 3105 2210 0417   # gen/cav1~3.jpg 를 보고 단마다 걷기1·걷기2·치켜들기·휘두르기의 후보 번호
-자세 견본은 그 단 → 같은 병종 → 보병 순서로 이미 있는 동작 그림에서 찾고, 없으면 글로만 시킨다.
+  자세 견본은 그 단 → 같은 병종 → 보병 순서로 이미 있는 동작 그림에서 찾고, 없으면 글로만 시킨다.
+디자인: 코드로 그린 몬스터·건물(tools/ref/)을 밑그림 삼아 같은 자리에 일러스트로 다시 칠한다.
+  python3 tools/art-gen.py look mon                    # 묶음 전체: mon npc house obj floor
+  python3 tools/art-gen.py look mon/wolf 'mon/gob*'    # 골라서. --style 그림.png 로 화풍 견본, --say '영어' 로 덧붙일 말
+  python3 tools/art-gen.py take mon/wolf=3 mon/gobS=0  # gen/look-*.jpg 를 보고 고른 후보를 gen/take/ 에 모은다
 필요: pip install torch transformers accelerate pillow opencv-python-headless numpy git+https://github.com/huggingface/diffusers
 """
-import argparse, json, os, subprocess, sys, time
+import argparse, fnmatch, json, os, shutil, subprocess, sys, time
+import numpy as np
 from PIL import Image, ImageChops, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SIZE, UNIT, FOOT = 1024, 17, (450, 900)      # 그림 한 변, 게임 1칸 단위의 픽셀, 발 가운데 자리
 SHRINK = 2 / 3      # 시트에 넣을 때: 몸 키가 기본 자세와 같은 340px 쯤이 된다
 MOVES = ['w1', 'w2', 'up', 'hit']
+KEYS = [('#00ff00', 'pure green (#00FF00)'), ('#ff00ff', 'pure magenta (#FF00FF)')]
+REF = os.path.join(HERE, 'ref')
 GREEN = {'mage', 'priest', 'girl'}      # 보라·분홍 옷은 마젠타 배경과 섞인다
 WALK = ['walking, wide step: front leg far forward with the heel down, back leg stretched behind', 'walking, passing step: legs close together, back knee lifted and bent']
 STAFF = ['casting wind-up: feet planted, the staff raised high overhead in one hand', 'casting: leaning forward, arm fully extended, the staff thrust forward to the right']
@@ -37,30 +45,63 @@ def pose_from(meta, name, tier, pose):      # 자세 견본으로 쓸 그림
     return next((k for k in [f'{name}{tier}', *same, *other] if pose in meta[k]['f']), None)
 
 
-def gen(a, meta):
+def draw(a, jobs):      # jobs: (저장할 곳, 후보 번호, 넣을 그림들, 시킬 말). 이미 있는 것은 건너뛴다
     import torch
     from diffusers import QwenImageEditPlusPipeline
-    bg, color = ('#00ff00', 'pure green (#00FF00)') if a.name in GREEN else ('#ff00ff', 'pure magenta (#FF00FF)')
-    tiers = range(a.first, a.first + 3) if a.first else range(1, 13)
-    path = lambda t, p, s: os.path.join(a.gen, f'{a.name}{t}', f'{p}-{s}.png')
-    todo = [(t, i, s) for t in tiers for i in range(4) for s in range(a.seeds) if not os.path.exists(path(t, MOVES[i], s))]
+    todo = [j for j in jobs if not os.path.exists(j[0])]
     if todo: pipe = QwenImageEditPlusPipeline.from_pretrained(a.model, torch_dtype=torch.bfloat16).to('cuda'); pipe.set_progress_bar_config(disable=True)
     t0 = time.time()
-    for n, (t, i, s) in enumerate(todo, 1):
-        pose = MOVES[i]; ref = pose_from(meta, a.name, t, pose); images = [place(a, meta, f'{a.name}{t}', 'idle', bg)]
-        prompt = f'Redraw the character of Picture 1 in a new pose: {POSES[a.name][i]}. Keep exactly the same face, hair, costume, colors, weapon, body proportions, body size, ground level and painterly art style, facing right. The whole figure and the whole weapon stay inside the picture. Flat solid {color} background, no shadow, no text, no motion lines, no effects.'
-        if ref:      # 흑백으로 넣어 견본의 옷 색이 옮지 않게 한다
-            images.append(place(a, meta, ref, pose, '#808080').convert('L').convert('RGB')); prompt += ' Picture 2 shows only the body pose to copy; ignore its face, clothes and weapon.'
+    for n, (f, s, images, prompt) in enumerate(todo, 1):
         with torch.inference_mode():
             im = pipe(image=images, prompt=prompt, negative_prompt=' ', true_cfg_scale=4.0, guidance_scale=1.0, num_inference_steps=40, height=SIZE, width=SIZE, generator=torch.manual_seed(s)).images[0]
-        f = path(t, pose, s); os.makedirs(os.path.dirname(f), exist_ok=True); im.save(f + '.tmp', 'PNG'); os.replace(f + '.tmp', f)
-        print(f'{n}/{len(todo)} {a.name}{t} {pose}-{s}  남은 시간 약 {(time.time() - t0) / n * (len(todo) - n) / 60:.0f}분', flush=True)
-    for t in tiers:      # 고르기 쉽게 한 장으로: 맨 왼쪽은 기본 자세, 줄은 자세, 칸은 후보 번호
-        q = 320; S = Image.new('RGB', (q * (a.seeds + 1), q * 4)); d = ImageDraw.Draw(S)
-        for i, p in enumerate(MOVES):
-            S.paste(place(a, meta, f'{a.name}{t}', 'idle', bg).resize((q, q)), (0, i * q))
-            for s in range(a.seeds): S.paste(Image.open(path(t, p, s)).resize((q, q)), ((s + 1) * q, i * q)); d.text(((s + 1) * q + 8, i * q + 4), f'{p} {s}', fill='black', font_size=28)
-        S.save(os.path.join(a.gen, f'{a.name}{t}.jpg'), quality=90); print('후보 모음:', os.path.join(a.gen, f'{a.name}{t}.jpg'))
+        os.makedirs(os.path.dirname(f), exist_ok=True); im.save(f + '.tmp', 'PNG'); os.replace(f + '.tmp', f)
+        print(f'{n}/{len(todo)} {os.path.relpath(f, a.gen)}  남은 시간 약 {(time.time() - t0) / n * (len(todo) - n) / 60:.0f}분', flush=True)
+
+
+def board(a, name, rows):      # 고르기 쉽게 한 장으로. rows: (이름, 밑그림, 후보 파일들)
+    q = 320; S = Image.new('RGB', (q * (a.seeds + 1), q * len(rows))); d = ImageDraw.Draw(S)
+    for i, (label, base, files) in enumerate(rows):
+        for c, im in enumerate([base] + [Image.open(f) for f in files]): S.paste(im.convert('RGB').resize((q, q)), (c * q, i * q)); d.text((c * q + 8, i * q + 4), f'{label} {c - 1}' if c else label, fill='black', stroke_width=3, stroke_fill='white', font_size=26)
+    f = os.path.join(a.gen, name + '.jpg'); S.save(f, quality=90); print('후보 모음:', f)
+
+
+def gen(a, meta):
+    bg, color = KEYS[a.name not in GREEN]; tiers = range(a.first, a.first + 3) if a.first else range(1, 13)
+    path = lambda t, p, s: os.path.join(a.gen, f'{a.name}{t}', f'{p}-{s}.png'); jobs = []
+    for t in tiers:
+        base = place(a, meta, f'{a.name}{t}', 'idle', bg)
+        for i, pose in enumerate(MOVES):
+            ref = pose_from(meta, a.name, t, pose); images = [base]
+            prompt = f'Redraw the character of Picture 1 in a new pose: {POSES[a.name][i]}. Keep exactly the same face, hair, costume, colors, weapon, body proportions, body size, ground level and painterly art style, facing right. The whole figure and the whole weapon stay inside the picture. Flat solid {color} background, no shadow, no text, no motion lines, no effects.'
+            if ref:      # 흑백으로 넣어 견본의 옷 색이 옮지 않게 한다
+                images = [base, place(a, meta, ref, pose, '#808080').convert('L').convert('RGB')]; prompt += ' Picture 2 shows only the body pose to copy; ignore its face, clothes and weapon.'
+            jobs += [(path(t, pose, s), s, images, prompt) for s in range(a.seeds)]
+    draw(a, jobs)
+    for t in tiers: board(a, f'{a.name}{t}', [(p, place(a, meta, f'{a.name}{t}', 'idle', bg), [path(t, p, s) for s in range(a.seeds)]) for p in MOVES])
+
+
+def look(a, meta):
+    refs = json.load(open(os.path.join(REF, 'meta.json'))); want = [w if '/' in w else w + '/*' for w in a.args]; ids = [k for k in refs if any(fnmatch.fnmatch(k, w) for w in want)]
+    if not ids: sys.exit('밑그림이 없습니다. mon npc house obj floor 나 mon/wolf 처럼 적어 주세요.')
+    jobs, rows = [], []
+    for k in ids:
+        im = Image.open(os.path.join(REF, k + '.webp')).convert('RGBA'); r, g, b, al = np.asarray(im).astype(int).transpose(2, 0, 1); group = k.split('/')[0]
+        green, purple = ((g > np.maximum(r, b) + 20) & (al > 128)).sum(), ((np.minimum(r, b) > g + 20) & (al > 128)).sum(); bg, color = KEYS[int(green >= purple)]      # 몸 색과 덜 겹치는 배경
+        base = Image.alpha_composite(Image.new('RGBA', im.size, bg), im).convert('RGB'); images = [base]; what = refs[k][3]
+        if group == 'floor': prompt = f'Repaint Picture 1 ({what}) as a hand-painted dark fantasy game ground texture seen straight from above: rich natural detail, soft brushwork, even lighting, low contrast so that characters stand out on it. Keep the same colors. The ground fills the whole picture, no objects, no border, no text.'
+        else: prompt = f'Repaint Picture 1 ({what}) as a finished illustration for a Korean dark fantasy tactical RPG: painterly digital rendering, fine ink outlines, detailed materials and textures, dramatic but readable shading, muted noble colors, not flat, not vector, not cartoon. Keep the same subject, silhouette, pose, equipment, viewpoint, size and position. Flat solid {color} background, no ground, no shadow, no text.'
+        if a.style: images = [base, Image.open(a.style).convert('RGB')]
+        elif group in ('mon', 'npc'): images = [base, place(a, meta, 'inf5', 'idle', '#808080')]
+        if len(images) == 2: prompt += ' Picture 2 shows only the art style: copy its brushwork, outlines and shading, not its subject or colors.'
+        files = [os.path.join(a.gen, 'look', k, f'{s}.png') for s in range(a.seeds)]; jobs += [(f, s, images, f'{prompt} {a.say}'.strip()) for s, f in enumerate(files)]; rows.append((k.split('/')[1], base, files))
+    draw(a, jobs)
+    for n in range(0, len(rows), 6): board(a, f"look-{ids[n].replace('/', '-')}", rows[n:n + 6])
+
+
+def take(a):
+    out = os.path.join(a.gen, 'take'); os.makedirs(out, exist_ok=True)
+    for p in a.args: k, s = p.split('='); shutil.copy(os.path.join(a.gen, 'look', k, s + '.png'), os.path.join(out, k.replace('/', '-') + '.png'))
+    print(f'{len(a.args)}장을 모았습니다:', out)
 
 
 def pick(a):
@@ -75,9 +116,11 @@ def pick(a):
 
 
 if __name__ == '__main__':
-    A = argparse.ArgumentParser(); A.add_argument('do', choices=['gen', 'pick']); A.add_argument('name', choices=list(POSES)); A.add_argument('first', type=int, nargs='?', choices=[1, 4, 7, 10]); A.add_argument('picks', nargs='*')
-    A.add_argument('--seeds', type=int, default=8, choices=range(1, 11), metavar='1~10'); A.add_argument('--model', default='Qwen/Qwen-Image-Edit-2511')
+    A = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); A.add_argument('do', choices=['gen', 'pick', 'look', 'take']); A.add_argument('args', nargs='+')
+    A.add_argument('--seeds', type=int, default=8, choices=range(1, 11), metavar='1~10'); A.add_argument('--style'); A.add_argument('--say', default=''); A.add_argument('--model', default='Qwen/Qwen-Image-Edit-2511')
     A.add_argument('--art', default=os.path.join(HERE, '..', 'art')); A.add_argument('--gen', default=os.path.join(HERE, '..', 'gen'))
-    a = A.parse_args()
-    if a.do == 'pick': pick(a)
-    else: gen(a, json.load(open(os.path.join(a.art, 'meta.json'))))
+    a = A.parse_args(); meta = json.load(open(os.path.join(a.art, 'meta.json')))
+    if a.do in ('gen', 'pick'):
+        a.name, a.first, a.picks = a.args[0], int(a.args[1]) if a.args[1:] and a.args[1].isdigit() else 0, a.args[2:]
+        if a.name not in POSES or (a.args[1:] and a.first not in (1, 4, 7, 10)): sys.exit(f'이름은 {" ".join(POSES)}, 첫 단은 1 4 7 10 가운데 하나입니다.')
+    {'gen': lambda: gen(a, meta), 'pick': lambda: pick(a), 'look': lambda: look(a, meta), 'take': lambda: take(a)}[a.do]()
