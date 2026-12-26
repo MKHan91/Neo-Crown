@@ -3,11 +3,11 @@ const { open } = require('../test/lib'), fs = require('fs'), path = require('pat
 const OUT = path.join(__dirname, 'ref');
 const SAY = {      // 그림 모델에게 이것이 무엇인지 알려 주는 말
   mon: {
-    blob: 'a green slime', kingblob: 'a giant golden king slime wearing a crown', rabbit: 'a white horned rabbit', acorn: 'a small acorn creature holding a spear', leafsw: 'a small forest spirit swordsman with leafy green hair', bee: 'a giant honey bee',
+    blob: 'a green slime', kingblob: 'a giant golden king slime wearing a crown', slimelord: 'the huge slime overlord, a giant crowned slime', rabbit: 'a white horned rabbit', acorn: 'a small acorn creature holding a spear', leafsw: 'a small forest spirit swordsman with leafy green hair', bee: 'a giant honey bee',
     shroom: 'a red poisonous mushroom creature', wolf: 'a grey forest wolf', gobS: 'a goblin with a dagger and a round wooden shield', gobP: 'a goblin with a spear and a red headband', bat: 'a purple forest bat', gobM: 'a hooded goblin shaman with a magic staff', wolfking: 'a huge silver wolf king with blue eyes', gobchief: 'a huge goblin chieftain with a horned helmet, a red cape and a heavy club',
     cbat: 'a blue-grey cave bat', skelS: 'a skeleton miner with a sword', skelP: 'a skeleton with a spear', golem: 'a mossy stone golem', wisp: 'a floating blue will-o-the-wisp flame spirit', skelR: 'a skeleton lancer riding a pale horse', cgolem: 'a huge blue crystal golem', wraith: 'a ghostly spectral knight in blue-grey armor riding a phantom horse',
     lizP: 'a teal lizardman with a spear', toad: 'a green swamp toad', lizR: 'a teal lizardman lancer riding a green beast', moth: 'a poisonous moth with patterned wings', lizS: 'a teal lizardman gladiator with a bronze helmet, a sword and a shield', witch: 'a swamp witch with a pointed hat and a staff with a green orb', gtoad: 'a giant purple swamp toad', marshlord: 'a gigantic crowned toad, the lord of the swamp',
-    dkS: 'a black-iron knight with a full helmet, a sword and a shield', dkP: 'a black-iron knight with a full helmet and a spear', dkR: 'a black-iron cavalry knight riding a dark horse', dkA: 'a hooded black-iron archer with a bow', dkH: 'a dark priest in a crimson hood with a staff', garg: 'a stone gargoyle with red eyes and wide wings', dkcap: 'a black-iron guard captain with gold trim, a red cape, a sword and a golden shield', darklord: 'the dark overlord in black horned full armor with crimson trim and a greatsword',
+    dkS: 'a black-iron knight with a full helmet, a sword and a shield', dkP: 'a black-iron knight with a full helmet and a spear', dkR: 'a black-iron cavalry knight riding a dark horse', dkA: 'a hooded black-iron archer with a bow', dkH: 'a dark priest in a crimson hood with a staff', garg: 'a stone gargoyle with red eyes and wide wings', dkcap: 'a black-iron guard captain with gold trim, a red cape, a sword and a golden shield', darklord: 'the dark overlord in black horned full armor with crimson trim and a greatsword', nox: 'the final boss, the night eater: a floating mass of living darkness with one huge eye in the middle',
   },
   npc: {
     chief: 'an old village chief with a white beard, a purple robe and a staff', shop: 'a red-haired merchant man in green clothes', smith: 'a bearded muscular blacksmith with a hammer', trainer: 'a stern training master with a sword and a cape', pet: 'a gentle pink-haired animal keeper woman in a yellow robe', inn: 'a friendly innkeeper woman with a brown ponytail',
@@ -22,13 +22,16 @@ const SAY = {      // 그림 모델에게 이것이 무엇인지 알려 주는 �
 const GROUND = { grass: [0, 'grass'], path: [2, 'a dirt path'], water: [3, 'calm water'], stone: [4, 'stone paving'], cave: [5, 'a rocky cave floor'], floor: [6, 'dark castle floor tiles'], carpet: [7, 'a royal carpet'] };
 
 (async () => {
-  const t = await open(), meta = {}; fs.rmSync(OUT, { recursive: true, force: true });
+  const t = await open(), meta = {}, list = {};
   const save = (id, r, say) => { const f = path.join(OUT, id + '.webp'); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, Buffer.from(r.url.split(',')[1], 'base64')); meta[id] = [...r.at, say]; };
   await t.page.evaluate(() => { const o = sprS; sprS = (a, b, c, d, f, k) => o(a, b, c, d, f, k, 24); });      // 게임은 6배로 굽는다
   for (const g in SAY) {
-    const keys = await t.page.evaluate(g => ({ mon: Object.keys(SMDEF).concat(Object.keys(SLOOK)).filter(k => MON[k]), npc: Object.keys(SNPC), house: Object.keys(HOUSE), obj: Object.keys(SOBJ).concat('brazier', 'portal', 'portalR') })[g], g);
+    const keys = list[g] = await t.page.evaluate(g => ({ mon: Object.keys(SMDEF).concat(Object.keys(SLOOK)).filter(k => MON[k]), npc: Object.keys(SNPC), house: Object.keys(HOUSE), obj: Object.keys(SOBJ).concat('brazier', 'portal', 'portalR') })[g], g);
     const odd = keys.filter(k => !SAY[g][k]).concat(Object.keys(SAY[g]).filter(k => !keys.includes(k))); if (odd.length) throw new Error(g + ' 목록이 게임과 다름: ' + odd);
-    for (const k of keys) save(g + '/' + k, await t.page.evaluate(([g, k]) => {
+  }
+  fs.rmSync(OUT, { recursive: true, force: true });
+  for (const g in SAY) {
+    for (const k of list[g]) save(g + '/' + k, await t.page.evaluate(([g, k]) => {
       let f = g === 'mon' ? softMon(k).get('idle', 0) : g === 'npc' ? softNpc(k).get('idle', 0) : softObj(g === 'house' ? 'house_' + k : k); if (Array.isArray(f)) f = f[0];
       const w = f.c.width, h = f.c.height, d = f.c.getContext('2d').getImageData(0, 0, w, h).data; let x0 = w, y0 = h, x1 = 0, y1 = 0;
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 40) { x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); }
