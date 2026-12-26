@@ -3,4 +3,4 @@ build/game.js
 build/art.js
 test/out/
 test/env.local.js
-gen/
+gen
