@@ -44,6 +44,12 @@ const { open } = require('./lib');
     });
     if (r.after !== r.want || r.before === r.want) throw new Error(JSON.stringify(r)); return r;
   });
+  await t.step('the look-picking window swaps too when its picture arrives', async () => {
+    const r = await t.page.evaluate(async () => {
+      dbgParty(20, ['inf', 'mage']); const c = G.s.cmd[1], k = artName('mage', c.tier, c.who, 'f'), pic = () => document.querySelector('[data-sex=f] canvas').toDataURL(); delete ART[k]; for (const n in _cmdSprS) delete _cmdSprS[n]; sexWin(c, null); const before = pic(); await ART[k].wait; const after = pic(); closeModal(); return { k, meta: !!ART_META[k], swapped: before !== after };
+    });
+    if (!r.meta || !r.swapped) throw new Error(JSON.stringify(r)); return r;
+  });
   await t.step('villagers wander on open tiles only, and leave with the town', async () => {
     const r = await t.page.evaluate(() => {
       dbgParty(20, ['inf', 'priest']); go('town', 15, 13); const n = W.amb.length, seen = W.amb.map(() => new Set()); let wall = 0;
