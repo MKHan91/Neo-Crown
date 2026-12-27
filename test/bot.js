@@ -62,7 +62,7 @@ const CLS = process.argv[2] || 'inf', MAXT = +(process.argv[3] || 30000), REAL =
       if (!Bo.lvTime[lv]) { Bo.lvTime[lv] = Math.round(Bo.t); Bo.lvBattle[lv] = s.battles | 0; Bo.lvGold[lv] = Math.round((s.gold + Bo.spent) / 1000) + 'k/' + Math.round(s.gold / 1000) + 'k'; }
       return 'hunt';
     };
-  }, [CLS, process.env.RATE || 0]);
+  }, [CLS, process.env.RATE || 0, !!process.env.NOWEB]);
   const t0 = Date.now(); let lastPrint = -1e9;
   for (let i = 0; i < 200000; i++) {
     const r = await page.evaluate(() => {

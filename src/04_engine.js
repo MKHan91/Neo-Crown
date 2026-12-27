@@ -177,7 +177,7 @@ function enterMap(id, x, y) {
   const p = nearFree(x == null ? m.entry.x : x, y == null ? m.entry.y : y, 8) || { x: m.entry.x, y: m.entry.y };
   place(u, p.x, p.y); W.units.push(u); W.ctrl = u;
   if (m.def.spawns) m.def.spawns.forEach((g, gi) => { for (let i = 0; i < g[1]; i++) spawnMon(g[0], gi); });
-  setupPet(); camSnap(); hudDirty(); bgmPlay(m.def.bgm);
+  picPreload(m); setupPet(); camSnap(); hudDirty(); bgmPlay(m.def.bgm);
   if (W.mode === 'town') W.auto = false;
   for (const k in G.spr.mon) if (G.spr.mon[k] && G.spr.mon[k].drop) G.spr.mon[k].drop();      // 지난 지역의 동작 프레임은 비운다
   ambInit();

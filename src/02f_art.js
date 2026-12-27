@@ -9,6 +9,7 @@ function artFetch(k) {
 }
 function artOf(cls, tier, who) { const k = artName(cls, tier, who); artFetch(k); return ART[k] && ART[k].ok ? ART[k] : null; }
 function artReady(k) {      // 뒤늦게 온 그림: 이미 서 있는 사람과 얼굴 칸도 새 그림으로
+  if (k[1] === '_') { picReady(k); return; }
   for (const n in _cmdSprS) if (n.startsWith(k.replace('girl', 'priest'))) delete _cmdSprS[n];
   for (const u of W.units || []) if (u.c) u.spr = cmdSprite(u.c.cls, u.c.tier, u.c.who); HUD.pk = ''; if (HUD.faceKey) { HUD.faceKey = null; hudDirty(); }
   if (!G.started && R.cv) { if (ART_TITLE.includes(k) && !$('title').classList.contains('key')) paintTitleBg(); if (UI.stack.length && !/INPUT/.test((document.activeElement || {}).tagName)) UI.stack[UI.stack.length - 1].refresh(); }      // 이름을 적는 중이면 건드리지 않는다
@@ -37,15 +38,15 @@ function artSkill(P, st, k) {      // k 0.6 이 맞는 순간
 }
 function artPose(st, i, a) {      // k: 어느 그림, dx·dy 옮김, lean 윗몸 기울기(+ 앞), rot 회전, sy 키. 맞는 순간은 0.6
   const P = { k: 'idle', dx: 0, dy: 0, lean: 0, rot: 0, sy: 1, hit: 0, glow: 0, step: null, flip: false }, k = i / Math.max(1, ART_N[st] - 1), w = Math.sin(i / ART_N[st] * 6.2832), mv = !!a.f.up;
-  if (!(st in RIG_N)) return artSkill(P, st, k);
+  if (!(st in RIG_N)) { artSkill(P, st, k); if (P.k === 'hit' && k < .6 && a.f.mid && /slam|spin|dash/.test(st)) P.k = 'mid'; return P; }
   if (st === 'idle') P.sy = 1 + w * .012;
   else if (st === 'walk') { if (mv) { P.k = i % 4 < 2 ? 'w1' : 'w2'; P.dy = P.k === 'w2' ? -.9 : 0; P.sy = i % 2 ? 1 : .99; } else { P.dy = -Math.abs(w) * 1.1; P.rot = w * .03; P.lean = .07; P.step = i / RIG_N.walk * 6.2832; } }
   else if (st === 'atk' || st === 'cast') {
     const back = k < .5 ? Math.min(1, k / .3) : 0, go = k < .5 ? 0 : (k < .62 ? (k - .5) / .12 : Math.pow(1 - (k - .62) / .38, 1.5));
-    if (mv) { P.k = k < .5 ? 'up' : (k < .92 ? 'hit' : 'idle'); P.dx = k < .5 ? -1.6 * back : 3 * go; P.lean = -.06 * back + .05 * go; } else { P.lean = -.12 * back + .16 * go; P.rot = -.07 * back + .1 * go; P.dx = -2.2 * back + 6 * go; P.dy = -1.2 * back; }
+    if (mv) { P.k = k < .5 ? 'up' : (k < .6 && a.f.mid ? 'mid' : (k < .92 ? 'hit' : 'idle')); P.dx = k < .5 ? -1.6 * back : 3 * go; P.lean = -.06 * back + .05 * go; } else { if (a.f.hit && k >= .5 && k < .92) P.k = 'hit'; P.lean = -.12 * back + .16 * go; P.rot = -.07 * back + .1 * go; P.dx = -2.2 * back + 6 * go; P.dy = -1.2 * back; }
     P.hit = st === 'atk' && k >= .5 && k < .85 ? 1 - Math.abs(k - .62) / .26 : 0; P.glow = st === 'cast' ? Math.max(back, go) : 0;
   }
-  else if (st === 'hurt') { P.lean = -.24; P.dx = -1.6; P.sy = .94; }
+  else if (st === 'hurt') { if (a.f.hurt) { P.k = 'hurt'; P.lean = -.06; } else { P.lean = -.24; P.sy = .94; } P.dx = -1.6; }
   else if (st === 'win') { if (mv) P.k = 'up'; P.dy = -Math.abs(Math.sin(k * 3.1416)) * 3.4; }
   else if (st === 'weak') { P.lean = .12; P.sy = .95 + w * .012; }
   return P;
@@ -55,8 +56,8 @@ function artDraw(g, a, P, wp, col) {
   g.save(); if (P.flip) g.scale(-1, 1); g.save(); g.translate(P.dx, P.dy); g.rotate(P.rot); g.transform(1 + (1 - P.sy) * .6, 0, -P.lean, P.sy, 0, 0); g.imageSmoothingQuality = 'high';
   if (P.step === null) g.drawImage(a.im, x, y, w, h, -ax / px, -ay / px, w / px, h / px);
   else {      // 걷기 그림이 없는 단: 허리 위는 그대로 두고, 다리는 세로로 잘게 나눠 좌우를 번갈아 들어 올린다
-    const hip = Math.round(ay - a.h * px * (a.h > 32 ? .34 : .27)), n = Math.max(2, Math.round(px * .8)); g.drawImage(a.im, x, y, w, hip + 1, -ax / px, -ay / px, w / px, (hip + 1) / px);
-    for (let c = 0; c < w; c += n) { const q = Math.min(n, w - c), s = Math.tanh((c + q / 2 - ax) / px / 1.6), up = Math.max(0, Math.sin(P.step + (s < 0 ? 0 : 3.1416))) * Math.abs(s) * (a.h > 32 ? 2.6 : 2.2); g.drawImage(a.im, x + c, y + hip, q, h - hip, (c - ax) / px, (hip - ay) / px, (q + .6) / px, (h - hip) / px - up); }
+    const hip = Math.round(ay - a.h * px * (a.ride ? .34 : .27)), n = Math.max(2, Math.round(px * .8)); g.drawImage(a.im, x, y, w, hip + 1, -ax / px, -ay / px, w / px, (hip + 1) / px);
+    for (let c = 0; c < w; c += n) { const q = Math.min(n, w - c), s = Math.tanh((c + q / 2 - ax) / px / 1.6), up = Math.max(0, Math.sin(P.step + (s < 0 ? 0 : 3.1416))) * Math.abs(s) * (a.ride ? 2.6 : 2.2) * Math.max(1, a.h / 32); g.drawImage(a.im, x + c, y + hip, q, h - hip, (c - ax) / px, (hip - ay) / px, (q + .6) / px, (h - hip) / px - up); }
   }
   g.restore();
   if (P.hit > .05 && wp !== 'bow' && wp !== 'staff' && (a.f.up || (wp !== 'spear' && wp !== 'lance'))) {      // 휘두른 자국 / 찌른 자국
@@ -69,7 +70,7 @@ function artDraw(g, a, P, wp, col) {
 }
 function artBox(a, k) { const [, , w, h, ax, ay, px] = a.f[k] || a.f.idle; return [-ax / px - 9, -Math.max(ay / px, a.h) - 8, Math.max((w - ax) / px + 9, 16), Math.max(6, (h - ay) / px + 3)]; }
 function artSprite(a, wp, rider, col) {      // rigSprite 와 같은 모양이라 화면 코드는 둘을 구별하지 않는다
-  if (rider) wp = 'lance'; const cache = {}, sp = {
+  a.ride = !!rider; if (rider) wp = 'lance'; const cache = {}, sp = {
     rig: 1, n: ART_N, mode: rider ? 'ride' : 'walk', big: false, h: a.h, face: a.face, bow: wp === 'bow',
     get(st, i) { const s = st === 'blink' ? 'idle' : st; return frameOf(cache, s + i, () => { const P = artPose(s, i, a), b = artBox(a, P.k); if (P.hit > .05) b[2] = Math.max(b[2], 40); if (P.flip) [b[0], b[2]] = [-b[2], -b[0]]; if (P.rot < -.2 || P.dx > 7 || P.dy < -5) { b[0] -= 10; b[1] -= 14; b[2] += 10; b[3] += 6; } if (P.glow > .05) { b[0] = Math.min(b[0], -a.h * .8); b[2] = Math.max(b[2], a.h * .8); } return sprS(b[0], b[1], b[2], b[3], g => artDraw(g, a, P, wp, col)); }); },
     drop() { for (const n in cache) delete cache[n]; }

@@ -1,0 +1,22 @@
+// 그림 파일 점검: ART_META 에 적힌 몬스터·주민·사물·바닥 그림이 모두 내려받아지고, 몬스터의 모든 동작이 빈 그림 없이 그려지는지. 그림이 없는 빌드에서는 코드 그림으로 같은 것을 본다
+const { open } = require('./lib');
+(async () => {
+  const T = await open(), { page, shot, step, sleep } = T;
+  await step('every picture arrives', async () => {
+    const r = await page.evaluate(async () => { const L = Object.keys(ART_META); L.forEach(artFetch); for (let i = 0; i < 150 && L.some(k => !ART[k].ok); i++) await new Promise(r => setTimeout(r, 100)); const n = {}; for (const k of L) { const t = k[1] === '_' ? k[0] : 'char'; n[t] = (n[t] || 0) + 1; } return { bad: L.filter(k => !ART[k].ok), n }; });
+    if (r.bad.length) throw new Error('missing ' + r.bad.slice(0, 9)); return r.n;
+  });
+  await step('every monster and villager moves', async () => {
+    const r = await page.evaluate(() => {
+      const bad = [], ink = o => { const c = document.createElement('canvas'); c.width = c.height = 24; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(o.c, 0, 0, 24, 24); const d = g.getImageData(0, 0, 24, 24).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++; return n; };
+      const ids = [...new Set(Object.keys(MON).map(k => MON[k].look || k))], see = (k, s) => { if (!s) { bad.push(k + ' none'); return; } for (const st in RIG_N) for (const i of [0, Math.floor(RIG_N[st] / 2), RIG_N[st] - 1]) { const f = s.get(st, i); if (!f || ink(f) < 12) bad.push(k + ' ' + st + i); if (f && (f.w > 260 || f.h > 200)) bad.push(k + ' too big ' + [f.w | 0, f.h | 0]); } if (!(s.h > 5 && s.h < 90)) bad.push(k + ' h ' + s.h); if (!s.fr[0]) bad.push(k + ' fr'); s.drop(); };
+      for (const id of ids) see(id, G.spr.mon[id]); for (const id in SNPC) see(id, G.spr.npc[id]); return { bad: bad.slice(0, 12), n: ids.length + Object.keys(SNPC).length };
+    });
+    if (r.bad.length) throw new Error(r.bad.join(' | ')); return r.n;
+  });
+  await step('every area draws with its pictures', async () => {
+    for (const z of ['town', 'meadow', 'forest', 'mine', 'marsh', 'citadel', 'abyss']) { await page.evaluate(z => { while (UI.stack.length) closeModal(); if (B.on) B.on = false; dbgParty(40, ['inf', 'priest', 'arc', 'mage']); G.s.tips = { battle: 1, srpg: 1, auto: 1 }; go(z); sim(.3); }, z); await sleep(500); await shot('7_' + z); if (z !== 'town') { await page.evaluate(() => fight({})); await sleep(1500); await shot('7_' + z + '_b'); } }
+    return 'ok';
+  });
+  await T.done();
+})();

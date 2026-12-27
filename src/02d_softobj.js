@@ -241,6 +241,7 @@ function softIcon(k) {
 }
 const OBJ_KEYS = Object.keys(SOBJ).concat(['brazier', 'portal', 'portalR', 'cwall', 'kwall', 'cwallT', 'kwallT', 'house_shop', 'house_smith', 'house_inn', 'house_trainer', 'house_chief']);
 function softObj(k) {
+  const pic = picObj(k); if (pic) return pic;
   const d = SOBJ[k]; if (d) return sprS(d[0][0], d[0][1], d[0][2], d[0][3], d[1]);
   if (k === 'brazier') return [0, 1, 2].map(f => sprS(-9, -20, 9, 2, g => { sLimb(g, -2.8, 0, -1.2, -5, .8, '#4a4658'); sLimb(g, 2.8, 0, 1.2, -5, .8, '#4a4658'); sFlame(g, f, -7.4); sPoly(g, [-4.6, -8.6, 4.6, -8.6, 3.1, -4.8, -3.1, -4.8], .9); sTone(g, '#55506a', -8.6, -4.8); }));
   if (k === 'portal') return [0, 1, 2].map(f => sprS(-13, -23, 13, 2, g => sPortal(g, f, '#7ad7ff', '#6a4fd0')));
@@ -262,7 +263,8 @@ function bakeGroundSoft(m) {
   g.scale(GS, GS); g.lineJoin = 'round'; g.lineCap = 'round';
   const r = mulberry32(m.def.seed * 7 + 3), at = (x, y) => tileAt(m, x, y);
   const baseSet = th.grass || th.cave || th.floor, isG = t => t === T_GRASS || t === T_GRASS2;
-  g.fillStyle = baseSet[0]; g.fillRect(0, 0, w * 16, h * 16);
+  const pic = {}, pf = k => (k in pic ? pic[k] : (pic[k] = picFloor(g, m.def.theme, k))), PB = pf(th.grass ? 'grass' : (th.cave ? 'cave' : 'floor'));      // 그림으로 된 바닥. 없으면 null 이고 아래 색으로 칠한다
+  g.fillStyle = PB || baseSet[0]; g.fillRect(0, 0, w * 16, h * 16); if (PB) { g.fillStyle = rgba(baseSet[0], th.grass ? .34 : .2); g.fillRect(0, 0, w * 16, h * 16); }      // 지역의 색을 얇게 덮어 무늬를 가라앉힌다. 그래야 선 사람이 잘 보인다
   const each = (type, fn) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (T[y * w + x] === type) fn(x, y, x * 16, y * 16); };
   // 같은 지형끼리는 반듯하게 잇고, 바깥으로 드러난 모서리만 둥글린다. 드러난 변에는 붓 자국을 얹어 선이 살짝 울게 한다.
   const pad = (px, py, gr, rad, col) => {
@@ -279,12 +281,13 @@ function bakeGroundSoft(m) {
   };
   const mottle = (n, cols, a0, a1, r0, r1) => { for (let i = 0; i < n; i++) { const x = r() * w * 16, y = r() * h * 16, rad = r0 + r() * (r1 - r0); sGlow(g, x, y, rad, cols[Math.floor(r() * cols.length)], a0 + r() * (a1 - a0)); } };
   // 풀밭의 얼룩
-  if (th.grass) {
+  if (PB) { if (th.grass) each(T_GRASS2, (x, y, px, py) => sGlow(g, px + 8, py + 8, 15, th.grass2[1], .28)); }
+  else if (th.grass) {
     mottle(Math.round(w * h / 2.2), [th.grass[1], th.grass[2], th.grass[2]], .12, .3, 9, 26);
     each(T_GRASS2, (x, y, px, py) => sGlow(g, px + 8, py + 8, 15, th.grass2[1], .55));
   } else mottle(Math.round(w * h / 2.6), [baseSet[1], baseSet[2]], .14, .32, 8, 22);
   // 풀 포기와 꽃
-  if (th.grass) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+  if (th.grass && !PB) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     if (!isG(T[y * w + x])) continue;
     const n = r() < .55 ? 1 + (r() < .3 ? 1 : 0) : 0;
     for (let i = 0; i < n; i++) { const tx = x * 16 + 2 + r() * 12, ty = y * 16 + 4 + r() * 11, col = rgba(shade(th.grass[1], .86), .75); g.strokeStyle = col; g.lineWidth = .5; for (const d of [-1.3, 0, 1.3]) { g.beginPath(); g.moveTo(tx + d * .4, ty); g.quadraticCurveTo(tx + d * .6, ty - 1.8, tx + d * 1.1, ty - 2.6 - (d ? 0 : .8)); g.stroke(); } }
@@ -294,13 +297,15 @@ function bakeGroundSoft(m) {
   // 길: 어두운 테두리를 넓게 깔고 그 위에 밝은 흙
   if (th.path) {
     each(T_PATH, (x, y, px, py) => pad(px, py, 2.2, 6.5, rgba(shade(th.path[1], .8), .9)));
-    each(T_PATH, (x, y, px, py) => pad(px, py, .9, 6, th.path[0]));
-    each(T_PATH, (x, y, px, py) => { sGlow(g, px + 3 + r() * 10, py + 3 + r() * 10, 5 + r() * 4, th.path[2], .3); for (let i = 0; i < 2; i++) if (r() < .6) { sEll(g, px + 2 + r() * 12, py + 2 + r() * 12, .6 + r() * .7, .4 + r() * .4, r() * 3); g.fillStyle = rgba(r() < .5 ? th.path[1] : th.path[2], .8); g.fill(); } });
+    each(T_PATH, (x, y, px, py) => pad(px, py, .9, 6, pf('path') || th.path[0]));
+    if (pf('path')) each(T_PATH, (x, y, px, py) => { g.fillStyle = rgba(th.path[0], .3); g.fillRect(px, py, 16, 16); });
+    if (!pf('path')) each(T_PATH, (x, y, px, py) => { sGlow(g, px + 3 + r() * 10, py + 3 + r() * 10, 5 + r() * 4, th.path[2], .3); for (let i = 0; i < 2; i++) if (r() < .6) { sEll(g, px + 2 + r() * 12, py + 2 + r() * 12, .6 + r() * .7, .4 + r() * .4, r() * 3); g.fillStyle = rgba(r() < .5 ? th.path[1] : th.path[2], .8); g.fill(); } });
   }
   // 돌바닥(마을 광장)
   if (th.stone) {
     each(T_STONE, (x, y, px, py) => pad(px, py, 1.4, 4, shade(th.stone[1], .82)));
-    each(T_STONE, (x, y, px, py) => {      // 줄마다 반 칸씩 어긋난 돌
+    if (pf('stone')) each(T_STONE, (x, y, px, py) => pad(px, py, .4, 3.4, pf('stone')));
+    else each(T_STONE, (x, y, px, py) => {      // 줄마다 반 칸씩 어긋난 돌
       for (let j = 0; j < 2; j++) {
         const oy = py + j * 8 + .7, segs = ((y * 2 + j) & 1) ? [-4, 4, 12] : [0, 8];
         for (const sx of segs) {
@@ -314,34 +319,35 @@ function bakeGroundSoft(m) {
     });
   }
   // 동굴 바닥의 금과 자갈
-  if (th.cave) each(T_CAVE, (x, y, px, py) => { if (r() < .16) { const cx = px + 3 + r() * 8, cy = py + 3 + r() * 8; sLine(g, [cx, cy, cx + 2 + r() * 2, cy + 1.2, cx + 3 + r() * 2, cy + 3.4], rgba(shade(th.cave[1], .7), .7), .4); } if (r() < .3) { sEll(g, px + 2 + r() * 12, py + 2 + r() * 12, .9 + r(), .6 + r() * .5); g.fillStyle = rgba(th.cave[2], .7); g.fill(); } });
+  if (th.cave && !PB) each(T_CAVE, (x, y, px, py) => { if (r() < .16) { const cx = px + 3 + r() * 8, cy = py + 3 + r() * 8; sLine(g, [cx, cy, cx + 2 + r() * 2, cy + 1.2, cx + 3 + r() * 2, cy + 3.4], rgba(shade(th.cave[1], .7), .7), .4); } if (r() < .3) { sEll(g, px + 2 + r() * 12, py + 2 + r() * 12, .9 + r(), .6 + r() * .5); g.fillStyle = rgba(th.cave[2], .7); g.fill(); } });
   // 성채 바닥: 큰 석판
-  if (th.floor) each(T_FLOOR, (x, y, px, py) => {
+  if (th.floor && !PB) each(T_FLOOR, (x, y, px, py) => {
     sPoly(g, [px + .5, py + .5, px + 15.5, py + .5, px + 15.5, py + 15.5, px + .5, py + 15.5], 1.2); const gr = g.createLinearGradient(px, py, px + 16, py + 16); gr.addColorStop(0, shade(th.floor[2], .92)); gr.addColorStop(.5, th.floor[0]); gr.addColorStop(1, th.floor[1]); g.fillStyle = gr; g.fill();
     g.strokeStyle = rgba('#14121f', .5); g.lineWidth = .5; g.stroke();
     if (r() < .12) { const cx = px + 4 + r() * 6, cy = py + 4 + r() * 6; sLine(g, [cx, cy, cx + 2.4, cy + 1.4, cx + 2.8, cy + 3.6], rgba('#14121f', .5), .35); }
   });
   if (th.carpet) each(T_CARPET, (x, y, px, py) => {
-    g.fillStyle = th.carpet[0]; g.fillRect(px, py, 16, 16); sGlow(g, px + 8, py + 8, 9, shade(th.carpet[0], 1.25), .25);
+    const pc = pf('carpet'); g.fillStyle = pc || th.carpet[0]; g.fillRect(px, py, 16, 16); if (!pc) sGlow(g, px + 8, py + 8, 9, shade(th.carpet[0], 1.25), .25);
     g.fillStyle = th.carpet[2];
     if (at(x - 1, y) !== T_CARPET) { g.fillRect(px + 1.2, py, 1, 16); g.fillStyle = th.carpet[1]; g.fillRect(px, py, .8, 16); g.fillStyle = th.carpet[2]; }
     if (at(x + 1, y) !== T_CARPET) { g.fillRect(px + 13.8, py, 1, 16); g.fillStyle = th.carpet[1]; g.fillRect(px + 15.2, py, .8, 16); g.fillStyle = th.carpet[2]; }
-    if ((y & 1) === 0) { const cx = at(x - 1, y) !== T_CARPET ? px + 9 : px + 7; sPoly(g, [cx, py + 5.4, cx + 2.6, py + 8, cx, py + 10.6, cx - 2.6, py + 8]); g.fillStyle = rgba(th.carpet[2], .7); g.fill(); }
+    if ((y & 1) === 0 && !pc) { const cx = at(x - 1, y) !== T_CARPET ? px + 9 : px + 7; sPoly(g, [cx, py + 5.4, cx + 2.6, py + 8, cx, py + 10.6, cx - 2.6, py + 8]); g.fillStyle = rgba(th.carpet[2], .7); g.fill(); }
   });
   each(T_WOOD, (x, y, px, py) => { g.fillStyle = '#5a3d24'; g.fillRect(px, py, 16, 16); for (let i = 0; i < 4; i++) { sPoly(g, [px + .3, py + i * 4 + .3, px + 15.7, py + i * 4 + .3, px + 15.7, py + i * 4 + 3.7, px + .3, py + i * 4 + 3.7], .8); const gr = g.createLinearGradient(0, py + i * 4, 0, py + i * 4 + 4); gr.addColorStop(0, '#c08a55'); gr.addColorStop(1, '#96673c'); g.fillStyle = gr; g.fill(); } });
   // 물: 젖은 기슭 → 물 → 얕은 가운데 → 반짝임
   if (th.water) {
     each(T_WATER, (x, y, px, py) => pad(px, py, 2.4, 6.5, rgba(mixHex(th.water[1], (th.path || th.grass)[1], .5), .95)));
-    each(T_WATER, (x, y, px, py) => pad(px, py, 1, 6, th.water[0]));
-    each(T_WATER, (x, y, px, py) => { sGlow(g, px + 8, py + 8, 10, th.water[2], .3); if (at(x, y - 1) !== T_WATER) { g.fillStyle = rgba(th.water[1], .55); g.fillRect(px - .5, py - .6, 17, 2.4); } });
+    each(T_WATER, (x, y, px, py) => pad(px, py, 1, 6, pf('water') || th.water[0]));
+    each(T_WATER, (x, y, px, py) => { if (!pf('water')) sGlow(g, px + 8, py + 8, 10, th.water[2], .3); else { g.fillStyle = rgba(th.water[0], .3); g.fillRect(px, py, 16, 16); } if (at(x, y - 1) !== T_WATER) { g.fillStyle = rgba(th.water[1], .55); g.fillRect(px - .5, py - .6, 17, 2.4); } });
     each(T_WATER, (x, y, px, py) => { for (let i = 0; i < 2; i++) if (r() < .55) { const wx = px + 2 + r() * 9, wy = py + 4 + r() * 9; g.beginPath(); g.moveTo(wx, wy); g.quadraticCurveTo(wx + 1.6, wy - .9, wx + 3.2, wy); g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = .45; g.stroke(); } });
   }
   // 벽: 윗면은 반 칸 올려 이어 붙이고, 아래가 트인 곳에만 앞면을 세운다
   if (m.wallKey) {
-    const key = m.wallKey, cw = WALLC[key];
+    const key = m.wallKey, cw = WALLC[key], pw = picTile(g, 'c_' + m.def.theme);      // pw: 그림으로 된 벽(전투 땅의 절벽과 같은 돌)
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       if (T[y * w + x] !== T_WALL) continue;
-      const v = m.wallVar[y * w + x] || 0; g.save(); g.translate(x * 16 + 8, y * 16 + 16); sWallTop(g, key, v % 2); if (at(x, y + 1) < 0) { g.fillStyle = cw[0]; g.fillRect(-8, -8, 16, 8); } else if (at(x, y + 1) !== T_WALL) sWallFront(g, key, v); g.restore();
+      const v = m.wallVar[y * w + x] || 0; if (pw) { const px = x * 16, py = y * 16, open = at(x, y + 1) !== T_WALL && at(x, y + 1) >= 0; g.fillStyle = pw; g.fillRect(px, py - 8, 16, 24); g.fillStyle = 'rgba(20,14,40,.5)'; g.fillRect(px, py - 8, 16, open ? 16 : 24); if (open) { g.fillStyle = 'rgba(255,240,215,.16)'; g.fillRect(px, py + 8, 16, .8); const q = g.createLinearGradient(0, py + 11, 0, py + 16); q.addColorStop(0, 'rgba(20,14,40,0)'); q.addColorStop(1, 'rgba(20,14,40,.45)'); g.fillStyle = q; g.fillRect(px, py + 11, 16, 5); } continue; }
+      g.save(); g.translate(x * 16 + 8, y * 16 + 16); sWallTop(g, key, v % 2); if (at(x, y + 1) < 0) { g.fillStyle = cw[0]; g.fillRect(-8, -8, 16, 8); } else if (at(x, y + 1) !== T_WALL) sWallFront(g, key, v); g.restore();
     }
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {      // 윗면 가장자리 선
       if (T[y * w + x] !== T_WALL) continue; const px = x * 16, py = y * 16 - 8;

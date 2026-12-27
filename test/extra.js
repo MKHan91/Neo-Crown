@@ -136,7 +136,7 @@ const path = require('path');
     pg.on('pageerror', e => errs.push(e.message)); pg.on('console', m => { if (m.type() === 'error' && !/ERR_|Failed to load/.test(m.text())) errs.push(m.text()); });
     await pg.route('https://cdn.jsdelivr.net/npm/@fontsource/**', r => r.abort());      // 웹 글꼴 없이도 뜨는지 함께 본다
     if (init) await pg.addInitScript(init);
-    await pg.goto('file://' + path.join(__dirname, '..', 'build', 'index.html')); await sleep(800);
+    await pg.goto('file://' + path.join(process.env.BUILD_DIR || path.join(__dirname, '..', 'build'), 'index.html')); await sleep(800);
     return { browser, pg, errs };
   };
   // 저장 문자열 하나 만들기
@@ -146,7 +146,7 @@ const path = require('path');
   { // hot.data 로 바로 복원
     const a = await mk(`window.claude = { hot: { data: { save: ${JSON.stringify(saveJson)} }, snapshot(fn) { window.__snap = fn; } } };`);
     const r = await a.pg.evaluate(() => ({ started: G.started, name: G.s && G.s.cmd[0].name, lv: G.s && G.s.cmd[0].lv, title: !document.getElementById('title').hidden, snap: typeof window.__snap === 'function' ? JSON.parse(window.__snap().save).gold : null }));
-    console.log(a.errs.length ? 'FAIL hot ' + a.errs.join('|') : 'ok   hot restore', JSON.stringify(r)); await a.browser.close();
+    if (a.errs.length) process.exitCode = 1; console.log(a.errs.length ? 'FAIL hot ' + a.errs.join('|') : 'ok   hot restore', JSON.stringify(r)); await a.browser.close();
   }
   const fakeCloud = (docJson, delay) => `
     window.__cloud = { doc: ${docJson ? JSON.stringify({ v: 1, json: docJson }) : 'null'}, sets: 0, dels: 0 };
@@ -160,24 +160,24 @@ const path = require('path');
     const r = await a.pg.evaluate(() => ({ started: G.started, name: G.s.cmd[0].name, gold: G.s.gold, path: window.__cloud.path, ready: SAVE.ready }));
     await a.pg.evaluate(() => { G.s.gold += 5; SAVE.last = 0; saveGame(true); }); await sleep(200);
     const sets = await a.pg.evaluate(() => [window.__cloud.sets, JSON.parse(window.__cloud.doc.json).gold]);
-    console.log(a.errs.length ? 'FAIL cloud-continue ' + a.errs.join('|') : 'ok   cloud continue', JSON.stringify({ has, r, sets })); await a.browser.close();
+    if (a.errs.length) process.exitCode = 1; console.log(a.errs.length ? 'FAIL cloud-continue ' + a.errs.join('|') : 'ok   cloud continue', JSON.stringify({ has, r, sets })); await a.browser.close();
   }
   { // 새 게임을 먼저 시작했는데 뒤늦게 클라우드 기록이 도착: 물어본다
-    const a = await mk(fakeCloud(saveJson, 2500));
+    const a = await mk(fakeCloud(saveJson, 7000));
     await a.pg.click('#btn-new'); await sleep(200); await a.pg.click('#btn-start'); await sleep(500);
-    await a.pg.evaluate(() => { while (UI.stack.length) closeModal(); }); await sleep(2400);
+    await a.pg.evaluate(() => { while (UI.stack.length) closeModal(); }); await a.pg.waitForFunction(() => UI.stack.length, null, { timeout: 15000 });      // 시작하는 데 오래 걸려도 기록이 그보다 늦게 오게 넉넉히 미뤘다
     const t = await a.pg.evaluate(() => ({ modal: UI.stack.length ? UI.stack[0].o.title : null, blocked: SAVE.blocked, sets: window.__cloud.sets }));
     await a.pg.screenshot({ path: path.join(__dirname, 'out', '47_cloud_prompt.png') });
     await a.pg.click('.modal .btn.gold'); await sleep(600);
     const r = await a.pg.evaluate(() => ({ name: G.s.cmd[0].name, lv: G.s.cmd[0].lv, blocked: SAVE.blocked }));
-    console.log(a.errs.length ? 'FAIL cloud-late ' + a.errs.join('|') : 'ok   cloud late arrival', JSON.stringify({ t, r })); await a.browser.close();
+    if (a.errs.length) process.exitCode = 1; console.log(a.errs.length ? 'FAIL cloud-late ' + a.errs.join('|') : 'ok   cloud late arrival', JSON.stringify({ t, r })); await a.browser.close();
   }
   { // 클라우드에 아무것도 없을 때: 새 게임 저장이 올라간다
     const a = await mk(fakeCloud(null, 100));
     await a.pg.click('#btn-new'); await sleep(200); await a.pg.click('#btn-start'); await sleep(600);
     await a.pg.evaluate(() => { SAVE.last = 0; G.s.gold += 1; saveGame(true); }); await sleep(200);
     const r = await a.pg.evaluate(() => ({ sets: window.__cloud.sets, has: !!window.__cloud.doc, text: saveStatusText() }));
-    console.log(a.errs.length ? 'FAIL cloud-empty ' + a.errs.join('|') : 'ok   cloud empty', JSON.stringify(r)); await a.browser.close();
+    if (a.errs.length) process.exitCode = 1; console.log(a.errs.length ? 'FAIL cloud-empty ' + a.errs.join('|') : 'ok   cloud empty', JSON.stringify(r)); await a.browser.close();
   }
   // ---- 가로 폰 / 데스크톱 화면 ----
   for (const [name, vp] of [['48_landscape', { viewport: { width: 800, height: 370 }, deviceScaleFactor: 2 }], ['49_desktop', { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, isMobile: false, hasTouch: false }]]) {
@@ -185,6 +185,6 @@ const path = require('path');
     await a.pg.screenshot({ path: path.join(__dirname, 'out', name + '_title.png') });
     await a.pg.evaluate(() => { const s = freshSave('한별', 'inf'); s.cmd = ['inf', 'mage', 'arc', 'cav'].map((c, i) => freshCmd(['한별', '도윤', '서아', '지호'][i], c, 9)); s.tips = { battle: 1, srpg: 1, auto: 1, forest: 1 }; s.seen = { town: 1, forest: 1 }; G.s = s; startGame(false); enterMap('forest'); const u = W.ctrl, m = W.units.filter(v => v.kind === 'mon').sort((a, b) => cheb(a.x, a.y, u.x, u.y) - cheb(b.x, b.y, u.x, u.y))[0], p = nearFree(m.x - 2, m.y, 3); freeOcc(u); place(u, p.x, p.y); camSnap(); battleStart(m, {}); });
     await sleep(2800); await a.pg.screenshot({ path: path.join(__dirname, 'out', name + '_play.png') });
-    console.log(a.errs.length ? 'FAIL ' + name + ' ' + a.errs.join('|') : 'ok   ' + name); await a.browser.close();
+    if (a.errs.length) process.exitCode = 1; console.log(a.errs.length ? 'FAIL ' + name + ' ' + a.errs.join('|') : 'ok   ' + name); await a.browser.close();
   }
 })();

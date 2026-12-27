@@ -219,7 +219,8 @@ const SNPC = {
   girl2: { hair: '#5a3a5e', hairStyle: 'pony', cloth: '#8fb8e8', trim: '#ffffff', robe: 1, eye: '#4a6aa8', lash: 1, expr: 'smile' },
   granpa: { hair: '#d8d4dc', hairStyle: 'short', beard: '#d8d4dc', cloth: '#7a8a5a', trim: '#e9dfc4', robe: 1, weapon: 'staff', orb: '#b98a5a', wood: '#8a6a44' },
 };
-function softMon(id) {
+function softMon(id) { return picMon(id, softMonCode(id)); }
+function softMonCode(id) {
   const d = SMDEF[id];
   if (!d) { const L = SLOOK[id]; if (!L) return undefined; if (L[0]) L[1].rider = 1; return rigSprite(L[1], L[2]); }
   const k = d[6] || 1, b = SBOX[d[4]], cache = {}, sp = {
@@ -229,7 +230,7 @@ function softMon(id) {
   };
   Object.defineProperty(sp, 'fr', { get: () => [sp.get('idle', 0)] }); return sp;
 }
-function softNpc(id) { return SNPC[id] ? rigSprite(SNPC[id]) : undefined; }
+function softNpc(id) { return SNPC[id] ? picNpc(id, rigSprite(SNPC[id])) : undefined; }
 const _cmdSprS = {};
 function softCmd(cls, tier, who) {
   const k = cls + tier + (who || '');
@@ -266,4 +267,4 @@ const SPET = {
     sEyes(g, 0, -3, 1.7, .72, '#1b1526'); g.beginPath(); g.arc(0, -1.6, .7, .4, 2.74); g.strokeStyle = '#5a5468'; g.lineWidth = .35; g.stroke();
   },
 };
-function softPet(kind) { return SPET[kind] ? [0, 1, 2].map(st => sprS(-9.5, -19, 9.5, 2, g => SPET[kind](g, st))) : undefined; }
+function softPet(kind) { return SPET[kind] ? [0, 1, 2].map(st => picStill('p_' + kind + (st + 1)) || sprS(-9.5, -19, 9.5, 2, g => SPET[kind](g, st))) : undefined; }

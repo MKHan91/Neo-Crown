@@ -183,7 +183,7 @@ function migrate(s) {
   s.cmd = s.cmd.filter(c => c && CLASSES[c.cls]).slice(0, ROSTER); if (!s.cmd.length) return null;
   for (const c of s.cmd) {
     c.name = String(c.name || '지휘관').slice(0, 8); c.lv = clamp(c.lv | 0, 1, MAXLV); c.tier = Math.min(clamp(c.tier | 0, 1, NT), tierForLv(c.lv));
-    c.exp = Math.max(0, +c.exp || 0); if ((s.v | 0) < 5) c.exp = Math.floor(c.exp * (5.5 + c.lv * .5 + c.lv * c.lv * .004) / (4.5 + c.lv * .32 + c.lv * c.lv * .002));      // 필요한 경험치가 늘었다: 막대가 차 있던 만큼은 그대로
+    c.exp = Math.max(0, +c.exp || 0); if ((s.v | 0) < 7) { const q = c.lv; c.exp = Math.floor(c.exp * (5.5 + q * .7 + q * q * .0055) / ((s.v | 0) < 5 ? 4.5 + q * .32 + q * q * .002 : 5.5 + q * .5 + q * q * .004)); }      // 필요한 경험치가 늘었다: 막대가 차 있던 만큼은 그대로
     c.sp = Math.max(0, c.sp | 0); c.ai = (c.ai | 0) % 3; c.auto = !two && !!c.auto; if (two && c.lv > 1) c.free = 1;      // 저절로 나뉘어 있던 포인트를 한 번은 공짜로 돌려받게
    
     for (const k of ['sl', 'alt']) { const o = {}; if (c[k] && typeof c[k] === 'object') for (const b of CLASSES[c.cls].skills) { const v = clamp(c[k][b.id] | 0, 0, k === 'sl' ? b.max : 1); if (v) o[b.id] = v; } c[k] = o; }
@@ -212,7 +212,7 @@ function migrate(s) {
   if ((s.v | 0) < 4 && (s.seen.forest || s.flags.s1)) { s.flags.s0 = 1; s.story.pre_s0 = s.story.post_s0 = 1; }      // 이미 숲에 다니던 사람은 초원 보스에게 막히지 않게
   if ((s.v | 0) < 4 && s.cmd.length > 2 + s.cmd.filter(c => c.who === 'kai').length) s.hired = 1;
   for (const c of s.cmd) { if (!Array.isArray(c.web)) c.web = []; webClean(c, s); }
-  s.v = 6;
+  s.v = 7;
   return s;
 }
 function serialize() {

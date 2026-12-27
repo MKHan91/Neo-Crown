@@ -35,7 +35,7 @@ const { open } = require('./lib');
     await waitFor(() => B.phase === 'player' && !!B.sel && !battleBusy(), 5000, 'player phase'); await sleep(950); await shot('08_my_turn');
   });
   await step('move by touching a blue tile', async () => {
-    const r = await page.evaluate(() => { const u = B.sel, R1 = B.reach, w = R1.w; let best = null; for (const i of R1.list) { if (R1.d[i] !== 1) continue; const x = i % w, y = (i / w) | 0; if (!foes().some(e => cheb(e.x, e.y, x, y) <= 1)) { best = [x, y]; break; } } return { from: [u.x, u.y], to: best, tick: u.tick }; });
+    const r = await page.evaluate(() => { const u = B.sel, R1 = B.reach, w = R1.w; let best = null; for (const i of R1.list) { if (R1.d[i] !== 1) continue; const x = i % w, y = (i / w) | 0; if (!foes().some(e => cheb(e.x, e.y, x, y) <= 1) && !allies().some(v => v !== u && cheb(v.x, v.y, x, y) <= 1)) { best = [x, y]; break; } } return { from: [u.x, u.y], to: best, tick: u.tick }; });
     if (!r.to) return;
     await tap(r.to[0], r.to[1]); await waitFor(() => !battleBusy() && B.sel && B.sel.x === (window._tx = B.sel.x), 3000, 'moved');
     const a = await page.evaluate(() => ({ pos: [B.sel.x, B.sel.y], tick: B.sel.tick, undo: !!B.undo }));

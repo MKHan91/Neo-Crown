@@ -3,7 +3,7 @@ const ENV = require('./env');
 const { chromium } = ENV.playwright();
 const path = require('path'), fs = require('fs');
 const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
-const BUILD = path.join(__dirname, '..', 'build'), TYPE = { '.html': 'text/html; charset=utf-8', '.webp': 'image/webp' };
+const BUILD = process.env.BUILD_DIR || path.join(__dirname, '..', 'build'), TYPE = { '.html': 'text/html; charset=utf-8', '.webp': 'image/webp' };
 const serve = () => new Promise(ok => { const s = require('http').createServer((q, r) => { const f = path.join(BUILD, path.normalize(q.url.split('?')[0]).replace(/^\/$/, '/index.html')); if (!f.startsWith(BUILD) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TYPE[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); }).listen(0, '127.0.0.1', () => ok(s)); });      // 그림 파일을 읽으려면 file:// 로는 안 된다
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -54,7 +54,7 @@ async function open(opts) {
   }, !!opts.story);
   const shot = async n => { await page.screenshot({ path: path.join(OUT, n + '.png') }); };
   const step = async (name, fn) => { try { const r = await fn(); console.log('ok  ', name, r === undefined ? '' : JSON.stringify(r)); } catch (e) { console.log('FAIL', name, '\n    ', String(e.message).split('\n')[0]); errors.push('STEP ' + name + ': ' + e.message); } };
-  const done = async () => { console.log(errors.length ? '\nERRORS(' + errors.length + '):\n' + errors.slice(0, 12).join('\n') : '\nno errors'); await browser.close(); server.close(); };
+  const done = async () => { console.log(errors.length ? '\nERRORS(' + errors.length + '):\n' + errors.slice(0, 12).join('\n') : '\nno errors'); if (errors.length) process.exitCode = 1; await browser.close(); server.close(); };
   return { browser, page, errors, shot, step, done, sleep };
 }
 module.exports = { open, sleep, OUT };

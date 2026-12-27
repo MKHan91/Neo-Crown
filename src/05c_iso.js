@@ -35,8 +35,9 @@ function isoHeights(m, r) {
 }
 
 /* ---------- 절벽 바위결 ---------- */
-function isoWall(L) {
+function isoWall(L, th) {
   const U = 32 * 16, V = (ZTOP - FLOOR) * HZ, c = mkCanvas(U * BS, V * BS), g = c.getContext('2d'), r = mulberry32(77); g.scale(BS, BS); g.lineJoin = 'round';
+  const pic = th && picTile(g, 'c_' + th); if (pic) { g.fillStyle = pic; g.fillRect(0, 0, U, V); const q = g.createLinearGradient(0, 0, 0, V); q.addColorStop(0, 'rgba(24,18,44,0)'); q.addColorStop(1, 'rgba(24,18,44,.36)'); g.fillStyle = q; g.fillRect(0, 0, U, V); return c; }      // 그림으로 된 절벽
   g.fillStyle = L.gap; g.fillRect(0, 0, U, V);
   for (let v = L.brick ? 0 : -2, row = 0; v < V; row++) {      // 층층이 쌓인 바위(성채는 반듯한 벽돌): 위는 밝고 아래 모서리는 어둡다
     const hh = L.brick ? HZ / 2 : 4 + r() * 3.4;
@@ -113,7 +114,7 @@ function isoBake() {      // 전투가 시작될 때 한 번
   Object.assign(ISO, { m, rect: r, x0, y0, w, h, look, falls: [], waters: [], occ: {}, pan: { x: 0, y: 0 } }); isoHeights(m, r);
   const tiles = new Uint8Array(w * h); isoEach((x, y) => { const t = m.tiles[y * m.w + x]; tiles[(y - y0) * w + x - x0] = t === T_GRASS || t === T_GRASS2 ? 99 : t; if (t === T_WATER) ISO.waters.push([x, y]); });      // 풀 포기와 꽃은 눕지 않게 따로 심으므로 바닥에서는 뺀다
   const flat = { w, h, def: m.def, tiles, theme: Object.assign({}, m.theme, look.th), objs: Array.from({ length: h }, () => []) }; bakeGroundSoft(flat); ISO.tex = flat.groundS;
-  if (ISO.rockOf !== look) { ISO.rock = isoWall(look); ISO.rockOf = look; }
+  if (ISO.rockOf !== look) { ISO.rock = isoWall(look, m.def.theme); ISO.rockOf = look; }
   ISO.bx = (x0 - y0 - h) * TW / 2 - 24; ISO.by = (x0 + y0) * TH / 2 - ZTOP * HZ - 10;
   ISO.base = mkCanvas(((w + h) * TW / 2 + 48) * BS, ((w + h) * TH / 2 + (ZTOP - FLOOR) * HZ + 26) * BS); const g = ISO.base.getContext('2d'); g.scale(BS, BS); g.translate(-ISO.bx, -ISO.by); g.lineJoin = g.lineCap = 'round';
   isoEach((x, y) => isoTile(g, x, y));

@@ -542,7 +542,7 @@ const ARM = { S: '검', P: '창', R: '기', A: '궁', M: '마', H: '성', N: '�
 const ARM_FULL = { S: '검병형', P: '창병형', R: '기병형', A: '궁병형', M: '마법형', H: '신성형', N: '무속성' };
 const TRI = { S: 'P', P: 'R', R: 'S' };           // key 가 value 에게 강하다
 function monExp(lv) { return 8 + lv * 5 + lv * lv * 0.3; }      // 같은 레벨 몬스터 한 마리의 경험치
-function expNeed(lv) { return Math.round(monExp(lv) * (5.5 + lv * .5 + lv * lv * .004)); }      // 레벨업까지 잡아야 하는 같은 레벨 몬스터: 1레벨 여섯 → 10레벨 열하나 → 30레벨 스물넷 → 60레벨 쉰 → 100레벨 아흔여섯
+function expNeed(lv) { return Math.round(monExp(lv) * (5.5 + lv * .7 + lv * lv * .0055)); }      // 레벨업까지 잡아야 하는 같은 레벨 몬스터: 1레벨 여섯 → 10레벨 열셋 → 30레벨 서른하나 → 60레벨 예순일곱 → 100레벨 백서른. 별자리판이 싸움을 줄여 주는 만큼 더했다(test/bot.js 와 NOWEB=1 로 견줌)
 
 /* ---------- 직업 ---------- */
 const CLASSES = {
@@ -623,7 +623,7 @@ function freshCmd(name, cls, lv) {      // 능력 포인트는 나눠 두지 않
 }
 function freshSave(name, cls) {
   return {
-    v: 6, savedAt: Date.now(), play: 0, gold: 120, inv: { hp1: 5, mp1: 2 }, gear: [], cmd: [Object.assign(freshCmd(name, cls, 1), { who: 'hero' })], active: 0, story: {},
+    v: 7, savedAt: Date.now(), play: 0, gold: 120, inv: { hp1: 5, mp1: 2 }, gear: [], cmd: [Object.assign(freshCmd(name, cls, 1), { who: 'hero' })], active: 0, story: {},
     pets: [], petActive: -1, egg: null, eggs: {}, q: { i: 0, n: 0 }, flags: {}, seen: { town: 1 }, kills: 0, map: 'town', x: 15, y: 13,
     opt: { sfx: true, bgm: true, shake: true, flash: true, fast: false }, tips: {}
   };
@@ -2045,6 +2045,7 @@ function artFetch(k) {
 }
 function artOf(cls, tier, who) { const k = artName(cls, tier, who); artFetch(k); return ART[k] && ART[k].ok ? ART[k] : null; }
 function artReady(k) {      // 뒤늦게 온 그림: 이미 서 있는 사람과 얼굴 칸도 새 그림으로
+  if (k[1] === '_') { picReady(k); return; }
   for (const n in _cmdSprS) if (n.startsWith(k.replace('girl', 'priest'))) delete _cmdSprS[n];
   for (const u of W.units || []) if (u.c) u.spr = cmdSprite(u.c.cls, u.c.tier, u.c.who); HUD.pk = ''; if (HUD.faceKey) { HUD.faceKey = null; hudDirty(); }
   if (!G.started && R.cv) { if (ART_TITLE.includes(k) && !$('title').classList.contains('key')) paintTitleBg(); if (UI.stack.length && !/INPUT/.test((document.activeElement || {}).tagName)) UI.stack[UI.stack.length - 1].refresh(); }      // 이름을 적는 중이면 건드리지 않는다
@@ -2073,15 +2074,15 @@ function artSkill(P, st, k) {      // k 0.6 이 맞는 순간
 }
 function artPose(st, i, a) {      // k: 어느 그림, dx·dy 옮김, lean 윗몸 기울기(+ 앞), rot 회전, sy 키. 맞는 순간은 0.6
   const P = { k: 'idle', dx: 0, dy: 0, lean: 0, rot: 0, sy: 1, hit: 0, glow: 0, step: null, flip: false }, k = i / Math.max(1, ART_N[st] - 1), w = Math.sin(i / ART_N[st] * 6.2832), mv = !!a.f.up;
-  if (!(st in RIG_N)) return artSkill(P, st, k);
+  if (!(st in RIG_N)) { artSkill(P, st, k); if (P.k === 'hit' && k < .6 && a.f.mid && /slam|spin|dash/.test(st)) P.k = 'mid'; return P; }
   if (st === 'idle') P.sy = 1 + w * .012;
   else if (st === 'walk') { if (mv) { P.k = i % 4 < 2 ? 'w1' : 'w2'; P.dy = P.k === 'w2' ? -.9 : 0; P.sy = i % 2 ? 1 : .99; } else { P.dy = -Math.abs(w) * 1.1; P.rot = w * .03; P.lean = .07; P.step = i / RIG_N.walk * 6.2832; } }
   else if (st === 'atk' || st === 'cast') {
     const back = k < .5 ? Math.min(1, k / .3) : 0, go = k < .5 ? 0 : (k < .62 ? (k - .5) / .12 : Math.pow(1 - (k - .62) / .38, 1.5));
-    if (mv) { P.k = k < .5 ? 'up' : (k < .92 ? 'hit' : 'idle'); P.dx = k < .5 ? -1.6 * back : 3 * go; P.lean = -.06 * back + .05 * go; } else { P.lean = -.12 * back + .16 * go; P.rot = -.07 * back + .1 * go; P.dx = -2.2 * back + 6 * go; P.dy = -1.2 * back; }
+    if (mv) { P.k = k < .5 ? 'up' : (k < .6 && a.f.mid ? 'mid' : (k < .92 ? 'hit' : 'idle')); P.dx = k < .5 ? -1.6 * back : 3 * go; P.lean = -.06 * back + .05 * go; } else { if (a.f.hit && k >= .5 && k < .92) P.k = 'hit'; P.lean = -.12 * back + .16 * go; P.rot = -.07 * back + .1 * go; P.dx = -2.2 * back + 6 * go; P.dy = -1.2 * back; }
     P.hit = st === 'atk' && k >= .5 && k < .85 ? 1 - Math.abs(k - .62) / .26 : 0; P.glow = st === 'cast' ? Math.max(back, go) : 0;
   }
-  else if (st === 'hurt') { P.lean = -.24; P.dx = -1.6; P.sy = .94; }
+  else if (st === 'hurt') { if (a.f.hurt) { P.k = 'hurt'; P.lean = -.06; } else { P.lean = -.24; P.sy = .94; } P.dx = -1.6; }
   else if (st === 'win') { if (mv) P.k = 'up'; P.dy = -Math.abs(Math.sin(k * 3.1416)) * 3.4; }
   else if (st === 'weak') { P.lean = .12; P.sy = .95 + w * .012; }
   return P;
@@ -2091,8 +2092,8 @@ function artDraw(g, a, P, wp, col) {
   g.save(); if (P.flip) g.scale(-1, 1); g.save(); g.translate(P.dx, P.dy); g.rotate(P.rot); g.transform(1 + (1 - P.sy) * .6, 0, -P.lean, P.sy, 0, 0); g.imageSmoothingQuality = 'high';
   if (P.step === null) g.drawImage(a.im, x, y, w, h, -ax / px, -ay / px, w / px, h / px);
   else {      // 걷기 그림이 없는 단: 허리 위는 그대로 두고, 다리는 세로로 잘게 나눠 좌우를 번갈아 들어 올린다
-    const hip = Math.round(ay - a.h * px * (a.h > 32 ? .34 : .27)), n = Math.max(2, Math.round(px * .8)); g.drawImage(a.im, x, y, w, hip + 1, -ax / px, -ay / px, w / px, (hip + 1) / px);
-    for (let c = 0; c < w; c += n) { const q = Math.min(n, w - c), s = Math.tanh((c + q / 2 - ax) / px / 1.6), up = Math.max(0, Math.sin(P.step + (s < 0 ? 0 : 3.1416))) * Math.abs(s) * (a.h > 32 ? 2.6 : 2.2); g.drawImage(a.im, x + c, y + hip, q, h - hip, (c - ax) / px, (hip - ay) / px, (q + .6) / px, (h - hip) / px - up); }
+    const hip = Math.round(ay - a.h * px * (a.ride ? .34 : .27)), n = Math.max(2, Math.round(px * .8)); g.drawImage(a.im, x, y, w, hip + 1, -ax / px, -ay / px, w / px, (hip + 1) / px);
+    for (let c = 0; c < w; c += n) { const q = Math.min(n, w - c), s = Math.tanh((c + q / 2 - ax) / px / 1.6), up = Math.max(0, Math.sin(P.step + (s < 0 ? 0 : 3.1416))) * Math.abs(s) * (a.ride ? 2.6 : 2.2) * Math.max(1, a.h / 32); g.drawImage(a.im, x + c, y + hip, q, h - hip, (c - ax) / px, (hip - ay) / px, (q + .6) / px, (h - hip) / px - up); }
   }
   g.restore();
   if (P.hit > .05 && wp !== 'bow' && wp !== 'staff' && (a.f.up || (wp !== 'spear' && wp !== 'lance'))) {      // 휘두른 자국 / 찌른 자국
@@ -2105,7 +2106,7 @@ function artDraw(g, a, P, wp, col) {
 }
 function artBox(a, k) { const [, , w, h, ax, ay, px] = a.f[k] || a.f.idle; return [-ax / px - 9, -Math.max(ay / px, a.h) - 8, Math.max((w - ax) / px + 9, 16), Math.max(6, (h - ay) / px + 3)]; }
 function artSprite(a, wp, rider, col) {      // rigSprite 와 같은 모양이라 화면 코드는 둘을 구별하지 않는다
-  if (rider) wp = 'lance'; const cache = {}, sp = {
+  a.ride = !!rider; if (rider) wp = 'lance'; const cache = {}, sp = {
     rig: 1, n: ART_N, mode: rider ? 'ride' : 'walk', big: false, h: a.h, face: a.face, bow: wp === 'bow',
     get(st, i) { const s = st === 'blink' ? 'idle' : st; return frameOf(cache, s + i, () => { const P = artPose(s, i, a), b = artBox(a, P.k); if (P.hit > .05) b[2] = Math.max(b[2], 40); if (P.flip) [b[0], b[2]] = [-b[2], -b[0]]; if (P.rot < -.2 || P.dx > 7 || P.dy < -5) { b[0] -= 10; b[1] -= 14; b[2] += 10; b[3] += 6; } if (P.glow > .05) { b[0] = Math.min(b[0], -a.h * .8); b[2] = Math.max(b[2], a.h * .8); } return sprS(b[0], b[1], b[2], b[3], g => artDraw(g, a, P, wp, col)); }); },
     drop() { for (const n in cache) delete cache[n]; }
@@ -2334,7 +2335,8 @@ const SNPC = {
   girl2: { hair: '#5a3a5e', hairStyle: 'pony', cloth: '#8fb8e8', trim: '#ffffff', robe: 1, eye: '#4a6aa8', lash: 1, expr: 'smile' },
   granpa: { hair: '#d8d4dc', hairStyle: 'short', beard: '#d8d4dc', cloth: '#7a8a5a', trim: '#e9dfc4', robe: 1, weapon: 'staff', orb: '#b98a5a', wood: '#8a6a44' },
 };
-function softMon(id) {
+function softMon(id) { return picMon(id, softMonCode(id)); }
+function softMonCode(id) {
   const d = SMDEF[id];
   if (!d) { const L = SLOOK[id]; if (!L) return undefined; if (L[0]) L[1].rider = 1; return rigSprite(L[1], L[2]); }
   const k = d[6] || 1, b = SBOX[d[4]], cache = {}, sp = {
@@ -2344,7 +2346,7 @@ function softMon(id) {
   };
   Object.defineProperty(sp, 'fr', { get: () => [sp.get('idle', 0)] }); return sp;
 }
-function softNpc(id) { return SNPC[id] ? rigSprite(SNPC[id]) : undefined; }
+function softNpc(id) { return SNPC[id] ? picNpc(id, rigSprite(SNPC[id])) : undefined; }
 const _cmdSprS = {};
 function softCmd(cls, tier, who) {
   const k = cls + tier + (who || '');
@@ -2381,7 +2383,7 @@ const SPET = {
     sEyes(g, 0, -3, 1.7, .72, '#1b1526'); g.beginPath(); g.arc(0, -1.6, .7, .4, 2.74); g.strokeStyle = '#5a5468'; g.lineWidth = .35; g.stroke();
   },
 };
-function softPet(kind) { return SPET[kind] ? [0, 1, 2].map(st => sprS(-9.5, -19, 9.5, 2, g => SPET[kind](g, st))) : undefined; }
+function softPet(kind) { return SPET[kind] ? [0, 1, 2].map(st => picStill('p_' + kind + (st + 1)) || sprS(-9.5, -19, 9.5, 2, g => SPET[kind](g, st))) : undefined; }
 /* ================= 02d soft objects · 일러스트풍 사물, 아이콘, 벽, 집, 바닥 =================
    사물의 원점 (0,0) 은 타일 아래쪽 가운데. 타일 한 칸은 x -8~8, y -16~0. */
 function sFoliage(g, cs, col) {      // 겹친 원 무리를 한 덩어리 잎으로: 뒤 덩이부터 그늘·빛을 넣고 잎 무늬를 흩뿌린다
@@ -2625,6 +2627,7 @@ function softIcon(k) {
 }
 const OBJ_KEYS = Object.keys(SOBJ).concat(['brazier', 'portal', 'portalR', 'cwall', 'kwall', 'cwallT', 'kwallT', 'house_shop', 'house_smith', 'house_inn', 'house_trainer', 'house_chief']);
 function softObj(k) {
+  const pic = picObj(k); if (pic) return pic;
   const d = SOBJ[k]; if (d) return sprS(d[0][0], d[0][1], d[0][2], d[0][3], d[1]);
   if (k === 'brazier') return [0, 1, 2].map(f => sprS(-9, -20, 9, 2, g => { sLimb(g, -2.8, 0, -1.2, -5, .8, '#4a4658'); sLimb(g, 2.8, 0, 1.2, -5, .8, '#4a4658'); sFlame(g, f, -7.4); sPoly(g, [-4.6, -8.6, 4.6, -8.6, 3.1, -4.8, -3.1, -4.8], .9); sTone(g, '#55506a', -8.6, -4.8); }));
   if (k === 'portal') return [0, 1, 2].map(f => sprS(-13, -23, 13, 2, g => sPortal(g, f, '#7ad7ff', '#6a4fd0')));
@@ -2646,7 +2649,8 @@ function bakeGroundSoft(m) {
   g.scale(GS, GS); g.lineJoin = 'round'; g.lineCap = 'round';
   const r = mulberry32(m.def.seed * 7 + 3), at = (x, y) => tileAt(m, x, y);
   const baseSet = th.grass || th.cave || th.floor, isG = t => t === T_GRASS || t === T_GRASS2;
-  g.fillStyle = baseSet[0]; g.fillRect(0, 0, w * 16, h * 16);
+  const pic = {}, pf = k => (k in pic ? pic[k] : (pic[k] = picFloor(g, m.def.theme, k))), PB = pf(th.grass ? 'grass' : (th.cave ? 'cave' : 'floor'));      // 그림으로 된 바닥. 없으면 null 이고 아래 색으로 칠한다
+  g.fillStyle = PB || baseSet[0]; g.fillRect(0, 0, w * 16, h * 16); if (PB) { g.fillStyle = rgba(baseSet[0], th.grass ? .34 : .2); g.fillRect(0, 0, w * 16, h * 16); }      // 지역의 색을 얇게 덮어 무늬를 가라앉힌다. 그래야 선 사람이 잘 보인다
   const each = (type, fn) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (T[y * w + x] === type) fn(x, y, x * 16, y * 16); };
   // 같은 지형끼리는 반듯하게 잇고, 바깥으로 드러난 모서리만 둥글린다. 드러난 변에는 붓 자국을 얹어 선이 살짝 울게 한다.
   const pad = (px, py, gr, rad, col) => {
@@ -2663,12 +2667,13 @@ function bakeGroundSoft(m) {
   };
   const mottle = (n, cols, a0, a1, r0, r1) => { for (let i = 0; i < n; i++) { const x = r() * w * 16, y = r() * h * 16, rad = r0 + r() * (r1 - r0); sGlow(g, x, y, rad, cols[Math.floor(r() * cols.length)], a0 + r() * (a1 - a0)); } };
   // 풀밭의 얼룩
-  if (th.grass) {
+  if (PB) { if (th.grass) each(T_GRASS2, (x, y, px, py) => sGlow(g, px + 8, py + 8, 15, th.grass2[1], .28)); }
+  else if (th.grass) {
     mottle(Math.round(w * h / 2.2), [th.grass[1], th.grass[2], th.grass[2]], .12, .3, 9, 26);
     each(T_GRASS2, (x, y, px, py) => sGlow(g, px + 8, py + 8, 15, th.grass2[1], .55));
   } else mottle(Math.round(w * h / 2.6), [baseSet[1], baseSet[2]], .14, .32, 8, 22);
   // 풀 포기와 꽃
-  if (th.grass) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+  if (th.grass && !PB) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     if (!isG(T[y * w + x])) continue;
     const n = r() < .55 ? 1 + (r() < .3 ? 1 : 0) : 0;
     for (let i = 0; i < n; i++) { const tx = x * 16 + 2 + r() * 12, ty = y * 16 + 4 + r() * 11, col = rgba(shade(th.grass[1], .86), .75); g.strokeStyle = col; g.lineWidth = .5; for (const d of [-1.3, 0, 1.3]) { g.beginPath(); g.moveTo(tx + d * .4, ty); g.quadraticCurveTo(tx + d * .6, ty - 1.8, tx + d * 1.1, ty - 2.6 - (d ? 0 : .8)); g.stroke(); } }
@@ -2678,13 +2683,15 @@ function bakeGroundSoft(m) {
   // 길: 어두운 테두리를 넓게 깔고 그 위에 밝은 흙
   if (th.path) {
     each(T_PATH, (x, y, px, py) => pad(px, py, 2.2, 6.5, rgba(shade(th.path[1], .8), .9)));
-    each(T_PATH, (x, y, px, py) => pad(px, py, .9, 6, th.path[0]));
-    each(T_PATH, (x, y, px, py) => { sGlow(g, px + 3 + r() * 10, py + 3 + r() * 10, 5 + r() * 4, th.path[2], .3); for (let i = 0; i < 2; i++) if (r() < .6) { sEll(g, px + 2 + r() * 12, py + 2 + r() * 12, .6 + r() * .7, .4 + r() * .4, r() * 3); g.fillStyle = rgba(r() < .5 ? th.path[1] : th.path[2], .8); g.fill(); } });
+    each(T_PATH, (x, y, px, py) => pad(px, py, .9, 6, pf('path') || th.path[0]));
+    if (pf('path')) each(T_PATH, (x, y, px, py) => { g.fillStyle = rgba(th.path[0], .3); g.fillRect(px, py, 16, 16); });
+    if (!pf('path')) each(T_PATH, (x, y, px, py) => { sGlow(g, px + 3 + r() * 10, py + 3 + r() * 10, 5 + r() * 4, th.path[2], .3); for (let i = 0; i < 2; i++) if (r() < .6) { sEll(g, px + 2 + r() * 12, py + 2 + r() * 12, .6 + r() * .7, .4 + r() * .4, r() * 3); g.fillStyle = rgba(r() < .5 ? th.path[1] : th.path[2], .8); g.fill(); } });
   }
   // 돌바닥(마을 광장)
   if (th.stone) {
     each(T_STONE, (x, y, px, py) => pad(px, py, 1.4, 4, shade(th.stone[1], .82)));
-    each(T_STONE, (x, y, px, py) => {      // 줄마다 반 칸씩 어긋난 돌
+    if (pf('stone')) each(T_STONE, (x, y, px, py) => pad(px, py, .4, 3.4, pf('stone')));
+    else each(T_STONE, (x, y, px, py) => {      // 줄마다 반 칸씩 어긋난 돌
       for (let j = 0; j < 2; j++) {
         const oy = py + j * 8 + .7, segs = ((y * 2 + j) & 1) ? [-4, 4, 12] : [0, 8];
         for (const sx of segs) {
@@ -2698,34 +2705,35 @@ function bakeGroundSoft(m) {
     });
   }
   // 동굴 바닥의 금과 자갈
-  if (th.cave) each(T_CAVE, (x, y, px, py) => { if (r() < .16) { const cx = px + 3 + r() * 8, cy = py + 3 + r() * 8; sLine(g, [cx, cy, cx + 2 + r() * 2, cy + 1.2, cx + 3 + r() * 2, cy + 3.4], rgba(shade(th.cave[1], .7), .7), .4); } if (r() < .3) { sEll(g, px + 2 + r() * 12, py + 2 + r() * 12, .9 + r(), .6 + r() * .5); g.fillStyle = rgba(th.cave[2], .7); g.fill(); } });
+  if (th.cave && !PB) each(T_CAVE, (x, y, px, py) => { if (r() < .16) { const cx = px + 3 + r() * 8, cy = py + 3 + r() * 8; sLine(g, [cx, cy, cx + 2 + r() * 2, cy + 1.2, cx + 3 + r() * 2, cy + 3.4], rgba(shade(th.cave[1], .7), .7), .4); } if (r() < .3) { sEll(g, px + 2 + r() * 12, py + 2 + r() * 12, .9 + r(), .6 + r() * .5); g.fillStyle = rgba(th.cave[2], .7); g.fill(); } });
   // 성채 바닥: 큰 석판
-  if (th.floor) each(T_FLOOR, (x, y, px, py) => {
+  if (th.floor && !PB) each(T_FLOOR, (x, y, px, py) => {
     sPoly(g, [px + .5, py + .5, px + 15.5, py + .5, px + 15.5, py + 15.5, px + .5, py + 15.5], 1.2); const gr = g.createLinearGradient(px, py, px + 16, py + 16); gr.addColorStop(0, shade(th.floor[2], .92)); gr.addColorStop(.5, th.floor[0]); gr.addColorStop(1, th.floor[1]); g.fillStyle = gr; g.fill();
     g.strokeStyle = rgba('#14121f', .5); g.lineWidth = .5; g.stroke();
     if (r() < .12) { const cx = px + 4 + r() * 6, cy = py + 4 + r() * 6; sLine(g, [cx, cy, cx + 2.4, cy + 1.4, cx + 2.8, cy + 3.6], rgba('#14121f', .5), .35); }
   });
   if (th.carpet) each(T_CARPET, (x, y, px, py) => {
-    g.fillStyle = th.carpet[0]; g.fillRect(px, py, 16, 16); sGlow(g, px + 8, py + 8, 9, shade(th.carpet[0], 1.25), .25);
+    const pc = pf('carpet'); g.fillStyle = pc || th.carpet[0]; g.fillRect(px, py, 16, 16); if (!pc) sGlow(g, px + 8, py + 8, 9, shade(th.carpet[0], 1.25), .25);
     g.fillStyle = th.carpet[2];
     if (at(x - 1, y) !== T_CARPET) { g.fillRect(px + 1.2, py, 1, 16); g.fillStyle = th.carpet[1]; g.fillRect(px, py, .8, 16); g.fillStyle = th.carpet[2]; }
     if (at(x + 1, y) !== T_CARPET) { g.fillRect(px + 13.8, py, 1, 16); g.fillStyle = th.carpet[1]; g.fillRect(px + 15.2, py, .8, 16); g.fillStyle = th.carpet[2]; }
-    if ((y & 1) === 0) { const cx = at(x - 1, y) !== T_CARPET ? px + 9 : px + 7; sPoly(g, [cx, py + 5.4, cx + 2.6, py + 8, cx, py + 10.6, cx - 2.6, py + 8]); g.fillStyle = rgba(th.carpet[2], .7); g.fill(); }
+    if ((y & 1) === 0 && !pc) { const cx = at(x - 1, y) !== T_CARPET ? px + 9 : px + 7; sPoly(g, [cx, py + 5.4, cx + 2.6, py + 8, cx, py + 10.6, cx - 2.6, py + 8]); g.fillStyle = rgba(th.carpet[2], .7); g.fill(); }
   });
   each(T_WOOD, (x, y, px, py) => { g.fillStyle = '#5a3d24'; g.fillRect(px, py, 16, 16); for (let i = 0; i < 4; i++) { sPoly(g, [px + .3, py + i * 4 + .3, px + 15.7, py + i * 4 + .3, px + 15.7, py + i * 4 + 3.7, px + .3, py + i * 4 + 3.7], .8); const gr = g.createLinearGradient(0, py + i * 4, 0, py + i * 4 + 4); gr.addColorStop(0, '#c08a55'); gr.addColorStop(1, '#96673c'); g.fillStyle = gr; g.fill(); } });
   // 물: 젖은 기슭 → 물 → 얕은 가운데 → 반짝임
   if (th.water) {
     each(T_WATER, (x, y, px, py) => pad(px, py, 2.4, 6.5, rgba(mixHex(th.water[1], (th.path || th.grass)[1], .5), .95)));
-    each(T_WATER, (x, y, px, py) => pad(px, py, 1, 6, th.water[0]));
-    each(T_WATER, (x, y, px, py) => { sGlow(g, px + 8, py + 8, 10, th.water[2], .3); if (at(x, y - 1) !== T_WATER) { g.fillStyle = rgba(th.water[1], .55); g.fillRect(px - .5, py - .6, 17, 2.4); } });
+    each(T_WATER, (x, y, px, py) => pad(px, py, 1, 6, pf('water') || th.water[0]));
+    each(T_WATER, (x, y, px, py) => { if (!pf('water')) sGlow(g, px + 8, py + 8, 10, th.water[2], .3); else { g.fillStyle = rgba(th.water[0], .3); g.fillRect(px, py, 16, 16); } if (at(x, y - 1) !== T_WATER) { g.fillStyle = rgba(th.water[1], .55); g.fillRect(px - .5, py - .6, 17, 2.4); } });
     each(T_WATER, (x, y, px, py) => { for (let i = 0; i < 2; i++) if (r() < .55) { const wx = px + 2 + r() * 9, wy = py + 4 + r() * 9; g.beginPath(); g.moveTo(wx, wy); g.quadraticCurveTo(wx + 1.6, wy - .9, wx + 3.2, wy); g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = .45; g.stroke(); } });
   }
   // 벽: 윗면은 반 칸 올려 이어 붙이고, 아래가 트인 곳에만 앞면을 세운다
   if (m.wallKey) {
-    const key = m.wallKey, cw = WALLC[key];
+    const key = m.wallKey, cw = WALLC[key], pw = picTile(g, 'c_' + m.def.theme);      // pw: 그림으로 된 벽(전투 땅의 절벽과 같은 돌)
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       if (T[y * w + x] !== T_WALL) continue;
-      const v = m.wallVar[y * w + x] || 0; g.save(); g.translate(x * 16 + 8, y * 16 + 16); sWallTop(g, key, v % 2); if (at(x, y + 1) < 0) { g.fillStyle = cw[0]; g.fillRect(-8, -8, 16, 8); } else if (at(x, y + 1) !== T_WALL) sWallFront(g, key, v); g.restore();
+      const v = m.wallVar[y * w + x] || 0; if (pw) { const px = x * 16, py = y * 16, open = at(x, y + 1) !== T_WALL && at(x, y + 1) >= 0; g.fillStyle = pw; g.fillRect(px, py - 8, 16, 24); g.fillStyle = 'rgba(20,14,40,.5)'; g.fillRect(px, py - 8, 16, open ? 16 : 24); if (open) { g.fillStyle = 'rgba(255,240,215,.16)'; g.fillRect(px, py + 8, 16, .8); const q = g.createLinearGradient(0, py + 11, 0, py + 16); q.addColorStop(0, 'rgba(20,14,40,0)'); q.addColorStop(1, 'rgba(20,14,40,.45)'); g.fillStyle = q; g.fillRect(px, py + 11, 16, 5); } continue; }
+      g.save(); g.translate(x * 16 + 8, y * 16 + 16); sWallTop(g, key, v % 2); if (at(x, y + 1) < 0) { g.fillStyle = cw[0]; g.fillRect(-8, -8, 16, 8); } else if (at(x, y + 1) !== T_WALL) sWallFront(g, key, v); g.restore();
     }
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {      // 윗면 가장자리 선
       if (T[y * w + x] !== T_WALL) continue; const px = x * 16, py = y * 16 - 8;
@@ -2742,6 +2750,51 @@ function bakeGroundSoft(m) {
     sEll(g, ob.x * 16 + 8, y * 16 + 15.4, rx, rx * .32); g.fill();
   }
   m.groundS = c;
+}
+/* ================= 02e pic · 그림 파일로 된 몬스터·마을 사람·건물·사물·바닥 =================
+   art/ 의 p_<펫><단계> m_<몬스터> n_<주민> o_<사물> f_<지역>-<바닥>.webp 를 쓴다(만드는 도구는 tools/pic-sheet.py). 자리표는 전직 모습과 같은 ART_META.
+   처음 쓰일 때 내려받고, 아직 안 왔거나 그림이 없는 것은 코드로 그린 것(02c·02d)이 그대로 나온다. */
+function picOf(k) { if (!ART_META[k]) return null; artFetch(k); const a = ART[k]; return a.ok ? a : null; }
+function picWrap(key, base, make) {      // 코드로 그린 몸(base)과 그림을 하나로 묶는다. 화면 코드는 어느 쪽인지 모른다
+  if (!ART_META[key] || !base) return base; let sp = null; const now = () => { const a = picOf(key); return a ? sp || (sp = make(a)) : base; };
+  return { rig: 1, mode: base.mode, big: base.big, fly: base.fly, bow: base.bow, get n() { return now().n; }, get h() { return now().h; }, get face() { return now().face; }, get fr() { return now().fr; }, get(st, i) { return now().get(st, i); }, drop() { if (sp) sp.drop(); if (base.drop) base.drop(); } };
+}
+/* 짐승·새·덩어리: 한 장을 통째로 누르고 기울여 움직이고, 덤비는 동안에는 공격 그림으로 바꾼다 */
+function picBeast(a, base) {
+  const cache = {}, h = a.h || base.h, sp = {
+    rig: 1, n: RIG_N, h, get(st, i) {
+      return frameOf(cache, st + i, () => {
+        const A = beastPose(st, i), hit = a.f.hit && (st === 'atk' || st === 'cast') && A.k >= .5 && A.k < .9, [x, y, w, hh, ax, ay, px] = a.f[hit ? 'hit' : 'idle'], q = h / 15, air = base.fly ? Math.sin(A.f) * .9 : 0, hop = A.run && !base.fly ? A.hop * (base.mode === 'ride' ? 1.5 : 2.6) : 0, tilt = A.run ? Math.sin(A.f) * (base.mode === 'ride' ? .05 : .035) : 0;
+        const L = Math.max(ax, w - ax) / px * 1.2 + 7 * q, U = ay / px * 1.2 + 6 * q; return sprS(-L, -U, L, Math.max(5, (hh - ay) / px + 5), g => {
+          if (A.glow > .1) sGlow(g, 0, -h * .5, h * A.glow, '#ffe9a0', .4); g.translate(A.dx * q * .6, (A.y - hop + air) * Math.min(q, 2)); g.rotate(A.rot * .7 + tilt); g.scale(1 - A.sq * .7, 1 + A.sq + (base.fly && !hit ? .03 * Math.cos(A.f) : 0)); g.imageSmoothingQuality = 'high'; g.drawImage(a.im, x, y, w, hh, -ax / px, -ay / px, w / px, hh / px);
+        });
+      });
+    }, drop() { for (const n in cache) delete cache[n]; }
+  };
+  Object.defineProperty(sp, 'fr', { get: () => [sp.get('idle', 0)] }); return sp;
+}
+const PIC_ORB = { gobM: '#ff6ad5', witch: '#9cff6a', dkH: '#ff4a8a' };
+function picMon(id, base) { const L = SLOOK[id]; return picWrap('m_' + id, base, a => L ? artSprite(a, L[0] ? 'lance' : ({ dagger: 'sword', club: 'sword', gsword: 'sword' }[L[1].weapon] || L[1].weapon), !!L[0], PIC_ORB[id]) : picBeast(a, base)); }
+function picNpc(id, base) { return picWrap('n_' + id, base, a => artSprite(a, 'none')); }
+/* 건물·사물: 한 번 구워 두고 쓴다 */
+const PIC_GLOW = { lamp: [0, -21, 9, '#ffd98a'], brazier: [0, -14, 11, '#ff9a4a'], portal: [0, -11, 15, '#7ad7ff'], portalR: [0, -11, 15, '#ff6a5a'], crystal: [0, -7, 10, '#8ad8ff'], crystalV: [0, -7, 10, '#c79aff'] };
+function picObj(k) {      // 그림이 왔으면 구운 것, 아니면 null
+  const a = picOf('o_' + k); if (!a) return null; const [x, y, w, h, ax, ay, px] = a.f.idle, G0 = PIC_GLOW[k], one = f => sprS(-ax / px - 1, -ay / px - 1, (w - ax) / px + 1, (h - ay) / px + 1, g => { g.imageSmoothingQuality = 'high'; if (G0 && f) { g.globalAlpha = .5 + .25 * f; sGlow(g, G0[0], G0[1], G0[2], G0[3], .5); g.globalAlpha = 1; } g.drawImage(a.im, x, y, w, h, -ax / px, -ay / px, w / px, h / px); if (G0 && f) { g.globalCompositeOperation = 'lighter'; sGlow(g, G0[0], G0[1], G0[2] * .6, G0[3], .1 * f); g.globalCompositeOperation = 'source-over'; } });
+  return /^(brazier|portalR?)$/.test(k) ? [0, 1, 2].map(one) : one(0);
+}
+function picStill(key) { const a = picOf(key); if (!a) return null; const [x, y, w, h, ax, ay, px] = a.f.idle; return sprS(-ax / px - .5, -ay / px - .5, (w - ax) / px + .5, (h - ay) / px + .5, g => { g.imageSmoothingQuality = 'high'; g.drawImage(a.im, x, y, w, h, -ax / px, -ay / px, w / px, h / px); }); }
+/* 바닥: 8×8칸을 덮는 그림을 되풀이해 깐다. 배율이 다른 두 곳(지도, 전투 땅)에서 함께 쓴다 */
+const PIC_FLOOR = { grass: 1, path: 1, water: 1, stone: 1, cave: 1, floor: 1, carpet: 1 };
+function picFloor(g, theme, kind) { return PIC_FLOOR[kind] ? picTile(g, 'f_' + theme + '-' + kind) : null; }
+function picTile(g, key) { const a = picOf(key); if (!a) return null; const p = g.createPattern(a.im, 'repeat'), k = a.u / a.im.width; p.setTransform(new DOMMatrix([k, 0, 0, k, 0, 0])); return p; }
+function picFloors(theme) { return Object.keys(ART_META).filter(k => k.startsWith('f_' + theme + '-') || k === 'c_' + theme); }
+function picPreload(m) {      // 지역에 들어설 때 그곳에 나올 그림을 미리 받는다
+  const L = new Set(picFloors(m.def.theme)); for (const row of m.objs) for (const o of row) L.add('o_' + o.k); for (const n of m.npcs) L.add(n.obj ? 'o_' + n.obj : 'n_' + n.id); for (const g of m.def.spawns || []) L.add('m_' + ((MON[g[0]] || {}).look || g[0])); L.forEach(artFetch);
+}
+function picReady(k) {      // 뒤늦게 온 그림: 구워 둔 옛 모습을 버린다
+  if (k.startsWith('o_')) { const n = k.slice(2); if (G.spr.obj) { delete G.spr.obj[n]; for (const u of W.units || []) if (u.nobj === n) { const o = G.spr.obj[n], q = Array.isArray(o) ? o[0] : o; u.spr = { fr: [q], mode: 'one', h: q.h }; } } }
+  else if (k.startsWith('p_')) { if (G.spr.pet) delete G.spr.pet[k.slice(2, -1)]; }
+  else if (/^[fc]_/.test(k) && W.map) { const th = W.map.def.theme; if (picFloors(th).includes(k) && picFloors(th).every(n => !ART[n] || ART[n].ok)) { W.map.groundS = null; ISO.rect = null; ISO.rockOf = null; } }
 }
 /* ================= 03 maps · 지형 생성과 바닥 그리기 ================= */
 const T_GRASS = 0, T_GRASS2 = 1, T_PATH = 2, T_WATER = 3, T_STONE = 4, T_CAVE = 5, T_FLOOR = 6, T_CARPET = 7, T_WOOD = 8, T_WALL = 9;
@@ -3221,7 +3274,7 @@ function enterMap(id, x, y) {
   const p = nearFree(x == null ? m.entry.x : x, y == null ? m.entry.y : y, 8) || { x: m.entry.x, y: m.entry.y };
   place(u, p.x, p.y); W.units.push(u); W.ctrl = u;
   if (m.def.spawns) m.def.spawns.forEach((g, gi) => { for (let i = 0; i < g[1]; i++) spawnMon(g[0], gi); });
-  setupPet(); camSnap(); hudDirty(); bgmPlay(m.def.bgm);
+  picPreload(m); setupPet(); camSnap(); hudDirty(); bgmPlay(m.def.bgm);
   if (W.mode === 'town') W.auto = false;
   for (const k in G.spr.mon) if (G.spr.mon[k] && G.spr.mon[k].drop) G.spr.mon[k].drop();      // 지난 지역의 동작 프레임은 비운다
   ambInit();
@@ -5348,8 +5401,9 @@ function isoHeights(m, r) {
 }
 
 /* ---------- 절벽 바위결 ---------- */
-function isoWall(L) {
+function isoWall(L, th) {
   const U = 32 * 16, V = (ZTOP - FLOOR) * HZ, c = mkCanvas(U * BS, V * BS), g = c.getContext('2d'), r = mulberry32(77); g.scale(BS, BS); g.lineJoin = 'round';
+  const pic = th && picTile(g, 'c_' + th); if (pic) { g.fillStyle = pic; g.fillRect(0, 0, U, V); const q = g.createLinearGradient(0, 0, 0, V); q.addColorStop(0, 'rgba(24,18,44,0)'); q.addColorStop(1, 'rgba(24,18,44,.36)'); g.fillStyle = q; g.fillRect(0, 0, U, V); return c; }      // 그림으로 된 절벽
   g.fillStyle = L.gap; g.fillRect(0, 0, U, V);
   for (let v = L.brick ? 0 : -2, row = 0; v < V; row++) {      // 층층이 쌓인 바위(성채는 반듯한 벽돌): 위는 밝고 아래 모서리는 어둡다
     const hh = L.brick ? HZ / 2 : 4 + r() * 3.4;
@@ -5426,7 +5480,7 @@ function isoBake() {      // 전투가 시작될 때 한 번
   Object.assign(ISO, { m, rect: r, x0, y0, w, h, look, falls: [], waters: [], occ: {}, pan: { x: 0, y: 0 } }); isoHeights(m, r);
   const tiles = new Uint8Array(w * h); isoEach((x, y) => { const t = m.tiles[y * m.w + x]; tiles[(y - y0) * w + x - x0] = t === T_GRASS || t === T_GRASS2 ? 99 : t; if (t === T_WATER) ISO.waters.push([x, y]); });      // 풀 포기와 꽃은 눕지 않게 따로 심으므로 바닥에서는 뺀다
   const flat = { w, h, def: m.def, tiles, theme: Object.assign({}, m.theme, look.th), objs: Array.from({ length: h }, () => []) }; bakeGroundSoft(flat); ISO.tex = flat.groundS;
-  if (ISO.rockOf !== look) { ISO.rock = isoWall(look); ISO.rockOf = look; }
+  if (ISO.rockOf !== look) { ISO.rock = isoWall(look, m.def.theme); ISO.rockOf = look; }
   ISO.bx = (x0 - y0 - h) * TW / 2 - 24; ISO.by = (x0 + y0) * TH / 2 - ZTOP * HZ - 10;
   ISO.base = mkCanvas(((w + h) * TW / 2 + 48) * BS, ((w + h) * TH / 2 + (ZTOP - FLOOR) * HZ + 26) * BS); const g = ISO.base.getContext('2d'); g.scale(BS, BS); g.translate(-ISO.bx, -ISO.by); g.lineJoin = g.lineCap = 'round';
   isoEach((x, y) => isoTile(g, x, y));
@@ -7135,7 +7189,7 @@ function migrate(s) {
   s.cmd = s.cmd.filter(c => c && CLASSES[c.cls]).slice(0, ROSTER); if (!s.cmd.length) return null;
   for (const c of s.cmd) {
     c.name = String(c.name || '지휘관').slice(0, 8); c.lv = clamp(c.lv | 0, 1, MAXLV); c.tier = Math.min(clamp(c.tier | 0, 1, NT), tierForLv(c.lv));
-    c.exp = Math.max(0, +c.exp || 0); if ((s.v | 0) < 5) c.exp = Math.floor(c.exp * (5.5 + c.lv * .5 + c.lv * c.lv * .004) / (4.5 + c.lv * .32 + c.lv * c.lv * .002));      // 필요한 경험치가 늘었다: 막대가 차 있던 만큼은 그대로
+    c.exp = Math.max(0, +c.exp || 0); if ((s.v | 0) < 7) { const q = c.lv; c.exp = Math.floor(c.exp * (5.5 + q * .7 + q * q * .0055) / ((s.v | 0) < 5 ? 4.5 + q * .32 + q * q * .002 : 5.5 + q * .5 + q * q * .004)); }      // 필요한 경험치가 늘었다: 막대가 차 있던 만큼은 그대로
     c.sp = Math.max(0, c.sp | 0); c.ai = (c.ai | 0) % 3; c.auto = !two && !!c.auto; if (two && c.lv > 1) c.free = 1;      // 저절로 나뉘어 있던 포인트를 한 번은 공짜로 돌려받게
    
     for (const k of ['sl', 'alt']) { const o = {}; if (c[k] && typeof c[k] === 'object') for (const b of CLASSES[c.cls].skills) { const v = clamp(c[k][b.id] | 0, 0, k === 'sl' ? b.max : 1); if (v) o[b.id] = v; } c[k] = o; }
@@ -7164,7 +7218,7 @@ function migrate(s) {
   if ((s.v | 0) < 4 && (s.seen.forest || s.flags.s1)) { s.flags.s0 = 1; s.story.pre_s0 = s.story.post_s0 = 1; }      // 이미 숲에 다니던 사람은 초원 보스에게 막히지 않게
   if ((s.v | 0) < 4 && s.cmd.length > 2 + s.cmd.filter(c => c.who === 'kai').length) s.hired = 1;
   for (const c of s.cmd) { if (!Array.isArray(c.web)) c.web = []; webClean(c, s); }
-  s.v = 6;
+  s.v = 7;
   return s;
 }
 function serialize() {
