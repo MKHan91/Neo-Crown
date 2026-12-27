@@ -120,6 +120,7 @@ sh build.sh
 
 ```
 python3 tools/art-gen.py look mon                          # 묶음 전체: mon npc house obj floor
+python3 tools/art-gen.py look char/inf1 char/inf12         # 전직 모습을 새 화풍으로 다시 디자인
 python3 tools/art-gen.py look house --style gen/take/house-inn.png   # 고른 그림의 화풍에 맞추기
 python3 tools/art-gen.py take mon/wolf=3 mon/gobS=0        # gen/look-*.jpg 를 보고 고른 후보를 gen/take/ 에 모으기
 ```

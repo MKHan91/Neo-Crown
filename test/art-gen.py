@@ -41,6 +41,7 @@ try:
     calls.clear(); run('look', 'mon/wolf', 'mon/gob*', 'house/inn', 'floor/town*', '--seeds', '2', '--say', 'EXTRA'); n = sum(1 for k in REFS if k == 'mon/wolf' or k.startswith(('mon/gob', 'floor/town')) or k == 'house/inn')
     assert len(calls) == n * 2 and all(p.endswith('EXTRA') for _, p in calls); assert all(c == 1 for c, _ in calls), '화풍 견본은 --style 을 줄 때만'
     assert 'magenta' in next(p for _, p in calls if 'goblin with a dagger' in p) and 'pure green' in next(p for _, p in calls if 'goblin shaman' in p), '배경색 고르기'
+    calls.clear(); run('look', 'char/inf1', 'char/mage12', '--seeds', '2'); assert len(calls) == 4 and ['magenta' in p for _, p in calls] == [True, True, False, False] and all('Three heads tall' in p for _, p in calls), '전직 모습 다시 디자인'
     calls.clear(); run('look', 'house/inn', '--seeds', '3', '--style', os.path.join(tmp, 'gen', 'look', 'mon', 'wolf', '0.png')); assert [c for c, _ in calls] == [2], '화풍 견본을 준 이어 뽑기'
     run('take', 'mon/wolf=1', 'house/inn=2'); assert sorted(os.listdir(os.path.join(tmp, 'gen', 'take'))) == ['house-inn.png', 'mon-wolf.png']; print('ok 디자인')
 finally: shutil.rmtree(tmp)

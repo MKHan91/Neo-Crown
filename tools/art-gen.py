@@ -7,6 +7,7 @@
   자세 견본은 그 단 → 같은 병종 → 보병 순서로 이미 있는 동작 그림에서 찾고, 없으면 글로만 시킨다.
 디자인: 코드로 그린 몬스터·건물(tools/ref/)을 밑그림 삼아 같은 자리에 일러스트로 다시 칠한다.
   python3 tools/art-gen.py look mon                    # 묶음 전체: mon npc house obj floor
+  python3 tools/art-gen.py look char/inf1 char/inf12   # 전직 모습을 새 화풍 3등신으로 다시 디자인
   python3 tools/art-gen.py look mon/wolf 'mon/gob*'    # 골라서. --style 그림.png 로 화풍 견본(견본 속 물건이 옮을 수 있다), --say '영어' 로 덧붙일 말
   python3 tools/art-gen.py take mon/wolf=3 mon/gobS=0  # gen/look-*.jpg 를 보고 고른 후보를 gen/take/ 에 모은다
 필요: pip install torch torchvision transformers accelerate pillow opencv-python-headless numpy git+https://github.com/huggingface/diffusers
@@ -21,6 +22,7 @@ SHRINK = 2 / 3      # 시트에 넣을 때: 몸 키가 기본 자세와 같은 3
 MOVES = ['w1', 'w2', 'up', 'hit']
 KEYS = [('#00ff00', 'pure green (#00FF00)'), ('#ff00ff', 'pure magenta (#FF00FF)')]
 REF = os.path.join(HERE, 'ref')
+STYLE = 'high-density pixel illustration for a fantasy tactical RPG: crisp dark outline, soft two-step cel shading, warm natural colors, sunlight from the upper left, clear shapes that read well at small size'      # 사용자가 고른 화풍 (2026-12-27)
 GREEN = {'mage', 'priest', 'girl'}      # 보라·분홍 옷은 마젠타 배경과 섞인다
 WALK = ['walking, wide step: front leg far forward with the heel down, back leg stretched behind', 'walking, passing step: legs close together, back knee lifted and bent']
 STAFF = ['casting wind-up: feet planted, one arm raised high, holding the staff upright overhead with its head at the top', 'casting: leaning forward, arm fully extended, the staff thrust forward to the right']
@@ -82,21 +84,28 @@ def gen(a, meta):
     for t in tiers: board(a, f'{a.name}{t}', [(p, place(a, meta, f'{a.name}{t}', 'idle', bg), [path(t, p, s) for s in range(a.seeds)]) for p in MOVES])
 
 
-def look(a):
-    refs = json.load(open(os.path.join(REF, 'meta.json'))); want = [w if '/' in w else w + '/*' for w in a.args]; ids = [k for k in refs if any(fnmatch.fnmatch(k, w) for w in want)]
-    if not ids: sys.exit('밑그림이 없습니다. mon npc house obj floor 나 mon/wolf 처럼 적어 주세요.')
+def look(a, meta):
+    refs = json.load(open(os.path.join(REF, 'meta.json'))); refs.update({'char/' + k: None for k in meta if k[-1].isdigit()}); want = [w if '/' in w else w + '/*' for w in a.args]; ids = [k for k in refs if any(fnmatch.fnmatch(k, w) for w in want)]
+    if not ids: sys.exit('밑그림이 없습니다. char mon npc house obj floor 나 mon/wolf 처럼 적어 주세요.')
     jobs, rows = [], []
     for k in ids:
-        im = Image.open(os.path.join(REF, k + '.webp')).convert('RGBA'); r, g, b, al = np.asarray(im).astype(int).transpose(2, 0, 1); group = k.split('/')[0]
-        green, purple = ((g > np.maximum(r, b) + 20) & (al > 128)).sum(), ((np.minimum(r, b) > g + 20) & (al > 128)).sum(); bg, color = KEYS[int(green >= purple)]      # 몸 색과 덜 겹치는 배경
-        base = Image.alpha_composite(Image.new('RGBA', im.size, bg), im).convert('RGB'); images = [base]; what = refs[k][3]
-        if group == 'floor': prompt = f'Repaint Picture 1 ({what}) as a hand-painted dark fantasy game ground texture seen straight from above: rich natural detail, soft brushwork, even lighting, low contrast so that characters stand out on it. Keep the same colors. The ground fills the whole picture, no objects, no border, no text.'
-        else: prompt = f'Repaint Picture 1 ({what}) as a finished illustration for a Korean dark fantasy tactical RPG: painterly digital rendering, fine ink outlines, detailed materials and textures, dramatic but readable shading, muted noble colors, not flat, not vector, not cartoon. Keep the same subject, silhouette, pose, equipment, viewpoint, size and position. Flat solid {color} background, no ground, no shadow, no text.'
-        if a.style: images = [base, Image.open(a.style).convert('RGB')]
-        if len(images) == 2: prompt += ' Picture 2 shows only the art style: copy its brushwork, outlines and shading, not its subject or colors.'
-        files = [os.path.join(a.gen, 'look', k, f'{s}.png') for s in range(a.seeds)]; jobs += [(f, s, images, f'{prompt} {a.say}'.strip(), 'text, border' if group == 'floor' else 'shadow on the ground, extra weapons, extra limbs, text') for s, f in enumerate(files)]; rows.append((k.split('/')[1], base, files))
+        group, name = k.split('/')
+        if group == 'char':
+            bg, color = KEYS[name.rstrip('0123456789') not in GREEN]; base = place(a, meta, name, 'idle', bg); images = [base]
+            prompt = f'Redesign the character of Picture 1 as a {STYLE}. Three heads tall, bold silhouette that shows the class at a glance, natural relaxed standing pose, three-quarter view facing right. Keep the same hair, face, main costume colors, armor rank and weapon. The feet stay at the same ground level. Flat solid {color} background, no ground, no shadow, no text.'
+        else: base, images, prompt = repaint(k, refs[k][3])
+        if a.style: images = [base, Image.open(a.style).convert('RGB')]; prompt += ' Picture 2 shows only the art style: copy its brushwork, outlines and shading, not its subject or colors.'
+        files = [os.path.join(a.gen, 'look', k, f'{s}.png') for s in range(a.seeds)]; jobs += [(f, s, images, f'{prompt} {a.say}'.strip(), 'text, border' if group == 'floor' else 'shadow on the ground, extra weapons, extra limbs, text') for s, f in enumerate(files)]; rows.append((name, base, files))
     draw(a, jobs)
     for n in range(0, len(rows), 6): board(a, f"look-{ids[n].replace('/', '-')}", rows[n:n + 6])
+
+
+def repaint(k, what):      # 코드로 그린 그림(tools/ref/)을 같은 자리에 다시 칠하는 말
+    im = Image.open(os.path.join(REF, k + '.webp')).convert('RGBA'); r, g, b, al = np.asarray(im).astype(int).transpose(2, 0, 1)
+    green, purple = ((g > np.maximum(r, b) + 20) & (al > 128)).sum(), ((np.minimum(r, b) > g + 20) & (al > 128)).sum(); bg, color = KEYS[int(green >= purple)]      # 몸 색과 덜 겹치는 배경
+    base = Image.alpha_composite(Image.new('RGBA', im.size, bg), im).convert('RGB')
+    if k.startswith('floor/'): return base, [base], f'Repaint Picture 1 ({what}) as a hand-painted tactical RPG ground texture seen straight from above: rich natural detail, warm natural colors, even lighting, low contrast so that characters stand out on it. Keep the same colors. The ground fills the whole picture, no objects, no border, no text.'
+    return base, [base], f'Repaint Picture 1 ({what}) as a {STYLE}. Keep the same subject, silhouette, pose, equipment, viewpoint, size and position. Flat solid {color} background, no ground, no shadow, no text.'
 
 
 def take(a):
@@ -124,4 +133,4 @@ if __name__ == '__main__':
     if a.do in ('gen', 'pick'):
         a.name, a.first, a.picks = a.args[0], int(a.args[1]) if a.args[1:] and a.args[1].isdigit() else 0, a.args[2:]
         if a.name not in POSES or (a.args[1:] and a.first not in (1, 4, 7, 10)): sys.exit(f'이름은 {" ".join(POSES)}, 첫 단은 1 4 7 10 가운데 하나입니다.')
-    {'gen': lambda: gen(a, meta), 'pick': lambda: pick(a), 'look': lambda: look(a), 'take': lambda: take(a)}[a.do]()
+    {'gen': lambda: gen(a, meta), 'pick': lambda: pick(a), 'look': lambda: look(a, meta), 'take': lambda: take(a)}[a.do]()
