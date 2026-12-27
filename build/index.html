@@ -2099,9 +2099,9 @@ function artDraw(g, a, P, wp, col) {
     for (let c = 0; c < w; c += n) { const q = Math.min(n, w - c), s = Math.tanh((c + q / 2 - ax) / px / 1.6), up = Math.max(0, Math.sin(P.step + (s < 0 ? 0 : 3.1416))) * Math.abs(s) * (a.ride ? 2.6 : 2.2) * Math.max(1, a.h / 32); g.drawImage(a.im, x + c, y + hip, q, h - hip, (c - ax) / px, (hip - ay) / px, (q + .6) / px, (h - hip) / px - up); }
   }
   g.restore();
-  if (P.hit > .05 && wp !== 'bow' && wp !== 'staff' && (a.f.up || (wp !== 'spear' && wp !== 'lance'))) {      // 휘두른 자국 / 찌른 자국
+  if (P.hit > .05 && wp !== 'bow' && wp !== 'staff' && (wp !== 'spear' && wp !== 'lance' || (a.f.up && P.k !== 'mid'))) {      // 휘두른 자국 / 찌른 자국
     g.save(); g.globalAlpha = Math.min(1, P.hit) * .8; const q = g.createLinearGradient(8, 0, 30, 0); q.addColorStop(0, 'rgba(255,255,255,0)'); q.addColorStop(1, '#ffffff'); g.fillStyle = q; g.beginPath();
-    if (wp === 'spear' || wp === 'lance') { g.moveTo(8, -a.h * .46); g.lineTo(38, -a.h * .4); g.lineTo(8, -a.h * .36); }
+    if (wp === 'spear' || wp === 'lance') { const [tx, ty] = a.tip || [30, -a.h * .4]; g.moveTo(8, ty - a.h * .06); g.lineTo(tx + 9, ty); g.lineTo(8, ty + a.h * .04); }
     else { g.arc(6, -a.h * .46, 23, -1.35, .75); g.arc(1, -a.h * .46, 22.5, .6, -1.1, true); }
     g.closePath(); g.fill(); g.restore();
   }
@@ -2111,7 +2111,7 @@ function artBox(a, k) { const [, , w, h, ax, ay, px] = a.f[k] || a.f.idle; retur
 function artSprite(a, wp, rider, col) {      // rigSprite 와 같은 모양이라 화면 코드는 둘을 구별하지 않는다
   a.ride = !!rider; if (rider) wp = 'lance'; const cache = {}, sp = {
     rig: 1, n: ART_N, mode: rider ? 'ride' : 'walk', big: false, h: a.h, face: a.face, bow: wp === 'bow',
-    get(st, i) { const s = st === 'blink' ? 'idle' : st; return frameOf(cache, s + i, () => { const P = artPose(s, i, a), b = artBox(a, P.k); if (P.hit > .05) b[2] = Math.max(b[2], 40); if (P.flip) [b[0], b[2]] = [-b[2], -b[0]]; if (P.rot < -.2 || P.dx > 7 || P.dy < -5) { b[0] -= 10; b[1] -= 14; b[2] += 10; b[3] += 6; } if (P.glow > .05) { b[0] = Math.min(b[0], -a.h * .8); b[2] = Math.max(b[2], a.h * .8); } return sprS(b[0], b[1], b[2], b[3], g => artDraw(g, a, P, wp, col)); }); },
+    get(st, i) { const s = st === 'blink' ? 'idle' : st; return frameOf(cache, s + i, () => { const P = artPose(s, i, a), b = artBox(a, P.k); if (P.hit > .05) b[2] = Math.max(b[2], 40, a.tip ? a.tip[0] + 11 : 0); if (P.flip) [b[0], b[2]] = [-b[2], -b[0]]; if (P.rot < -.2 || P.dx > 7 || P.dy < -5) { b[0] -= 10; b[1] -= 14; b[2] += 10; b[3] += 6; } if (P.glow > .05) { b[0] = Math.min(b[0], -a.h * .8); b[2] = Math.max(b[2], a.h * .8); } return sprS(b[0], b[1], b[2], b[3], g => artDraw(g, a, P, wp, col)); }); },
     drop() { for (const n in cache) delete cache[n]; }
   };
   Object.defineProperty(sp, 'fr', { get: () => [sp.get('idle', 0)] }); return sp;

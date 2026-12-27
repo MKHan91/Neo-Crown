@@ -36,6 +36,11 @@ def body(g):      # 무기를 뺀 몸: 발 가운데 x, 발바닥 y, 키, 머리
     k = 31; by, bx = np.where(cv2.morphologyEx((g[..., 3] > 128).astype(np.uint8), cv2.MORPH_OPEN, np.ones((k, k), np.uint8))); foot = by.max() + 1; hh = foot - by.min(); low = bx[by > foot - hh * .1]; mid = np.median(bx); top = by[np.abs(bx - mid) < hh * .16].min(); h = foot - top; hx = np.median(bx[(by >= top) & (by < top + h * .22) & (np.abs(bx - mid) < h * .3)]); return (low.min() + low.max()) / 2, foot, h, hx
 def part(n, g, ax, ay, px, want):      # px: 원본의 1단위 픽셀 → want 로 줄인다
     k = min(1, want / px); return n, S.scale(g, k), ax * k, ay * k, px * k
+def like(g, ref):      # 자세를 바꿔 그리면 색이 진해지므로 기본 그림의 밝기와 대비로 되돌린다
+    a, b = (cv2.cvtColor(q[..., :3] / 255, cv2.COLOR_BGR2LAB) for q in (g, ref)); m, n = g[..., 3] > 200, ref[..., 3] > 200
+    for i in range(3): r = float(np.clip(b[n][:, i].std() / max(a[m][:, i].std(), 1), .7, 1.15)); a[..., i] = (a[..., i] - a[m][:, i].mean()) * r + b[n][:, i].mean()
+    return np.dstack([np.clip(cv2.cvtColor(a, cv2.COLOR_LAB2BGR), 0, 1) * 255, g[..., 3]]).astype(np.float32)
+def point(g, ax, ay, px): x = np.where((g[..., 3] > 128).any(0))[0].max(); y = np.where(g[:, x - 6:x + 1, 3] > 128)[0].mean(); return [round((x - ax) / px, 1), round((y - ay) / px, 1)]      # 찌른 창끝 자리
 def refbox(k): r = cv2.imread(os.path.join(HERE, 'ref', k + '.webp'), cv2.IMREAD_UNCHANGED); ys, xs = np.where(r[..., 3] > 128); return xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
 def fit(k, g):      # 밑그림과 같은 물건이므로 테두리 상자를 맞대어 크기와 발 자리를 옮긴다
     x0, y0, x1, y1 = refbox(k); px, fx, fy = REF[k][:3]; h, w = g.shape[:2]; r = (w / (x1 - x0) * h / (y1 - y0)) ** .5; return w * (fx - x0) / (x1 - x0), h * (fy - y0) / (y1 - y0), px * r
@@ -59,11 +64,11 @@ for who in ['inf', 'pike', 'cav', 'arc', 'mage', 'priest', 'girl']:
     for t in range(1, 13):
         n = who + str(t); f = src('char', n)
         if not want('char', n) or not os.path.exists(f): continue
-        g, *_ = read(f); ax, foot, h, hx = body(g); u = 35 if who == 'cav' else 30; px = h / u; s0 = PICK.get('char/' + n, 0); P = [part('idle', g, ax, foot, px, PX['idle'])]
+        g, *_ = read(f); ax, foot, h, hx = body(g); u = 35 if who == 'cav' else 30; px = h / u; s0 = PICK.get('char/' + n, 0); P = [part('idle', g, ax, foot, px, PX['idle'])]; tip = None
         for q in MOVES:
             p = src(f'move/{n}', f'{s0}-{q}', 0)
-            if os.path.exists(p): g2, *_ = read(p); ax2, f2, h2, _ = body(g2); P.append(part(q, g2, ax2, f2, px, PX['move']))
-        pack(n, P, h=u, face=[round((hx - ax) / px, 1), round(-u * (.69 if who != 'cav' else .77), 1), round(u * (.215 if who != 'cav' else .16), 1)]); done.setdefault('char', []).append(len(P))
+            if os.path.exists(p): g2 = like(read(p)[0], g); ax2, f2, h2, _ = body(g2); P.append(part(q, g2, ax2, f2, px, PX['move'])); tip = tip or q == 'hit' and who in ('pike', 'cav') and point(g2, ax2, f2, px)
+        pack(n, P, h=u, face=[round((hx - ax) / px, 1), round(-u * (.69 if who != 'cav' else .77), 1), round(u * (.215 if who != 'cav' else .16), 1)], **({'tip': tip} if tip else {})); done.setdefault('char', []).append(len(P))
 for k in list(REF) + ['mon/dog']:      # 강아지는 밑그림이 없다
     kind, name = k.split('/'); tag = {'mon': 'mon', 'npc': 'npc', 'house': 'obj', 'obj': 'obj', 'floor': 'floor'}[kind]; f = src(kind, name)
     if not want(tag, name) or not os.path.exists(f): continue
@@ -79,7 +84,7 @@ for k in list(REF) + ['mon/dog']:      # 강아지는 밑그림이 없다
     big = px * 0 + min(PX[tag], 380 * px / g.shape[0] if g.shape[0] / px > 47 else 99); P = [part('idle', g, ax, ay, px, big)]
     if kind == 'mon':
         p = src(f'monatk/{name}', str(PICK.get(k, 0)), 0)
-        if os.path.exists(p): g2, *_ = read(p); P.append(part('hit', g2, *(body(g2)[:2] if u else (g2.shape[1] * ax / g.shape[1], g2.shape[0] * ay / g.shape[0])), px, big))
+        if os.path.exists(p): g2 = like(read(p)[0], g); P.append(part('hit', g2, *(body(g2)[:2] if u else (g2.shape[1] * ax / g.shape[1], g2.shape[0] * ay / g.shape[0])), px, big))
     pack(n, P, **({'h': u} if u else {})); done.setdefault(tag, []).append(len(P))
 for th in ['meadow', 'forest', 'marsh', 'mine', 'citadel', 'abyss']:      # 전투 땅의 절벽
     f = src('cliff', th)
