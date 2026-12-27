@@ -52,18 +52,22 @@ def pack(name, parts, **m): meta[name] = m; S.save(a.out, meta, name, parts)
 
 
 os.makedirs(a.out, exist_ok=True); F = os.path.join(a.out, 'meta.json'); meta = json.load(open(F)) if os.path.exists(F) else {}; only = set(filter(None, a.only.split(','))); want = lambda k, n: (not a.kinds or k in a.kinds) and (not only or n in only); done = {}
-CUT = {}; pool = concurrent.futures.ProcessPoolExecutor(6)
+CUT = {}; pool = concurrent.futures.ProcessPoolExecutor(6); MARK = os.path.join(a.gen, '.packed.json'); mark = json.load(open(MARK)) if os.path.exists(MARK) else {}; SAME = set()      # 캐릭터는 지난번과 원본이 같으면 건너뛴다
 for kind, tag in [('char', 'char'), ('mon', 'mon'), ('npc', 'npc'), ('obj', 'obj'), ('house', 'obj')]:      # 배경 지우기가 느려서 여럿이 나눠 한다
     for d in sorted(glob.glob(os.path.join(a.gen, kind, '*'))):
         n = os.path.basename(d)
         if want(tag, n):
             L = [src(kind, n)] + ([src('move/' + n, f"{PICK.get('char/' + n, 0)}-{q}", 0) for q in MOVES] if kind == 'char' else [src('monatk/' + n, str(PICK.get('mon/' + n, 0)), 0)] if kind == 'mon' else [])
+            if kind == 'char':
+                k = os.path.abspath(a.out) + '/' + n; sig = [[f, os.path.getmtime(f)] for f in L + [__file__] if os.path.exists(f)]
+                if mark.get(k) == sig and n in meta and os.path.exists(os.path.join(a.out, n + '.webp')): SAME.add(n); continue
+                mark[k] = sig
             for f in L:
                 if os.path.exists(f): CUT[f] = pool.submit(cut, f)
 for who in ['inf', 'pike', 'cav', 'arc', 'mage', 'priest', 'girl']:
     for t in range(1, 13):
         n = who + str(t); f = src('char', n)
-        if not want('char', n) or not os.path.exists(f): continue
+        if not want('char', n) or not os.path.exists(f) or n in SAME: continue
         g, *_ = read(f); ax, foot, h, hx = body(g); u = 35 if who == 'cav' else 30; px = h / u; s0 = PICK.get('char/' + n, 0); P = [part('idle', g, ax, foot, px, PX['idle'])]; tip = None
         for q in MOVES:
             p = src(f'move/{n}', f'{s0}-{q}', 0)
@@ -97,4 +101,4 @@ for pet in PETH:
 for f in sorted(glob.glob(os.path.join(a.gen, 'bg', '*'))):      # 이야기 배경: 화면을 꽉 채우게 잘라 쓴다
     n = os.path.basename(f); f = src('bg', n)
     if want('bg', n) and os.path.exists(f): cv2.imwrite(os.path.join(a.out, 'b_' + n + '.webp'), cv2.resize(cv2.imread(f), (1100, 1100), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_WEBP_QUALITY, 80]); meta['b_' + n] = {}; done.setdefault('bg', []).append(1)
-json.dump(meta, open(F, 'w'), separators=(',', ':'), default=float); print({k: f'{len(v)}개 {sum(v)}장' for k, v in done.items()}, round(sum(os.path.getsize(os.path.join(a.out, f)) for f in os.listdir(a.out) if f.endswith('.webp')) / 1e6, 1), 'MB')
+json.dump(meta, open(F, 'w'), separators=(',', ':'), default=float); json.dump(mark, open(MARK, 'w')); print({k: f'{len(v)}개 {sum(v)}장' for k, v in done.items()}, round(sum(os.path.getsize(os.path.join(a.out, f)) for f in os.listdir(a.out) if f.endswith('.webp')) / 1e6, 1), 'MB')

@@ -9,7 +9,7 @@ const { open } = require('./lib');
       const r = B.rect, m = W.map; W.casts.slice().forEach(endCast);
       foes().slice(spots.length).forEach(e => { freeOcc(e); e.gone = true; }); W.units = W.units.filter(x => !x.gone);
       while (foes().length < spots.length) { const p = nearFree(u.x, u.y, 8, r), e = monUnit('dkS' in MON ? 'dkS' : Object.keys(MON).find(k => !MON[k].boss && !MON[k].elite && !MON[k].fly), 78); place(e, p.x, p.y); e.ai.home = { x: p.x, y: p.y }; W.units.push(e); }
-      const cx = r.x0 + 4, cy = r.y0 + 4; for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) { m.solid[y * m.w + x] = 0; if (m.reach) m.reach[y * m.w + x] = 1; }
+      const cx = r.x0 + 4, cy = r.y0 + 4; window.wasFree = (s => (x, y) => !s[y * m.w + x])(m.solid.slice()); for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) { m.solid[y * m.w + x] = 0; if (m.reach) m.reach[y * m.w + x] = 1; }
       const all = [u].concat(foes(), allies().filter(a => a !== u)); all.forEach(freeOcc); place(u, cx, cy); foes().forEach((e, i) => place(e, cx + spots[i][0], cy + spots[i][1])); allies().filter(a => a !== u).forEach((a, i) => place(a, cx - 2, cy + i));
       foes().forEach(e => { Object.assign(e, { maxHp: 9e5, hp: 9e5, buffs: {}, dot: {}, tickLoss: 0, undead: false, fly: false, sleep: false }); }); allies().forEach(a => { Object.assign(a, { hp: Math.round(a.maxHp / 2), buffs: {}, done: false, tick: a.maxTick, chg: 0 }); });
       u.mp = u.maxMp; u.cd = {}; u.crit = 0; W.fx = []; bSelect(u);
@@ -119,7 +119,7 @@ const { open } = require('./lib');
 
   await step('teleport by touch', async () => {
     await page.evaluate(() => { const u = arena('mage', 110); G.s.cmd[0].sk = ['teleport']; stage(u, [[4, 4]]); B.focus = { x: u.x + .5, y: u.y + .5 }; hudDirty(); }); await sleep(500);
-    await page.evaluate(() => bSkill(skLoad(B.sel.c).findIndex(x => x.id === 'teleport'))); await sleep(250); await shot('62_teleport'); const p = await page.evaluate(() => { const u = B.sel; return t2s(u.x - 2, u.y - 1).concat(u.x - 2, u.y - 1); });
+    await page.evaluate(() => bSkill(skLoad(B.sel.c).findIndex(x => x.id === 'teleport'))); await sleep(250); await shot('62_teleport'); const p = await page.evaluate(() => { const u = B.sel, [x, y] = [[-2, -1], [-1, -2], [-2, -2], [0, -2], [1, -2], [2, -1], [2, 0], [2, 1], [1, 2], [0, 2], [-1, 1]].map(([a, b]) => [u.x + a, u.y + b]).find(([x, y]) => wasFree(x, y) && freeTile(x, y)); return t2s(x, y).concat(x, y); });      // 원래 바위이던 칸은 솟아 보여서 다른 칸이 눌린다
     await page.touchscreen.tap(p[0], p[1]); await sleep(1100); const at = await page.evaluate(() => { const u = allies().find(a => a.ci === 0); return [u.x, u.y]; });
     if (at[0] !== p[2] || at[1] !== p[3]) throw new Error(JSON.stringify([p, at])); return at;
   });

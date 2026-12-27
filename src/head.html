@@ -82,6 +82,7 @@ canvas{image-rendering:crisp-edges;image-rendering:pixelated}
 .up{color:var(--good)} .dn{color:var(--bad)}
 #deny{position:absolute;left:50%;bottom:214px;transform:translateX(-50%);color:#fff8ec;background:rgba(176,56,70,.95);padding:4px 12px;white-space:nowrap;opacity:0;transition:opacity .12s;box-shadow:0 0 0 1px var(--edge)}
 #deny.on{opacity:1}
+#modal-root #deny{z-index:31;bottom:40px;pointer-events:none}
 #log{position:absolute;left:10px;bottom:158px;width:min(64%,300px);display:flex;flex-direction:column;align-items:flex-start;gap:2px}
 #log div{background:rgba(13,11,24,.74);padding:1px 6px;font:11px/16px var(--f-small);animation:logfade 5.5s linear forwards}
 #log .good{color:var(--good)} #log .bad{color:var(--bad)} #log .gold{color:var(--accent)} #log .item{color:#3c5fa6} #log .tip{color:#7a4a68}

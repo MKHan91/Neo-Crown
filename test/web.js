@@ -48,5 +48,14 @@ const { open } = require('./lib');
     await page.evaluate(() => { WV.x = 0; WV.y = -1300; WV.z = .2; dispatchEvent(new Event('resize')); }); await sleep(400); await shot('66_web_far'); await page.evaluate(() => { WV.x = WV.y = 0; WV.z = .11; dispatchEvent(new Event('resize')); }); await sleep(400); await shot('67_web_all');
     const ms = await page.evaluate(async () => { const t = []; for (let i = 0; i < 12; i++) { const a = performance.now(); dispatchEvent(new Event('resize')); await new Promise(r => requestAnimationFrame(r)); t.push(performance.now() - a); } return Math.round(t.sort((a, b) => a - b)[6]); }); await page.setViewportSize({ width: 844, height: 390 }); await page.evaluate(() => { WV.y = -1000; WV.z = .5; }); await sleep(400); await shot('68_web_wide'); return { on, ms };
   });
+  await step('turning every star off: too little gold says so, enough gold clears the map', async () => {
+    const open = async gold => { await page.evaluate(g => { while (UI.stack.length) closeModal(); dbgParty(30, ['inf', 'priest']); G.s.gold = g; const c = G.s.cmd[0]; c.web = []; webAuto(c); webWin(0); }, gold); await sleep(200); await page.click('#web-clear'); await sleep(200); };
+    const now = () => page.evaluate(() => ({ n: G.s.cmd[0].web.length, gold: G.s.gold, top: UI.stack[UI.stack.length - 1].o.title }));
+    await open(100); let r = await now(); if (r.n !== 29 || r.gold !== 100 || r.top !== '골드가 부족합니다') throw new Error('poor ' + JSON.stringify(r)); await shot('67_web_poor');
+    await open(1e6); await page.click('.modal.small .btn.gold'); await sleep(200); r = await now(); if (r.n || r.gold !== 1e6 - (920 * 29 >> 1)) throw new Error('rich ' + JSON.stringify(r));
+    await page.click('#web-clear'); await sleep(250); const see = await page.evaluate(() => { const d = document.getElementById('deny'), b = d.getBoundingClientRect(); d.style.pointerEvents = 'auto'; const e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); d.style.pointerEvents = ''; return [d.textContent, e === d, getComputedStyle(d).opacity]; });
+    if (see[0] !== '켠 별이 없습니다' || !see[1] || +see[2] < .9) throw new Error('hidden message ' + JSON.stringify(see)); await shot('68_web_none');
+    await page.evaluate(() => { while (UI.stack.length) closeModal(); uiDeny('시험'); }); if (!await page.evaluate(() => document.getElementById('deny').parentNode.id === 'hud')) throw new Error('message did not go back');
+  });
   await T.done();
 })();

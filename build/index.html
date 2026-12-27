@@ -82,6 +82,7 @@ canvas{image-rendering:crisp-edges;image-rendering:pixelated}
 .up{color:var(--good)} .dn{color:var(--bad)}
 #deny{position:absolute;left:50%;bottom:214px;transform:translateX(-50%);color:#fff8ec;background:rgba(176,56,70,.95);padding:4px 12px;white-space:nowrap;opacity:0;transition:opacity .12s;box-shadow:0 0 0 1px var(--edge)}
 #deny.on{opacity:1}
+#modal-root #deny{z-index:31;bottom:40px;pointer-events:none}
 #log{position:absolute;left:10px;bottom:158px;width:min(64%,300px);display:flex;flex-direction:column;align-items:flex-start;gap:2px}
 #log div{background:rgba(13,11,24,.74);padding:1px 6px;font:11px/16px var(--f-small);animation:logfade 5.5s linear forwards}
 #log .good{color:var(--good)} #log .bad{color:var(--bad)} #log .gold{color:var(--accent)} #log .item{color:#3c5fa6} #log .tip{color:#7a4a68}
@@ -5813,7 +5814,7 @@ function uiLog(msg, cls) {
   setTimeout(() => d.remove(), 5600);
 }
 function uiDeny(msg) {
-  const el = $('deny'); el.textContent = msg; el.classList.add('on');
+  const el = $('deny'); (UI.stack.length ? $('modal-root') : $('hud')).append(el); el.textContent = msg; el.classList.add('on');      // 창이 열려 있으면 창 위로: #hud 안에 두면 창에 가려 안 보인다
   clearTimeout(HUD.denyTm); HUD.denyTm = setTimeout(() => el.classList.remove('on'), 1100); sfx('deny');
 }
 function uiBanner(a, b) { HUD.banners.push([a, b || '']); if (HUD.banners.length > 4) HUD.banners.shift(); }
@@ -7028,9 +7029,13 @@ function webWin(ci) {
     live: 1, title: c.name + '의 별자리판', cls: 'web', onClose: () => { dead = true; if (raf) cancelAnimationFrame(raf); removeEventListener('resize', draw); if (UI.stack.length) UI.stack[UI.stack.length - 1].refresh(); }, body: () => {
       cv = h('canvas', { class: 'web-cv', 'aria-label': '별자리판. 끌어서 움직이고 별을 누릅니다' }); g = cv.getContext('2d'); info = h('div', { class: 'web-info', 'aria-live': 'polite' }); wire();
       const find = h('input', { class: 'web-find', type: 'search', placeholder: '찾기: 치명타, 불…', 'aria-label': '별 찾기', oninput: e => { WV.find = e.target.value; draw(); } }); find.value = WV.find;
-      const back = () => { let n = c.web.length; if (!n) return; const fee = webFee(c) * n >> 1; uiConfirm('별을 모두 끌까요?', '켠 별 ' + n + '개를 모두 끄고 점수를 돌려받습니다. ' + fmt(fee) + 'G가 듭니다.', '모두 끄기', () => { if (G.s.gold < fee) { uiDeny('골드가 부족합니다'); return; } G.s.gold -= fee; c.web = []; pick(null); redo(); }); };
+      const back = () => {
+        const n = c.web.length; if (!n) { uiDeny('켠 별이 없습니다'); return; } const fee = webFee(c) * n >> 1, lack = fee - G.s.gold;
+        if (lack > 0) { uiNotice('골드가 부족합니다', ['켠 별 ' + n + '개를 모두 끄려면 ' + fmt(fee) + 'G가 듭니다.', '가진 돈은 ' + fmt(G.s.gold) + 'G라 ' + fmt(lack) + 'G가 더 필요합니다.'], '확인'); return; }
+        uiConfirm('별을 모두 끌까요?', '켠 별 ' + n + '개를 모두 끄고 점수를 돌려받습니다. ' + fmt(fee) + 'G가 듭니다.', '모두 끄기', () => { G.s.gold -= fee; c.web = []; pick(null); redo(); });
+      };
       setTimeout(() => { if (!dead) { draw(); panel(); } }, 0);
-      return h('div', { class: 'web-box' }, h('div', { class: 'web-top' }, h('span', null, '남은 별 ', h('b', { id: 'web-left' }, '')), find, h('button', { class: 'btn sm', id: 'web-auto', disabled: lock, onclick: () => { const n = webAuto(c); if (n) uiLog(c.name + ': 별 ' + n + '개를 추천대로 켰습니다.', 'good'); sfx(n ? 'level' : 'ui'); pick(null); redo(); } }, '추천대로'), h('button', { class: 'btn sm', disabled: lock, onclick: back }, '모두 끄기')),
+      return h('div', { class: 'web-box' }, h('div', { class: 'web-top' }, h('span', null, '남은 별 ', h('b', { id: 'web-left' }, '')), find, h('button', { class: 'btn sm', id: 'web-auto', disabled: lock, onclick: () => { const n = webAuto(c); if (n) uiLog(c.name + ': 별 ' + n + '개를 추천대로 켰습니다.', 'good'); sfx(n ? 'level' : 'ui'); pick(null); redo(); } }, '추천대로'), h('button', { class: 'btn sm', id: 'web-clear', disabled: lock, onclick: back }, '모두 끄기')),
         h('div', { class: 'web-mid' }, cv, h('div', { class: 'web-z' }, h('button', { class: 'btn sm', 'aria-label': '크게', onclick: () => zoom(1.35) }, '+'), h('button', { class: 'btn sm', 'aria-label': '작게', onclick: () => zoom(1 / 1.35) }, '−'), h('button', { class: 'btn sm', 'aria-label': '내 자리로', onclick: () => { const o = N[webHome(c)]; WV.x = o.x * 1.75; WV.y = o.y * 1.75; WV.z = .46; draw(); } }, '⌂'))), info);
     }
   }); addEventListener('resize', draw);

@@ -166,7 +166,7 @@ function uiLog(msg, cls) {
   setTimeout(() => d.remove(), 5600);
 }
 function uiDeny(msg) {
-  const el = $('deny'); el.textContent = msg; el.classList.add('on');
+  const el = $('deny'); (UI.stack.length ? $('modal-root') : $('hud')).append(el); el.textContent = msg; el.classList.add('on');      // 창이 열려 있으면 창 위로: #hud 안에 두면 창에 가려 안 보인다
   clearTimeout(HUD.denyTm); HUD.denyTm = setTimeout(() => el.classList.remove('on'), 1100); sfx('deny');
 }
 function uiBanner(a, b) { HUD.banners.push([a, b || '']); if (HUD.banners.length > 4) HUD.banners.shift(); }
