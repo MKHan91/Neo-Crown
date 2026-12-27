@@ -66,14 +66,15 @@ sh build.sh
 `tools/ref/`에 있는 지금 게임 그림을 밑그림으로 깔고 일러스트로 다시 칠한다.
 
 ```sh
-python3 tools/art-gen.py look mon/wolf mon/gobS mon/gobchief      # gen/look-mon-wolf.jpg
-python3 tools/art-gen.py take mon/gobS=3                          # gen/take/mon-gobS.png
-python3 tools/art-gen.py look mon --style gen/take/mon-gobS.png   # 고른 그림의 화풍으로 전부
+python3 tools/art-gen.py look mon/wolf mon/gobS mon/gobchief --seeds 2      # gen/look-mon-wolf.jpg
+python3 tools/art-gen.py look mon --seeds 2                                 # 확인 ② 뒤에 전부
+python3 tools/art-gen.py take mon/wolf=0 mon/gobS=1                         # 고른 것을 gen/take/ 로
 ```
 
 - 세 마리를 뽑고 **사용자 확인 ②**를 받은 뒤 전부 돌린다.
 - `--say 'darker and more menacing'`처럼 영어로 덧붙일 수 있다.
-- 화풍을 정한 뒤 앞의 세 마리도 새 화풍으로 뽑으려면 `gen/look/mon/<이름>` 폴더를 지운다.
+- 화풍 견본(`--style`)은 처음에는 쓰지 않는다. 마법사에게 보병 견본을 줬더니 칼과 방패가 옮았다. 몬스터끼리 화풍이 눈에 띄게 다를 때만, 고른 그림을 `--style`로 주고 견본 속 물건이 옮지 않는지 본다.
+- 말이나 `--style`을 바꿔 앞의 세 마리도 다시 뽑으려면 `gen/look/mon/<이름>` 폴더를 지운다.
 - 심연의 몬스터 일곱(`ab…`)은 흑철 몬스터 그림에 색만 입히므로 뽑지 않는다.
 - 게임에 몬스터가 새로 생겼으면 `node tools/art-ref.js`가 빠진 이름을 알려 준다. `SAY`에 영어 설명을 더하고 다시 실행한다.
 
@@ -82,10 +83,9 @@ python3 tools/art-gen.py look mon --style gen/take/mon-gobS.png   # 고른 그�
 ## 3단계: 마을 (건물 5채, 사람 9명)
 
 ```sh
-python3 tools/art-gen.py look house/inn
-python3 tools/art-gen.py take house/inn=2
-python3 tools/art-gen.py look house --style gen/take/house-inn.png
-python3 tools/art-gen.py look npc
+python3 tools/art-gen.py look npc --seeds 2
+python3 tools/art-gen.py look house/inn --seeds 2
+python3 tools/art-gen.py look house --seeds 2          # 확인 ③ 뒤에
 ```
 
 여관을 뽑고 **사용자 확인 ③**을 받은 뒤 나머지를 돌린다. 굴뚝, 깃대, 창문 자리가 밑그림과 같아야 한다. 연기·깃발·불빛은 게임이 `HFX`의 좌표에 따로 그린다.
@@ -93,8 +93,8 @@ python3 tools/art-gen.py look npc
 ## 4단계: 사물 30개, 바닥 19종
 
 ```sh
-python3 tools/art-gen.py look obj --style gen/take/house-inn.png
-python3 tools/art-gen.py look floor
+python3 tools/art-gen.py look obj --seeds 2
+python3 tools/art-gen.py look floor --seeds 2
 ```
 
 바닥은 무늬가 약하고 밝기가 고른 것을 고른다. 그 위의 캐릭터가 잘 보여야 한다. 한 장이 게임의 여덟 칸 × 여덟 칸이다.
