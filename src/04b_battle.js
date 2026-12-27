@@ -27,11 +27,46 @@ function deployTile(cx, cy, ref, back, foe) {      // 전장 안 빈칸 가운�
   }
   return best;
 }
+/* 진영: 우리 편은 화면 왼쪽 아래(y 가 큰 쪽), 적은 오른쪽 위에 줄지어 선다. 앞줄 근접, 두 칸 뒤 원거리, 한 사람 건너 한 칸을 비운다.
+   ax 'y' 가 기본이고, 물이나 벽 때문에 자리가 나쁘면 'x'(우리 편 오른쪽 아래)로 돌린다. */
+const isRear = u => u.kind === 'cmd' ? /^(arc|mage|priest)$/.test(u.c.cls) : u.range > 2;
+function linkedTiles(r, at) {      // 전장 안에서 at 까지 걸어서 닿는 칸. 유닛은 비켜 설 것이므로 막힌 것으로 치지 않는다
+  const m = W.map, w = m.w, ok = new Set(), q = [], add = (x, y) => { const i = y * w + x; if (x < r.x0 || x > r.x1 || y < r.y0 || y > r.y1 || ok.has(i) || m.solid[i]) return; ok.add(i); q.push([x, y]); };
+  add(at.x, at.y); for (let k = 0; k < q.length; k++) for (let j = 0; j < 4; j++) add(q[k][0] + DX[j], q[k][1] + DY[j]); return ok;
+}
+function lineUp(us, r, ax, foe, ok, mid) {      // 자리를 정하기만 한다: [유닛, x, y] 목록과 줄에서 벗어난 정도. 자리가 모자라면 null
+  const m = W.map, V = ax === 'y', d0 = V ? r.y0 : r.x0, d1 = V ? r.y1 : r.x1, half = (d0 + d1) / 2, a0 = V ? r.x0 : r.y0, a1 = V ? r.x1 : r.y1; if (mid == null) mid = Math.round((a0 + a1) / 2);
+  let front = us.filter(u => !isRear(u)), rear = us.filter(isRear); if (!front.length) { front = rear; rear = []; } while (front.length > 4) rear.push(front.pop()); while (rear.length > 4 && front.length < 4) front.push(rear.pop());
+  const out = [], used = []; let cost = 0;
+  for (const [row, depth] of [[front, foe ? d0 + 2 : d1 - 2], [rear, foe ? d0 : d1]]) {
+    const off = row.map((_, i) => i * 2 - row.length + 1).sort((p, q) => Math.abs(p) - Math.abs(q));      // 앞에 적힌 사람(선두, 대장)이 가운데
+    for (let i = 0; i < row.length; i++) {
+      let best = null, bs = 1e9;
+      for (const k of ok) {
+        const x = k % m.w, y = (k / m.w) | 0, d = V ? y : x, a = V ? x : y; if ((foe ? d > half - 1 : d < half + 1) || portalAt(x, y) || (m.reach && !m.reach[k]) || used.includes(k) || (W.occ[k] && !W.occ[k].side)) continue; const who = W.occ[k]; if (who && (who.kind === 'npc' || who.off)) continue;
+        const sc = Math.abs(a - mid - off[i]) + Math.abs(d - depth) * 1.3 + (used.some(j => cheb(j % m.w, (j / m.w) | 0, x, y) <= 1) ? .9 : 0); if (sc < bs) { bs = sc; best = k; }
+      }
+      if (best === null) return null; used.push(best); cost += bs; out.push([row[i], best % m.w, (best / m.w) | 0]);
+    }
+  }
+  out.cost = cost; return out;
+}
+function takePlaces(L) { for (const [u] of L) freeOcc(u); for (const [u, x, y] of L) { place(u, x, y); fxPuff(x, y, u.side === 'ally' ? '#ffe9a0' : '#e6e1f0'); } }
+function fieldFor(lead, sym, na, nf) {      // 두 진영이 가장 반듯하게 서는 전장과 방향을 고른다. 부딪친 자리에서 세 칸까지 옮겨 본다
+  const cx = Math.round((lead.x + sym.x) / 2), cy = Math.round((lead.y + sym.y) / 2), A = Array.from({ length: na }, (_, i) => ({ kind: 'mon', range: i > 1 ? 3 : 1 })), F = Array.from({ length: nf }, (_, i) => ({ kind: 'mon', range: i > 2 ? 3 : 1 })); let best = null, bs = 1e9;
+  for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+    const r = arenaRect(cx + dx, cy + dy, 9, 9), ok = linkedTiles(r, lead); if (ok.size < 24) continue;
+    for (const ax of ['y', 'x']) { const a = lineUp(A, r, ax, false, ok), f = a && lineUp(F, r, ax, true, ok); if (!f) continue; const c = a.cost + f.cost + (Math.abs(dx) + Math.abs(dy)) * .35 + (ax === 'x' ? 5 : 0) - ok.size * .03; if (c < bs) { bs = c; best = { r, ax }; } }
+  }
+  return best;
+}
 function battleStart(sym, o) {
   if (B.on || !W.ctrl || W.ctrl.dead) return; o = o || {};
   const s = G.s, lead = W.ctrl, m = W.map;
   W.intent = null; setTarget(null); s.battles = (s.battles | 0) + 1;
-  const rect = o.rect || arenaRect(Math.round((lead.x + sym.x) / 2), Math.round((lead.y + sym.y) / 2), 9, 9);
+  const alive = crew().filter(c => c.hp > 0).length, top = Math.max(...crew().map(c => c.lv));
+  const want = !sym ? 0 : sym.d.elite ? Math.max(2, alive) : (alive === 1 ? (top < 4 ? 1 : ri(1, 2)) : clamp(alive + ri(0, alive >= 3 ? 2 : 1), 2, 6));
+  const spot = o.rect || !sym ? null : fieldFor(lead, sym, alive, want), rect = o.rect || (spot ? spot.r : arenaRect(Math.round((lead.x + sym.x) / 2), Math.round((lead.y + sym.y) / 2), 9, 9));
   Object.assign(B, { on: true, phase: 'intro', t: 0, turn: 0, rect, sel: null, mode: '', sk: null, ski: -1, skT: null, skTiles: null, reach: null, hl: null, q: [], wait: 0, cur: null, sym: sym || null, scn: !!o.scn, ambush: !!o.ambush, undo: null, endKey: '', endMax: 0, endLeft: 0, fallen: [], threat: null, dirty: false, sum: { exp: 0, gold: 0, kills: 0, items: [] } });
   B.focus = o.scn ? { x: lead.x + .5, y: lead.y - 2 } : null;
   const inR = u => u.x >= rect.x0 && u.x <= rect.x1 && u.y >= rect.y0 && u.y <= rect.y1;
@@ -41,8 +76,7 @@ function battleStart(sym, o) {
     if (u.off && u.mv) { u.mv = null; u.fx = u.x; u.fy = u.y; }
   }
   if (!o.scn) {      // 닿은 몬스터가 무리를 이끌고 나온다. 머릿수는 우리 부대에 맞춘다
-    const alive = crew().filter(c => c.hp > 0).length, sp = m.def.spawns || [], top = Math.max(...crew().map(c => c.lv));
-    const want = sym.d.elite ? Math.max(2, alive) : (alive === 1 ? (top < 4 ? 1 : ri(1, 2)) : clamp(alive + ri(0, alive >= 3 ? 2 : 1), 2, 6));
+    const sp = m.def.spawns || [];
     const near = foes().filter(u => u !== sym).sort((a, b) => cheb(a.x, a.y, sym.x, sym.y) - cheb(b.x, b.y, sym.x, sym.y));
     near.slice(Math.max(0, want - 1)).forEach(u => {      // 자리가 없는 구경꾼은 전장 밖으로 비킨다
       let best = null, bd = 1e9;
@@ -55,7 +89,7 @@ function battleStart(sym, o) {
       if (!id || chance(.35)) { const g = sp[clamp((sym.grp >= 0 ? sym.grp : sp.length - 1) + ri(-1, sym.d.elite ? 0 : 1), 0, sp.length - 1)]; if (g) id = g[0]; }
       if (!id) id = sym.mid;
       const p = deployTile(sym.x, sym.y, lead, false, true); if (!p) break;
-      const u = monUnit(id, Math.max(1, Math.min(sym.lv, MON[id].lv + ri(0, 2)))); place(u, p.x, p.y); u.ai.home = { x: p.x, y: p.y }; u.gen = true; u.grp = -1; W.units.push(u); fxPuff(p.x, p.y, '#e6e1f0');
+      const u = monUnit(id, Math.max(1, Math.min(sym.lv, MON[id].lv + ri(0, 2)))); place(u, p.x, p.y); u.ai.home = { x: p.x, y: p.y }; u.gen = true; u.grp = -1; W.units.push(u);
     }
   }
   lead.buffs = {}; lead.cd = {}; lead.chg = 0; lead.tick = 0; lead.done = false; lead.route = null; if (lead.mv) { lead.mv = null; lead.fx = lead.x; lead.fy = lead.y; }
@@ -63,9 +97,12 @@ function battleStart(sym, o) {
   s.cmd.forEach((c, i) => {      // 나머지 지휘관이 선두 곁으로 나온다
     if (i === lead.ci || c.hp <= 0 || c.bench) return;
     const back = c.cls === 'arc' || c.cls === 'mage' || c.cls === 'priest', p = deployTile(lead.x, lead.y, ref, back, false); if (!p) return;
-    const u = cmdUnit(i); u.tick = 0; place(u, p.x, p.y); if (ref) faceTo(u, ref); W.units.push(u); fxPuff(p.x, p.y, '#ffe9a0');
+    const u = cmdUnit(i); u.tick = 0; place(u, p.x, p.y); W.units.push(u);
   });
-  if (ref) faceTo(lead, ref);
+  const ok = linkedTiles(rect, lead), ax = spot ? spot.ax : 'y', ours = [lead, ...allies().filter(u => u !== lead)], theirs = o.scn ? [] : [sym, ...foes().filter(u => u !== sym)];
+  const A = lineUp(ours, rect, ax, false, ok, o.scn ? lead.x : null), F = theirs.length ? lineUp(theirs, rect, ax, true, ok) : null;
+  if (A && (F || o.scn)) { takePlaces(A); if (F) takePlaces(F); } else for (const u of ours.concat(theirs)) if (u !== lead && u !== sym) fxPuff(u.x, u.y, '#ffe9a0');      // 터가 너무 좁으면 부딪친 자리 둘레에 선 그대로
+  if (ref) { ours.forEach(u => faceTo(u, ref)); theirs.forEach(u => faceTo(u, lead)); }
   setupPet(); uiBattle(true);
   uiTurnBanner(o.title || (o.ambush ? '기습!' : '전투 개시'), o.sub || (sym.name + ' 무리 · Lv.' + sym.lv), 'start');
   FEEL.punch = 1; if (sym) sfx(sym.d.elite ? 'boss' : 'engage');

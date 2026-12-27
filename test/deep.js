@@ -17,6 +17,15 @@ const { open } = require('./lib');
     return out;
   });
 
+  await step('both sides line up facing each other', async () => {
+    const r = await page.evaluate(() => { const out = [];
+      for (const id of ['meadow', 'forest', 'mine', 'marsh', 'citadel', 'abyss']) for (let i = 0; i < 6; i++) {
+        while (UI.stack.length) closeModal(); dbgParty(40, ['inf', 'priest', 'pike', 'mage'].slice(0, 1 + i % 4)); go(id); const ms = W.units.filter(u => u.kind === 'mon'), m = ms[i * 7 % ms.length], p = nearFree(m.x - 1, m.y, 3); if (p) { W.ctrl.x = p.x; W.ctrl.y = p.y; }
+        battleStart(m, {}); const A = allies(), F = foes(), away = k => Math.min(...A.map(u => u[k])) > Math.max(...F.map(u => u[k])); let gap = 99; for (const a of A) for (const f of F) gap = Math.min(gap, cheb(a.x, a.y, f.x, f.y));
+        out.push({ id, i, gap, apart: away('y') || away('x') }); B.on = false; uiBattle(false);
+      } return out; });
+    const bad = r.filter(o => !o.apart || o.gap < 2); if (bad.length) throw new Error(JSON.stringify(bad)); return { n: r.length, near: Math.min(...r.map(o => o.gap)) };
+  });
   await step('leader change in the field', async () => {
     return await page.evaluate(() => {
       dbgParty(8, ['inf', 'mage', 'arc']); go('meadow'); const a = W.ctrl.c.name;
