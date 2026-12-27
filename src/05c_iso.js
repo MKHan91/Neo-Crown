@@ -148,6 +148,7 @@ function isoPick(ax, ay) {      // 화면 자리(아트 px) → 칸. 앞에 있�
 }
 function pickBattle(tx, ty) {      // 전투: 칸에 선 유닛, 아니면 몸이 눌린 유닛. 앞에 선 유닛이 먼저고, 갈 수 있는 칸을 가린 아군의 머리는 칸으로 친다
   const x = Math.floor(tx), y = Math.floor(ty), a = unitAt(x, y), ok = u => u && !u.dead && !u.off && u.kind !== 'npc', T = ISO.tap; if (ok(a)) return a;
+  if (B.mode === 'skill' && B.sk.tgt === 'tile' && B.skTiles.some(p => p.x === x && p.y === y)) return null;      // 빈칸을 고르는 스킬: 앞에 선 유닛의 몸에 가려도 칸이 눌린 것이다
   const free = B.reach && B.sel && B.mode !== 'skill' && B.reach.d[y * B.reach.w + x] > 0;
   return W.units.filter(ok).sort((p, q) => q.x + q.y - p.x - p.y).find(u => { const [X, Y] = isoUnitAt(u); return Math.abs(T.x - X) < (u.spr.big ? 12 : 6.5) && T.y < Y + 3 && T.y > Y - u.spr.h * (free && u.kind === 'cmd' ? .45 : .9) - (u.fly ? 5 : 0); }) || null;
 }
