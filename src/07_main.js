@@ -433,14 +433,17 @@ function quality(dt) {      // 1초 평균이 세 번 이어서 초당 45장 아
 }
 function setQuality(q) { R.q = q; R.cap = QCAP[q]; resize(); try { localStorage.setItem(QKEY, q); } catch (e) { } }
 
-const FONT_SRC = ['https://cdn.jsdelivr.net/npm/@fontsource/jua@6.0.0/400.css', ['16px Jua']];      // 제목용 웹 글꼴. 화면을 막지 않게 뒤늦게 붙이고, 없으면 기기 글꼴로 나온다
+const FONT_SRC = [['jua', 400, 'Jua'], ['gowun-batang', 700, 'Gowun Batang']];      // 숫자·로고용 주아, 창 제목·단추용 고운바탕. 화면을 막지 않게 뒤늦게 붙이고, 없으면 기기 글꼴로 나온다
 let _fontAsked = false;
 function loadFont() {
   if (_fontAsked) return; _fontAsked = true;
   try {
-    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = FONT_SRC[0];
-    l.onload = () => { try { if (document.fonts && document.fonts.load) for (const f of FONT_SRC[1]) { const p = document.fonts.load(f, 'NeoCrown 전직 승리 0123456789'); if (p && p.catch) p.catch(() => { }); } if (document.fonts) document.fonts.onloadingdone = () => _txt.clear(); } catch (e) { } };
-    document.head.append(l);
+    if (document.fonts) document.fonts.onloadingdone = () => _txt.clear();
+    for (const [pkg, wt, name] of FONT_SRC) {
+      const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://cdn.jsdelivr.net/npm/@fontsource/' + pkg + '@6.0.0/' + wt + '.css';
+      l.onload = () => { try { const p = document.fonts.load(wt + ' 16px "' + name + '"', 'NeoCrown 전직 승리 0123456789'); if (p && p.catch) p.catch(() => { }); } catch (e) { } };
+      document.head.append(l);
+    }
   } catch (e) { }
 }
 function boot(d) {

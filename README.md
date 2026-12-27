@@ -98,7 +98,7 @@ sh build.sh
 | `src/06b_story.js` | 이야기: 대본, 배경 그림, 대화 장면 |
 | `src/07_main.js` | 소리, 저장, 입력, 시작 |
 
-제목 글꼴(Jua)은 실행할 때 jsDelivr에서 불러옵니다. 불러오지 못하면 기기 글꼴로 나옵니다. 첫 화면 메뉴 글자는 고운바탕(SIL Open Font License 1.1, Copyright 2021 The Gowun Batang Project Authors)에서 쓰는 글자만 추려 파일 안에 넣었습니다.
+로고·숫자 글꼴(Jua)과 창 제목·단추 글꼴(고운바탕)은 실행할 때 jsDelivr에서 불러옵니다. 불러오지 못하면 기기 글꼴로 나옵니다. 첫 화면 메뉴 글자는 고운바탕(SIL Open Font License 1.1, Copyright 2021 The Gowun Batang Project Authors)에서 쓰는 글자만 추려 파일 안에 넣었습니다.
 
 ### 캐릭터 그림을 넣고 바꾸기
 

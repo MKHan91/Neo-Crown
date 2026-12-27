@@ -8,6 +8,7 @@
     "test": "node test/smoke.js && node test/skills.js && node test/gear.js && node test/deep.js && node test/extra.js && node test/story.js && node test/autoend.js && node test/art.js && node test/iso.js"
   },
   "devDependencies": {
+    "@fontsource/gowun-batang": "6.0.0",
     "@fontsource/jua": "6.0.0",
     "playwright": "1.63.0"
   }

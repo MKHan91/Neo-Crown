@@ -21,7 +21,7 @@ function cmdChips(M) {
 function faceCanvas(c, css) {
   const spec = cmdSprite(c.cls, c.tier, c.who), sp = spec.fr[0], cv = mkCanvas(96, 96), g = cv.getContext('2d');
   const f = spec.face, r = f[2] * 1.1; g.drawImage(sp.c, (sp.ax + f[0] - r) * SK, (sp.ay + f[1] - .8 - r) * SK, r * 2 * SK, r * 2 * SK, 0, 0, 96, 96);
-  if (css) { cv.style.width = css + 'px'; cv.style.height = css + 'px'; cv.style.background = '#3a3560'; }
+  if (css) { cv.style.width = css + 'px'; cv.style.height = css + 'px'; cv.style.background = '#f6dfcf'; }
   return cv;
 }
 function expPct(c, d) { return c.lv >= MAXLV ? '100' : (Math.floor(c.exp / expNeed(c.lv) * 100 * Math.pow(10, d || 0)) / Math.pow(10, d || 0)).toFixed(d || 0); }      // 다음 레벨까지 온 만큼(내림: 99.9 가 100 으로 보이지 않게)
@@ -596,12 +596,12 @@ function evoDraw() {
   const g = EVO.g, w = EVO.w, h = EVO.h, t = EVO.t, d = EVO.dpr, cx = w / 2, cy = h * (h < 480 ? .45 : .5), m = Math.min(w, h), pix = G.gfx === 'pixel', u = EVO.u, tau = t - EVO_T1;
   g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h); g.globalAlpha = 1; g.imageSmoothingEnabled = !pix; g.lineCap = 'round';
   const a0 = Math.min(1, t / .22);
-  let gr = g.createRadialGradient(cx, cy, m * .05, cx, cy, Math.max(w, h) * .75); gr.addColorStop(0, 'rgba(58,44,112,' + a0.toFixed(3) + ')'); gr.addColorStop(1, 'rgba(8,6,20,' + a0.toFixed(3) + ')'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  let gr = g.createRadialGradient(cx, cy, m * .05, cx, cy, Math.max(w, h) * .75); for (const [q, col] of [[0, '255,240,214'], [.45, '247,200,178'], [1, '168,146,204']]) gr.addColorStop(q, 'rgba(' + col + ',' + a0.toFixed(3) + ')'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
   const glow = (rad, col, a) => { const q = g.createRadialGradient(cx, cy, 0, cx, cy, rad); q.addColorStop(0, 'rgba(' + col + ',' + a.toFixed(3) + ')'); q.addColorStop(1, 'rgba(' + col + ',0)'); g.fillStyle = q; g.fillRect(cx - rad, cy - rad, rad * 2, rad * 2); };
   const dot = (x, y, s, col) => { g.fillStyle = col; if (pix) g.fillRect(Math.round(x - s / 2), Math.round(y - s / 2), Math.ceil(s), Math.ceil(s)); else { g.beginPath(); g.arc(x, y, s / 2, 0, 6.2832); g.fill(); } };
   const draw = (sp, sc, wa, ox, oy) => {      // 몸 가운데가 화면 가운데에 오게
     const k = u * sc, x = cx + ox - sp.ax * k, y = cy + EVO.up * k + oy - sp.ay * k;
-    g.globalAlpha = .35; g.fillStyle = '#0a0618'; g.beginPath(); g.ellipse(cx, cy + EVO.up * k + k * .4, 8 * k, 2.2 * k, 0, 0, 6.2832); g.fill(); g.globalAlpha = 1;
+    g.globalAlpha = .35; g.fillStyle = '#4a2c46'; g.beginPath(); g.ellipse(cx, cy + EVO.up * k + k * .4, 8 * k, 2.2 * k, 0, 0, 6.2832); g.fill(); g.globalAlpha = 1;
     g.drawImage(sp.c, x, y, sp.w * k, sp.h * k);
     if (wa > 0) { g.globalAlpha = Math.min(1, wa); g.drawImage(sp.wh, x, y, sp.w * k, sp.h * k); g.globalAlpha = 1; }
   };
@@ -620,7 +620,7 @@ function evoDraw() {
     const ain = Math.min(1, tau / .25), rot = EVO.calm ? .2 : tau * .32;
     for (let L = 0; L < 2; L++) {
       const n = L ? 9 : 14, R0 = m * (L ? .62 : .84), wd = L ? .1 : .15, q = g.createRadialGradient(cx, cy, m * .04, cx, cy, R0);
-      q.addColorStop(0, L ? 'rgba(255,255,255,' + (.3 * ain).toFixed(3) + ')' : 'rgba(255,214,120,' + (.55 * ain).toFixed(3) + ')'); q.addColorStop(1, L ? 'rgba(255,255,255,0)' : 'rgba(255,214,120,0)'); g.fillStyle = q;
+      q.addColorStop(0, L ? 'rgba(255,255,255,' + (.3 * ain).toFixed(3) + ')' : 'rgba(255,232,170,' + (.9 * ain).toFixed(3) + ')'); q.addColorStop(1, L ? 'rgba(255,255,255,0)' : 'rgba(255,232,170,0)'); g.fillStyle = q;
       g.beginPath(); for (let i = 0; i < n; i++) { const an = (L ? -rot * 1.4 : rot) + i * 6.2832 / n; g.moveTo(cx, cy); g.arc(cx, cy, R0, an - wd, an + wd); g.closePath(); } g.fill();
     }
     glow(m * .37, '255,236,170', .55 * ain);

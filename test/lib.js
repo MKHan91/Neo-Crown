@@ -15,8 +15,8 @@ async function open(opts) {
   const errors = [];
   page.on('pageerror', e => errors.push('PAGEERROR ' + e.message + '\n' + (e.stack || '').split('\n').slice(0, 5).join('\n')));
   page.on('console', m => { if (m.type() === 'error') { const t = m.text(); if (!/ERR_|Failed to load resource/.test(t)) errors.push('CONSOLE ' + t); } });
-  await page.route('https://cdn.jsdelivr.net/npm/@fontsource/jua@6.0.0/**', r => {
-    const f = ENV.jua + r.request().url().split('/jua@6.0.0/')[1].split('?')[0];
+  await page.route('https://cdn.jsdelivr.net/npm/@fontsource/**', r => {
+    const [, pkg, file] = r.request().url().match(/@fontsource\/([^@]+)@6\.0\.0\/([^?]+)/), f = path.join(ENV.fonts, pkg, file);
     if (fs.existsSync(f)) r.fulfill({ path: f, headers: { 'access-control-allow-origin': '*' } }); else r.abort();
   });
   if (opts.init) await page.addInitScript(opts.init);      // 페이지가 뜨기 전에 돌릴 것 (예: 예전 저장 심기)
