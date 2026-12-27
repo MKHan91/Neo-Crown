@@ -85,7 +85,8 @@ sh build.sh
 | `src/04_engine.js` | 월드 시뮬레이션, 피해 계산, 스킬, 타격감 |
 | `src/04a_vfx.js` `05b_vfxdraw.js` | 스킬 효과: 스킬마다 무엇이 언제 나오는지, 그 그림과 몸에 남는 효과 |
 | `src/04b_battle.js` | 턴제 격자 전투: 차례, 내 조작, 적과 아군 자동 AI |
-| `src/05_render.js` | 화면 그리기 |
+| `src/05_render.js` | 화면 그리기: 마을과 필드(위에서 보는 시점), 유닛, 효과, 글자 |
+| `src/05c_iso.js` | 전투 화면(사선 시점): 싸움이 난 자리를 지도에서 잘라 높낮이를 입히고, 누른 자리를 칸으로 읽음 |
 | `src/06_ui.js` | HUD, 메뉴, 마을 시설, 전직 연출 |
 | `src/02f_art.js` `tools/art-sheet.py` `tools/art-embed.js` | 그림 파일로 된 전직 모습: 게임 안 동작, 시트 자르기, 빌드에 넣기 |
 | `tools/art-gen.py` | GPU 서버에서 동작 그림과 몬스터·마을·바닥 디자인 뽑기(Qwen-Image-Edit-2511), 후보 고르기 |
@@ -147,7 +148,7 @@ npm test
 | `test/story.js` | 모든 장면을 끝까지 넘기고, 새 게임의 흐름과 예전 저장의 밀린 장면을 확인 |
 | `test/autoend.js` | 차례가 저절로 넘어가는 조건, HP·MP가 저절로 차지 않는지 |
 | `test/art.js` | 모든 인물·몬스터의 모든 동작 프레임이 그려지는지, 모든 단의 그림과 스킬별 몸짓이 제대로 나오는지, 마을 주민이 걸을 수 있는 칸으로만 다니는지 |
-| `proto/iso/test.js` | 사선 시점 시험판(`sh proto/iso/build.sh` → `build/iso/`, 본편에는 들어가지 않음)의 칸 누르기, 전투 한 판, 다시 시작 (`npm test`에는 없음) |
+| `test/iso.js` | 지역마다 사선 전투의 높낮이 규칙, 칸과 유닛 누르기, 끌기, 필드로 돌아온 뒤의 시점 |
 | `python3 test/art-gen.py` | GPU 없이 가짜 모델로 `tools/art-gen.py`의 뽑기·이어 뽑기·고르기·디자인 (`npm test`에는 없음) |
 | `test/bot.js` | 자동으로만 처음부터 끝까지 플레이하며 성장 속도와 골드 흐름을 잼 |
 | `test/scn.js` | 보스전을 권장 레벨 부대로 여러 번 돌려 승률을 잼 |

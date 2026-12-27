@@ -4,7 +4,7 @@
    연출(이동·공격 모션, 화살, 예약된 타격)이 끝날 때까지는 다음 행동으로 넘어가지 않는다. */
 const B = {
   on: false, phase: '', t: 0, turn: 0, rect: null, sel: null, mode: '', sk: null, ski: -1, skT: null, skTiles: null, reach: null, hl: null, q: [], wait: 0, cur: null,
-  sym: null, scn: false, undo: null, sum: null, fallen: [], cam: { x: 0, y: 0 }, focus: null, win: false, endT: 0, dirty: false, threat: null
+  sym: null, scn: false, undo: null, sum: null, fallen: [], focus: null, win: false, endT: 0, dirty: false, threat: null
 };
 function inArena(x, y) { const r = B.rect; return !B.on || !r || (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1); }
 function arenaRect(cx, cy, w, h) {
@@ -33,7 +33,7 @@ function battleStart(sym, o) {
   W.intent = null; setTarget(null); s.battles = (s.battles | 0) + 1;
   const rect = o.rect || arenaRect(Math.round((lead.x + sym.x) / 2), Math.round((lead.y + sym.y) / 2), 9, 9);
   Object.assign(B, { on: true, phase: 'intro', t: 0, turn: 0, rect, sel: null, mode: '', sk: null, ski: -1, skT: null, skTiles: null, reach: null, hl: null, q: [], wait: 0, cur: null, sym: sym || null, scn: !!o.scn, ambush: !!o.ambush, undo: null, endKey: '', endMax: 0, endLeft: 0, fallen: [], threat: null, dirty: false, sum: { exp: 0, gold: 0, kills: 0, items: [] } });
-  B.cam.x = (rect.x0 + rect.x1 + 1) / 2; B.cam.y = (rect.y0 + rect.y1 + 1) / 2; B.focus = o.scn ? { x: lead.x + .5, y: lead.y - 2 } : null;
+  B.focus = o.scn ? { x: lead.x + .5, y: lead.y - 2 } : null;
   const inR = u => u.x >= rect.x0 && u.x <= rect.x1 && u.y >= rect.y0 && u.y <= rect.y1;
   for (const u of W.units) {
     if (u.kind !== 'mon' || u.dead) continue;
@@ -142,7 +142,6 @@ function checkEnd() {
 }
 function battleUpdate(dt) {
   B.t += dt;
-  const f = B.focus; if (f) { const k = Math.min(1, dt * 6); B.cam.x += (f.x - B.cam.x) * k; B.cam.y += (f.y - B.cam.y) * k; }
   if (B.phase === 'intro') { if (B.t > 0.85 && !battleBusy()) { if (B.ambush) { for (const u of allies()) u.tick = 0; beginPhase('enemy'); } else beginPhase('player'); } return; }      // 기습당하면 적이 먼저 움직인다
   if (B.phase === 'done') return;
   if (B.phase === 'end') { B.endT -= dt; if (B.endT <= 0 && !battleBusy()) { B.phase = 'done'; battleEnd(B.win); } return; }

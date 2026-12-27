@@ -118,7 +118,7 @@ const { open } = require('./lib');
   });
 
   await step('teleport by touch', async () => {
-    await page.evaluate(() => { const u = arena('mage', 110); G.s.cmd[0].sk = ['teleport']; stage(u, [[4, 4]]); B.cam.x = u.x + .5; B.cam.y = u.y + .5; hudDirty(); }); await sleep(500);
+    await page.evaluate(() => { const u = arena('mage', 110); G.s.cmd[0].sk = ['teleport']; stage(u, [[4, 4]]); B.focus = { x: u.x + .5, y: u.y + .5 }; hudDirty(); }); await sleep(500);
     await page.evaluate(() => bSkill(skLoad(B.sel.c).findIndex(x => x.id === 'teleport'))); await sleep(250); await shot('62_teleport'); const p = await page.evaluate(() => { const u = B.sel; return t2s(u.x - 2, u.y - 1).concat(u.x - 2, u.y - 1); });
     await page.touchscreen.tap(p[0], p[1]); await sleep(1100); const at = await page.evaluate(() => { const u = allies().find(a => a.ci === 0); return [u.x, u.y]; });
     if (at[0] !== p[2] || at[1] !== p[3]) throw new Error(JSON.stringify([p, at])); return at;

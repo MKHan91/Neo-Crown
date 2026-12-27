@@ -318,15 +318,6 @@ function pickUnitAt(tx, ty) {      // 필드: 눌린 자리에서 가장 가까�
   }
   return best;
 }
-function pickBattle(tx, ty) {      // 전투: 칸으로 고른다. 머리가 걸친 윗칸의 아래쪽을 눌러도 그 유닛으로 친다
-  const x = Math.floor(tx), y = Math.floor(ty), ok = u => u && !u.dead && !u.off && u.kind !== 'npc';
-  const a = unitAt(x, y); if (ok(a)) return a;
-  const b = unitAt(x, y + 1), fx = tx - x, fy = ty - y;
-  if (ok(b) && b !== B.sel && fy > 0.6 && fx > 0.12 && fx < 0.88 && (b.kind === 'mon' || !(B.reach && B.reach.d[y * B.reach.w + x] > 0))) return b;
-  let best = null, bd = 1;
-  for (const u of W.units) { if (!ok(u) || !(u.spr && u.spr.big)) continue; const d = Math.hypot(tx - (u.fx + 0.5), (ty - (u.fy - 0.2)) * 0.9) / 1.9; if (d < bd) { bd = d; best = u; } }
-  return best;
-}
 function onTap(cx, cy) {
   if (!G.started || G.paused || !W.map) return;
   const p = screenToTile(cx, cy), u = B.on ? pickBattle(p.x, p.y) : pickUnitAt(p.x, p.y);
@@ -377,7 +368,7 @@ function bindInput() {
     if (!IN.down || e.pointerId !== IN.id) return;
     if (B.on) {      // 전투 중 끌기: 전장이 화면보다 클 때 둘러본다
       if (!IN.drag && Math.hypot(e.clientX - IN.sx, e.clientY - IN.sy) > 12) IN.drag = true;
-      if (IN.drag) { const k = R.dpr / R.S / 16; B.cam.x -= (e.clientX - IN.lx) * k; B.cam.y -= (e.clientY - IN.ly) * k; B.focus = null; }
+      if (IN.drag) { const k = R.dpr / R.S; ISO.pan.x -= (e.clientX - IN.lx) * k; ISO.pan.y -= (e.clientY - IN.ly) * k; B.focus = null; }
     }
     IN.lx = e.clientX; IN.ly = e.clientY;
   });

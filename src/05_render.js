@@ -1,7 +1,7 @@
 /* ================= 05 render · 화면 해상도 그대로, 부드럽게 그린다 =================
    좌표 단위는 "아트 px"(타일 = 16). 캔버스에 배율 변환을 걸어 두고 소수 좌표 그대로 그린다.
    타격감(흔들림·넉백·플래시·줌)은 FEEL 과 유닛에 적힌 값을 읽어 여기서만 화면에 옮긴다 — 판정 좌표는 건드리지 않는다. */
-const R = { cv: null, ctx: null, S: 4, S0: 4, Z: 1, dpr: 1, ox: 0, oy: 0, w: 360, h: 640, rows: [], cap: 2, q: 0, qn: 0, qt: 0, bad: 0, veil: '', lightS: null, time: 0, dt: 0.016, dim: 0, sx: 0, sy: 0, rot: 0 };
+const R = { cv: null, ctx: null, S: 4, S0: 4, Z: 1, dpr: 1, ox: 0, oy: 0, w: 360, h: 640, rows: [], cap: 2, q: 0, qn: 0, qt: 0, bad: 0, iso: false, fade: 0, veil: '', lightS: null, time: 0, dt: 0.016, sx: 0, sy: 0, rot: 0 };
 const SFONT = '"Jua","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif';
 function resize() {
   const cv = R.cv; if (!cv) return;
@@ -20,32 +20,24 @@ function insets() {      // 전투 중 HUD 가 가리는 가장자리(CSS px)
 }
 function camCalc(snap) {
   const m = W.map, mw = m.w * 16, mh = m.h * 16, u = W.ctrl, d = R.dpr;
-  let zt = 1, cx = R.ox, cy = R.oy, offX = 0, offY = 0, free = false;
-  if (B.on) {
-    const r = B.rect, aw = (r.x1 - r.x0 + 1) * 16, ah = (r.y1 - r.y0 + 1) * 16, I = insets();
-    const fit = Math.min((R.w - I.l - I.r) * d / (aw + 6), (R.h - I.t - I.b) * d / (ah + 10)) / R.S0;
-    zt = clamp(fit, 0.76, 1.12); free = true;
-    if (fit >= 0.76) { cx = (r.x0 + r.x1 + 1) * 8; cy = (r.y0 + r.y1 + 1) * 8; }      // 전장이 한 화면에 들어온다
-    else { const hw = (R.w - I.l - I.r) * d / (R.S0 * zt) / 2, hh = (R.h - I.t - I.b) * d / (R.S0 * zt) / 2; cx = clamp(B.cam.x * 16, r.x0 * 16 + hw - 8, (r.x1 + 1) * 16 - hw + 8); cy = clamp(B.cam.y * 16, r.y0 * 16 + hh - 10, (r.y1 + 1) * 16 - hh + 8); }
-    offX = (I.l - I.r) / 2 * d; offY = (I.t - I.b) / 2 * d;
-  } else if (u) { cx = u.fx * 16 + 8; cy = u.fy * 16 + 8; }
+  if (B.on) return isoCam(snap);
+  let cx, cy;
+  if (u) { cx = u.fx * 16 + 8; cy = u.fy * 16 + 8; }
   else { cx = R.cx || mw / 2; cy = R.cy || mh / 2; }
-  const k = snap ? 1 : Math.min(1, R.dt * 6);
-  R.Z += (zt - R.Z) * k;
-  if (R.cx == null || snap) { R.cx = cx; R.cy = cy; R.cox = offX; R.coy = offY; }
-  else { const kk = (B.on || R.camEase > 0) ? k : 1; R.cx += (cx - R.cx) * kk; R.cy += (cy - R.cy) * kk; R.cox += (offX - R.cox) * k; R.coy += (offY - R.coy) * k; }
+  const k = snap || R.cx == null || !(R.camEase > 0) ? 1 : Math.min(1, R.dt * 6);
+  R.Z = 1; R.cx = k < 1 ? R.cx + (cx - R.cx) * k : cx; R.cy = k < 1 ? R.cy + (cy - R.cy) * k : cy;
   if (R.camEase > 0) R.camEase -= R.dt;
   const S = R.S0 * R.Z * (1 + FEEL.punch * 0.035); R.S = S;
   const sw = R.cv.width / S, sh = R.cv.height / S;
-  let ox = R.cx - sw / 2 - R.cox / S, oy = R.cy - sh / 2 - R.coy / S;
-  if (!free && R.Z > 0.98) { ox = mw <= sw ? -(sw - mw) / 2 : clamp(ox, 0, mw - sw); oy = mh <= sh ? -(sh - mh) / 2 : clamp(oy, 0, mh - sh); }
+  let ox = R.cx - sw / 2, oy = R.cy - sh / 2;
+  ox = mw <= sw ? -(sw - mw) / 2 : clamp(ox, 0, mw - sw); oy = mh <= sh ? -(sh - mh) / 2 : clamp(oy, 0, mh - sh);
   R.ox = ox; R.oy = oy;
 }
 function camSnap() { if (R.cv && W.map) camCalc(true); }
 function screenToTile(cx, cy) {      // CSS 좌표 → 타일 좌표(실수)
   const rect = R.cv.getBoundingClientRect();
   const ax = (cx - rect.left) * R.dpr / R.S + R.ox, ay = (cy - rect.top) * R.dpr / R.S + R.oy;
-  return { x: ax / 16, y: ay / 16 };
+  return B.on ? isoPick(ax, ay) : { x: ax / 16, y: ay / 16 };
 }
 function unitFrame(u) {
   const sp = u.spr, m = sp.mode; let i = 0;
@@ -89,7 +81,6 @@ function softBar(c, x, y, w, hgt, k, col, back, ghost) {
 }
 function softDots(c, u, x, top) { let bx = x + 1.4; for (const k in u.buffs) if (ST[k]) { sEll(c, bx, top - 2.2, 1.5, 1.5); c.fillStyle = ST[k].col; c.fill(); c.strokeStyle = 'rgba(27,21,38,.8)'; c.lineWidth = .4; c.stroke(); bx += 3.8; } }      // 걸린 상태
 function softStar(c, x, y, r) { c.beginPath(); for (let i = 0; i < 8; i++) { const a = i * .7854 - 1.571, rr = i % 2 ? r * .42 : r; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.closePath(); c.fill(); }
-function tileRect(c, x, y, r) { const X = x * 16, Y = y * 16; sPoly(c, [X + .7, Y + .7, X + 15.3, Y + .7, X + 15.3, Y + 15.3, X + .7, Y + 15.3], r == null ? 3 : r); }
 
 /* ---------- 유닛 ---------- */
 function softUnit(c, u) {
@@ -162,47 +153,8 @@ function softPetDraw(c) {
   c.save(); c.translate(px, py); const b = Math.sin(R.time * 5) * .04; c.scale(pet.face < 0 ? -(1 - b) : 1 - b, 1 + b); c.drawImage(sp.c, -sp.ax, -sp.ay, sp.w, sp.h); c.restore();
 }
 
-/* ---------- 전장 표시: 어두운 바깥, 격자, 이동·공격 범위, 예고 칸 ---------- */
-function softArena(c, vw, vh) {
-  R.dim += ((B.on ? .5 : 0) - R.dim) * Math.min(1, R.dt * 7);
-  if (R.dim < .01 || !B.rect) return;
-  const r = B.rect, x0 = r.x0 * 16, y0 = r.y0 * 16, x1 = (r.x1 + 1) * 16, y1 = (r.y1 + 1) * 16, m = W.map, w = m.w, t = R.time;
-  c.beginPath(); c.rect(R.ox - 40, R.oy - 40, vw + 80, vh + 80); c.rect(x0, y0, x1 - x0, y1 - y0); c.fillStyle = 'rgba(10,8,24,' + R.dim.toFixed(3) + ')'; c.fill('evenodd');
-  if (!B.on) return;
-  c.strokeStyle = 'rgba(255,255,255,.1)'; c.lineWidth = .35; c.beginPath();
-  for (let x = r.x0 + 1; x <= r.x1; x++) { c.moveTo(x * 16, y0); c.lineTo(x * 16, y1); } for (let y = r.y0 + 1; y <= r.y1; y++) { c.moveTo(x0, y * 16); c.lineTo(x1, y * 16); } c.stroke();
-  sPoly(c, [x0, y0, x1, y0, x1, y1, x0, y1], 4); c.strokeStyle = 'rgba(20,14,40,.7)'; c.lineWidth = 2.2; c.stroke(); c.strokeStyle = 'rgba(255,224,150,.85)'; c.lineWidth = .9; c.stroke();
-  const u = B.sel, R1 = B.reach;
-  if (B.threat && !B.threat.m.dead) for (const p of B.threat.tiles) { tileRect(c, p.x, p.y); c.fillStyle = 'rgba(255,70,70,.2)'; c.fill(); }
-  if (u && R1 && B.mode !== 'skill' && B.phase === 'player' && !W.auto) {      // 갈 수 있는 칸: 가서도 공격할 틱이 남는 칸은 더 밝다
-    const mc = moveCost(u), pu = .5 + .5 * Math.sin(t * 4);
-    for (const i of R1.list) {
-      const d = R1.d[i]; if (!d) continue; const x = i % w, y = (i / w) | 0, strong = u.tick - d * mc >= ATK_COST;
-      tileRect(c, x, y); c.fillStyle = strong ? 'rgba(96,170,255,' + (.3 + .08 * pu).toFixed(2) + ')' : 'rgba(96,170,255,.15)'; c.fill();
-      c.strokeStyle = strong ? 'rgba(190,225,255,.75)' : 'rgba(170,210,255,.35)'; c.lineWidth = .5; c.stroke();
-    }
-  }
-  if (B.mode === 'skill' && B.skTiles) {
-    const self = B.sk.tgt !== 'enemy', pu = .5 + .5 * Math.sin(t * 6);
-    for (const p of B.skTiles) { tileRect(c, p.x, p.y); c.fillStyle = self ? 'rgba(255,200,90,' + (.26 + .14 * pu).toFixed(2) + ')' : 'rgba(255,170,80,.13)'; c.fill(); if (self) { c.strokeStyle = 'rgba(255,230,160,.8)'; c.lineWidth = .5; c.stroke(); } }
-  }
-  for (const cs of W.casts) {      // 적이 예고한 칸: 다음 적 턴에 터진다
-    const pu = .5 + .5 * Math.sin(t * 7);
-    for (const p of cs.tiles) {
-      tileRect(c, p.x, p.y); c.fillStyle = 'rgba(255,50,50,' + (.24 + .2 * pu).toFixed(2) + ')'; c.fill(); c.strokeStyle = 'rgba(255,110,110,.95)'; c.lineWidth = .8; c.stroke();
-      const s = 5 + pu * 2.5, X = p.x * 16 + 8, Y = p.y * 16 + 8; sLine(c, [X - s / 2, Y - s / 2, X + s / 2, Y + s / 2], 'rgba(255,220,160,.75)', .9); sLine(c, [X + s / 2, Y - s / 2, X - s / 2, Y + s / 2], 'rgba(255,220,160,.75)', .9);
-    }
-  }
-  const ring = (e, col, rr, lw, dash) => { const px = e.fx * 16 + 8, py = e.fy * 16 + 13.6, big = e.spr && e.spr.big, pu = 1 + .08 * Math.sin(t * 8); if (dash) c.setLineDash([2.2, 1.6]); sEll(c, px, py, (big ? 12 : 7) * pu * rr, (big ? 4.6 : 3) * pu * rr); c.strokeStyle = 'rgba(20,10,30,.6)'; c.lineWidth = lw + 1; c.stroke(); c.strokeStyle = col; c.lineWidth = lw; c.stroke(); c.setLineDash([]); };
-  if (B.phase === 'player' && !W.auto) {
-    if (B.mode === 'skill' && B.skT) for (const e of B.skT) ring(e, '#ff5a5a', 1.1, 1.3);
-    else if (B.hl) { for (const e of B.hl.now) ring(e, '#ff6464', 1, 1.1); for (const e of B.hl.move) ring(e, '#ffb070', .92, .8, true); }
-  }
-  const cur = B.phase === 'enemy' ? B.cur : null; if (cur && !cur.dead) ring(cur, '#ff8a8a', 1.05, 1);
-  if (u && !u.dead) { ring(u, '#ffd23f', 1, 1.2); const sp = u.spr, ay = u.fy * 16 + 14 - sp.h - 9 + Math.sin(t * 6) * 1.2, ax = u.fx * 16 + 8; sPoly(c, [ax - 2.8, ay - 2.4, ax + 2.8, ay - 2.4, ax, ay + 1.4], .6); c.fillStyle = '#ffd23f'; c.fill(); c.strokeStyle = 'rgba(27,21,38,.85)'; c.lineWidth = .5; c.stroke(); }
-}
 function softTarget(c) {
-  const t = W.target; if (B.on || !t || t.dead) return;
+  const t = W.target; if (!t || t.dead) return;
   const px = t.fx * 16 + 8, py = t.fy * 16 + 13.6, big = t.spr && t.spr.big, pu = 1 + .08 * Math.sin(R.time * 8); c.globalAlpha = .7 + .3 * Math.sin(R.time * 8); sEll(c, px, py, (big ? 12 : 7) * pu, (big ? 4.6 : 3) * pu); c.strokeStyle = 'rgba(120,10,20,.6)'; c.lineWidth = 2; c.stroke(); c.strokeStyle = '#ff6464'; c.lineWidth = 1.1; c.stroke(); c.globalAlpha = 1;
 }
 function softProj(c) {
@@ -315,11 +267,11 @@ function softLight(c, ox, oy) {
   L.globalCompositeOperation = 'destination-out';
   const hs = vSpr('hole', 64, 64, g => { const q = g.createRadialGradient(32, 32, 6.4, 32, 32, 32); q.addColorStop(0, '#000'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); });
   const hole = (ax, ay, ar) => { const x = (ax - ox) * k, y = (ay - oy) * k, r = ar * k; if (x < -r || y < -r || x > lw + r || y > lh + r) return; L.drawImage(hs, x - r, y - r, r * 2, r * 2); };
-  if (B.on && B.rect) { const r = B.rect; hole((r.x0 + r.x1 + 1) * 8, (r.y0 + r.y1 + 1) * 8, Math.max(r.x1 - r.x0, r.y1 - r.y0) * 13 + 30); }      // 전장은 훤히 밝힌다
+  if (B.on && B.rect) { const r = B.rect; const P = isoP((r.x0 + r.x1 + 1) / 2, (r.y0 + r.y1 + 1) / 2, 2); hole(P[0], P[1], Math.max(r.x1 - r.x0, r.y1 - r.y0) * 17 + 30); }      // 전장은 훤히 밝힌다
   for (const u of W.units) if (u.kind === 'cmd' && !u.dead) hole(u.fx * 16 + 8, u.fy * 16 + 6, u === W.ctrl ? 84 : 54);
-  for (const l of m.lights) hole(l.x * 16 + 8, l.y * 16 + 4, l.r * 16 * (.94 + .06 * Math.sin(R.time * 5 + l.x)));
+  for (const l of m.lights) { const P = B.on ? isoP(l.x + .5, l.y + .5, isoZ(l.x, l.y) + 1) : [l.x * 16 + 8, l.y * 16 + 4]; hole(P[0], P[1], l.r * 16 * (.94 + .06 * Math.sin(R.time * 5 + l.x))); }
   for (const p of W.proj) hole(p.x * 16, p.y * 16, 18);
-  for (const cs of W.casts) for (const p of cs.tiles) hole(p.x * 16 + 8, p.y * 16 + 8, 15);
+  for (const cs of W.casts) for (const p of cs.tiles) { const P = isoP(p.x + .5, p.y + .5, isoZ(p.x, p.y)); hole(P[0], P[1], 20); }
   c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(R.lightS, 0, 0, lw, lh, 0, 0, lw * q, lh * q);
 }
 const _txt = new Map();      // 테두리 글자는 그리는 값이 비싸서 한 번 구운 것을 다시 쓴다. 웹 글꼴 조각이 늦게 오면 비운다(loadFont)
@@ -377,6 +329,11 @@ function softHi(c, ox, oy) {      // 화면 px 로 그리는 것: 색조, 안개
 const SWAY = { tree: 1, tree2: 1, treeD: 1, pine: .6, pine2: .6, bush: .8, bushD: .8, reed: 1.6 };
 function render() {
   const m = W.map, c = R.ctx; if (!m || !c) return;
+  if (R.iso !== B.on) { R.iso = B.on; R.fade = 1; camSnap(); }      // 전투가 열리고 닫힐 때 화면을 살짝 어둡게 넘긴다
+  if (B.on) isoRender(); else flatRender(m, c);
+  if (R.fade > 0) { c.globalAlpha = R.fade; c.fillStyle = '#14121f'; c.fillRect(0, 0, R.cv.width, R.cv.height); c.globalAlpha = 1; R.fade -= R.dt * 3; }
+}
+function flatRender(m, c) {
   camCalc();
   const S = R.S, cw = R.cv.width, ch = R.cv.height, vw = cw / S, vh = ch / S;
   let ox = R.ox, oy = R.oy, rot = 0;
@@ -403,7 +360,7 @@ function render() {
     }
     c.globalAlpha = 1;
   }
-  const night = FEEL.dark > .01, lit = u => B.on && !u.off && u.kind !== 'npc' && u.p === undefined; if (!night) softFx(c, true); softArena(c, vw, vh); softTarget(c);
+  softFx(c, true); softTarget(c);
   const rows = R.rows; for (let y = y0; y <= y1; y++) { if (rows[y]) rows[y].length = 0; else rows[y] = []; }
   for (const u of W.units) { const ry = clamp(Math.round(u.fy), y0, y1); if (u.fx >= x0 - 1 && u.fx <= x1 + 1 && Math.round(u.fy) >= y0 && Math.round(u.fy) <= y1) rows[ry].push(u); }
   for (const u of W.amb || []) { const ry = Math.round(u.fy); if (ry >= y0 && ry <= y1 && u.fx >= x0 && u.fx <= x1) rows[ry].push(u); }
@@ -421,11 +378,7 @@ function render() {
       if (ob.k.slice(0, 6) === 'house_') houseFx(c, HFX[ob.k.slice(6)], X, Y, ob.x);
     }
     const us = rows[y]; if (us.length > 1) us.sort((a, b) => (a.fy === undefined ? a.y : a.fy) - (b.fy === undefined ? b.y : b.fy));
-    for (const u of us) { if (u.p) softPetDraw(c); else if (!(night && lit(u))) softUnit(c, u); }
-  }
-  if (night) {      // 큰 기술: 세상이 어두워지고 싸우는 사람과 기술의 빛만 떠오른다
-    c.globalAlpha = 1; c.fillStyle = 'rgba(8,6,24,' + FEEL.dark.toFixed(3) + ')'; c.fillRect(ox - 40, oy - 40, vw + 80, vh + 80); softFx(c, true);
-    W.units.filter(lit).sort((a, b) => a.fy - b.fy).forEach(u => softUnit(c, u));
+    for (const u of us) { if (u.p) softPetDraw(c); else softUnit(c, u); }
   }
   softProj(c); softFx(c, false); softParts(c);
   if (m.dark) { softLight(c, ox, oy); c.setTransform(base); }

@@ -39,7 +39,7 @@ async function open(opts) {
       G.s = s; W.units = []; startGame(false);
       return s.cmd.map(c => c.name + ':' + c.cls + ' Lv' + c.lv + ' T' + c.tier);
     };
-    window.t2s = (x, y) => { const r = R.cv.getBoundingClientRect(); return [r.left + ((x + .5) * 16 - R.ox) * R.S / R.dpr, r.top + ((y + .5) * 16 - R.oy) * R.S / R.dpr]; };      // 타일 → 화면 좌표(CSS px)
+    window.t2s = (x, y) => { const r = R.cv.getBoundingClientRect(); if (B.on) { camCalc(); const P = isoP(x + .5, y + .5, isoZ(Math.round(x), Math.round(y))); return [r.left + (P[0] - R.ox) * R.S / R.dpr, r.top + (P[1] - R.oy) * R.S / R.dpr]; } return [r.left + ((x + .5) * 16 - R.ox) * R.S / R.dpr, r.top + ((y + .5) * 16 - R.oy) * R.S / R.dpr]; };      // 타일 → 화면 좌표(CSS px)
     window.bstate = () => ({ on: B.on, phase: B.phase, turn: B.turn, sel: B.sel ? B.sel.c.name : null, tick: B.sel ? Math.round(B.sel.tick) : null, foes: foes().map(e => Math.round(e.hp)), allies: allies().map(a => a.c.name + ':' + Math.round(a.hp) + '/' + Math.round(a.tick)), mode: B.mode });
     // 가장 가까운 몬스터 곁에 선두를 세우고 전투를 건 뒤, 내 차례(기습이면 적 차례)가 올 때까지 돌린다
     window.fight = (o) => {
