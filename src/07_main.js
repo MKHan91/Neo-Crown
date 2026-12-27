@@ -419,19 +419,20 @@ function bindInput() {
 let _last = 0;
 function frame(ts) {
   requestAnimationFrame(frame);
-  const now = ts || performance.now(); if (now - _last < (G.paused ? 60 : 10.5)) return;      // 120Hz 화면에서도 초당 60장까지만, 메뉴 뒤에 멈춰 선 장면은 16장만 그린다
-  let dt = _last ? (now - _last) / 1000 : 0.016; _last = now; if (!G.paused) quality(dt);
+  const now = ts || performance.now(), hold = held(), menu = UI.stack.length; if (now - _last < (hold ? 60 : (menu ? 30 : 10.5))) return;      // 120Hz 화면에서도 초당 60장까지만. 메뉴 뒤에서 싸우는 장면은 30장쯤, 멈춰 선 장면은 16장만 그린다
+  let dt = _last ? (now - _last) / 1000 : 0.016; _last = now; if (!hold && !menu) quality(dt);
   if (!(dt > 0)) dt = 0.016; if (dt > 0.1) dt = 0.1;
   bannerTick(dt); R.dt = dt; R.time += dt;
   if (!G.started || !W.map) return;
-  if (!G.paused) {
+  if (G.paused) IN.keys = {};
+  if (!hold) {
     inputUpdate(dt);
     for (let i = 0, n = (G.speed || 1) * ((B.on || W.auto) && G.s.opt.fast ? 2 : 1); i < n; i++) worldUpdate(dt);
     G.s.play += dt; G.saveT += dt;
     if (G.saveT > 20) { G.saveT = 0; if (G.dirty) saveGame(); else cloudPush(false); }
     if (!G.paused && !growCheck()) storyCheck();
-  } else IN.keys = {};
-  render(); hudUpdate(dt);
+  }
+  menuTick(dt); render(); hudUpdate(dt);
 }
 const QCAP = [2, 1.5, 1.25, 1], QKEY = 'neocrown_q';
 function quality(dt) {      // 1초 평균이 세 번 이어서 초당 45장 아래면 해상도를 한 단계 낮추고, 셋째 단계부터는 흩날리는 조각도 줄인다

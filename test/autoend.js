@@ -28,5 +28,24 @@ const { open } = require('./lib');
     go('town'); s.cmd[0].hp = 200; W.ctrl.hp = 200; s.cmd[1].hp = 20; usePotion('hp'); out.potion = s.cmd.map(c => Math.round(c.hp));
     if (out.town !== '50/7 50/7' || out.meadow !== '50/7 50/7' || out.auto || out.pots || out.levelUp[0] !== out.levelUp[1] || out.scn[0] > 60 || !(out.potion[1] > 20) || out.potion[0] !== 200) throw new Error(JSON.stringify(out)); return out;
   }));
+  await step('auto battle keeps going behind the menu; dialogs that wait for an answer still stop it', async () => {
+    await page.evaluate(() => { while (UI.stack.length) closeModal(); G.paused = 0; dbgParty(30, ['inf', 'priest', 'pike'], { flags: { s0: 1 } }); go('meadow'); W.auto = true; W.grace = 0; });
+    const st = () => page.evaluate(() => ({ play: G.s.play, kills: G.s.kills, exp: G.s.cmd[0].exp + G.s.cmd[0].lv * 1e7, txt: ([...document.querySelectorAll('.m-run')].pop() || {}).textContent }));
+    const run = async sec => { const a = await st(); await sleep(sec * 1000); const b = await st(); return { t: +(b.play - a.play).toFixed(1), kills: b.kills - a.kills, exp: b.exp > a.exp, txt: b.txt }; }, o = {};
+    await page.click('#btn-menu'); o.menu = await run(9); await shot('auto_menu');
+    o.shown = await page.evaluate(() => { const c = G.s.cmd[UI.sel]; return document.querySelector('.modal .xbar b').textContent.includes(expPct(c, 2) + '%') || Math.abs(parseFloat(document.querySelector('.modal .xbar b').textContent.slice(4)) - expPct(c, 2)) < 9; });
+    await page.evaluate(() => { UI.stack[0].o.tab = 'tree'; UI.stack[0].refresh(); document.querySelector('.node[data-id=smash]').click(); }); o.nested = (await run(1.5)).t > .8;
+    o.key = await page.evaluate(() => { IN.keys.d = 1; frame(performance.now() + 500); return Object.keys(IN.keys).length; });
+    await page.evaluate(() => uiConfirm('묻기', '멈춰야 한다', '예', () => { })); o.ask = (await run(1)).t; await page.evaluate(() => closeModal());
+    await page.evaluate(() => { W.auto = false; }); const off = await run(1); o.off = [off.t, off.txt]; await page.evaluate(() => { while (UI.stack.length) closeModal(); }); o.paused = await page.evaluate(() => G.paused);
+    o.after = await page.evaluate(() => { const r = {}; W.auto = true; openMenu('bag'); equipPicker(0, 'w', UI.stack[0]); defeat(); r.closed = UI.stack.length; return r; }); await sleep(2600); o.after.map = await page.evaluate(() => W.map.id + G.paused);
+    if (!(o.menu.t > 6) || !o.menu.kills || !o.menu.exp || o.menu.txt !== '자동 전투 진행 중' || !o.shown || !o.nested || o.key || o.ask || o.off[0] || !/멈췄/.test(o.off[1]) || o.paused || o.after.closed || o.after.map !== 'town0') throw new Error(JSON.stringify(o)); return o;
+  });
+  await step('the bag changing behind an open list never equips the wrong thing', async () => page.evaluate(() => {
+    dbgParty(30, ['inf']); go('meadow'); const s = G.s, c = s.cmd[0], o = [], open = () => { c.eq.h = null; s.gear = [0, 1, 2].map(n => ({ id: 'h_heavy_' + n, plus: 0 })); openMenu('cmd'); equipPicker(0, 'h', UI.stack[0]); return document.querySelector('.modal.small .btn.gold'); };      // 맨 위가 가장 좋은 h_heavy_2
+    let b = open(); s.gear.splice(0, 1); b.click(); o.push(c.eq.h && c.eq.h.id, s.gear.length); while (UI.stack.length) closeModal();      // 가방이 넘쳐 값싼 것이 팔려 나가면 순서가 당겨진다
+    b = open(); s.gear.splice(2, 1); b.click(); o.push(c.eq.h, s.gear.length); while (UI.stack.length) closeModal();
+    if (JSON.stringify(o) !== '["h_heavy_2",1,null,2]') throw new Error(JSON.stringify(o)); return o;
+  }));
   await T.done();
 })();

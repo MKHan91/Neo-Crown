@@ -400,7 +400,7 @@ function onCmdDown(u) {
   if (B.on) { B.fallen.push({ ci: u.ci, x: u.x, y: u.y }); if (B.sel === u) bSelect(null); if (u === W.ctrl) { const nx = allies()[0]; if (nx) { W.ctrl = nx; G.s.active = nx.ci; setupPet(); } } }
 }
 function defeat() {
-  uiBanner('전멸…', '마을에서 정신을 차립니다'); G.paused++;
+  closeLive();   uiBanner('전멸…', '마을에서 정신을 차립니다'); G.paused++;
   setTimeout(() => {
     G.paused--; const s = G.s, loss = Math.floor(s.gold * 0.05); s.gold -= loss;
     s.cmd.forEach(c => { c.hp = 1; });
@@ -641,6 +641,7 @@ function usePotion(k) {
 }
 function useItem(id) {
   const s = G.s, it = ITEMS[id], inB = B.on, u = inB ? B.sel : W.ctrl;
+  if (it && inB && W.auto) { uiDeny('자동 전투 중에는 전투가 끝난 뒤에 쓸 수 있습니다'); return false; }
   if (!it || !(s.inv[id] > 0) || !u || u.dead) return false;
   if (id === 'scroll') {
     if (W.mode === 'town') { uiDeny('이미 마을입니다'); return false; }

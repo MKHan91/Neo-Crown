@@ -29,6 +29,7 @@ const skCan = c => skPts(c) > 0 && skAll(c).some(b => skOpen(c, b) && skLv(c, b)
 /* ---------- HUD ---------- */
 function hudDirty() { HUD.dirty = true; }
 function hudInit() {
+  $('modal-root').addEventListener('pointerdown', () => { UI.hold = 1; }); for (const e of ['pointerup', 'pointercancel']) window.addEventListener(e, () => { UI.hold = 0; }); $('modal-root').addEventListener('scroll', () => { UI.moved = performance.now(); }, true);      // menuTick 이 본다
   $('btn-menu').onclick = () => openMenu('cmd');
   $('me-face').onclick = () => openMenu('cmd');
   const mk = (key, fn) => { const o = { ic: h('u'), name: h('span'), cost: h('em'), lv: h('b'), fill: h('i') }; o.el = h('button', { class: 'act sk', onclick: fn }, h('kbd', null, key), o.ic, o.name, o.cost, o.lv, o.fill); $('bsk').append(o.el); return o; };
@@ -183,12 +184,12 @@ function fadeTo(fn) {
 
 /* ---------- 모달 ---------- */
 function openModal(o) {
-  G.paused++;
+  G.paused++; if (!UI.stack.length) UI.was = 0;
   const wrap = h('div', { class: 'modal-wrap' }), box = h('div', { class: 'modal frame' + (o.cls ? ' ' + o.cls : ''), role: 'dialog', 'aria-label': o.title });
-  const head = h('div', { class: 'm-head' }, h('h2', null, o.title), o.noClose ? null : h('button', { class: 'btn m-x', 'aria-label': '닫기', onclick: () => closeModal() }, '×'));
+  const run = h('span', { class: 'm-run', role: 'status' }), head = h('div', { class: 'm-head' }, h('h2', null, o.title), run, o.noClose ? null : h('button', { class: 'btn m-x', 'aria-label': '닫기', onclick: () => closeModal() }, '×'));
   const tabs = o.tabs ? h('div', { class: 'm-tabs' }) : null, body = h('div', { class: 'm-body' });
   const M = {
-    o, wrap, body, refresh() {
+    o, wrap, body, run, refresh() {
       if (tabs) tabs.replaceChildren(...o.tabs.map(t => h('button', { class: 'tab' + (t.id === o.tab ? ' on' : ''), onclick: () => { o.tab = t.id; body.scrollTop = 0; M.refresh(); sfx('ui'); } }, t.label)));
       const sc = body.scrollTop; body.replaceChildren(o.body(M)); body.scrollTop = sc;
     }
@@ -196,6 +197,16 @@ function openModal(o) {
   box.append(head); if (tabs) box.append(tabs); box.append(body); wrap.append(box); $('modal-root').append(wrap);
   wrap.addEventListener('pointerdown', e => { if (e.target === wrap && !o.noClose) closeModal(); });
   UI.stack.push(M); M.refresh(); return M;
+}
+/* 자동으로 싸우는 동안에는 메뉴를 열어 두어도 게임이 흐른다. o.live 인 창만 그렇고, 보상·확인처럼 답을 기다리는 창은 멈춘다 */
+function held() { return G.paused > (W.auto ? UI.stack.filter(M => M.o.live).length : 0); }
+function closeLive() { while (UI.stack.length && UI.stack[UI.stack.length - 1].o.live) closeModal(); }
+function menuTick(dt) {      // 뒤에서 바뀐 경험치·돈·가방을 1초에 한 번 맞춘다. 누르거나 굴리는 중에는 미뤄서 단추가 손끝에서 바뀌지 않게 한다
+  const M = UI.stack[UI.stack.length - 1]; if (!M || !M.o.live) return;
+  const t = W.auto ? '자동 전투 진행 중' : (UI.was ? '자동 전투가 멈췄습니다' : ''); if (W.auto) UI.was = 1; if (M.run.textContent !== t) M.run.textContent = t;
+  UI.tk = (UI.tk || 0) + dt; if (UI.tk < 1 || UI.hold || performance.now() - (UI.moved || 0) < 700 || M.o.tab === 'sys' || M.body.querySelector(':focus-visible')) return; UI.tk = 0;
+  W.units.forEach(syncCmd); const s = G.s, g = JSON.stringify([B.on, W.auto, s.gold, s.kills, s.gear.length, s.inv, s.eggs, s.egg, s.cmd.map(c => [c.lv, c.exp, /cmd|bag/.test(M.o.tab) ? [c.hp, c.mp] : 0])]);
+  if (M.sig && M.sig !== g) M.refresh(); M.sig = g;
 }
 function closeModal() {
   const M = UI.stack.pop(); if (!M) return;
@@ -225,7 +236,7 @@ const MENU_TABS = [{ id: 'cmd', label: '지휘관' }, { id: 'tree', label: '스�
 function openMenu(tab) {
   if (UI.stack.length || !G.started) return;
   UI.sel = W.ctrl ? W.ctrl.ci : G.s.active; W.units.forEach(syncCmd); sfx('ui');
-  openModal({ title: '메뉴', tabs: MENU_TABS, tab: tab || 'cmd', body: M => ({ cmd: tabCmd, tree: tabTree, bag: tabBag, pet: tabPet, quest: tabQuest, sys: tabSys }[M.o.tab])(M) });
+  openModal({ live: 1, title: '메뉴', tabs: MENU_TABS, tab: tab || 'cmd', body: M => ({ cmd: tabCmd, tree: tabTree, bag: tabBag, pet: tabPet, quest: tabQuest, sys: tabSys }[M.o.tab])(M) });
 }
 function afterCmdChange(M) { refreshCmdUnits(); G.dirty = true; M.refresh(); sfx('ui'); }
 function tabCmd(M) {
@@ -289,13 +300,13 @@ function skFacts(f) {      // 한 줄로 보는 숫자
 function skDetail(i, b, M) {
   const c = G.s.cmd[i];
   openModal({
-    title: b.name, cls: 'small', onClose: () => M.refresh(), body: D => {
+    live: 1, title: b.name, cls: 'small', onClose: () => M.refresh(), body: D => {
       const l = skLv(c, b), open = skOpen(c, b), alt = c.alt && c.alt[b.id], f = skForm(b, Math.max(1, l), alt), nx = l && l < b.max ? skForm(b, l + 1, alt) : null, at = skLoad(c).indexOf(f), lim = b.br === 'p' ? b.lv : TIER_LV[b.tier - 1], redo = () => { refreshCmdUnits(); hudDirty(); G.dirty = true; D.refresh(); };
       return h('div', null, h('div', { class: 'sk-head' }, skIcon(f, 58, !open), h('div', null, h('b', null, f.name), h('div', { class: 'small muted' }, (b.br === 'p' ? '패시브' : b.tier + '단 · ' + (b.br === 'a' ? '주 계열' : '부 계열')) + ' · Lv.' + lim), h('div', { class: 'small' + (l ? ' gold' : ' muted') }, l ? '스킬 레벨 ' + l + ' / ' + b.max : (open ? '아직 배우지 않음' : '레벨 ' + lim + '이 되면 열립니다')))),
         h('p', null, f.desc), h('div', { class: 'note small' }, h('div', null, skFacts(f)), f.info ? h('div', { class: 'gold' }, f.info) : null, nx ? h('div', { class: 'good' }, '다음 레벨 · ' + (nx.pas ? nx.desc : [nx.info !== f.info ? nx.info : '', nx.up > 1 && b.hp ? '회복 +' + Math.round((nx.up - 1) * 100) + '%' : '', 'MP ' + nx.mp].filter(Boolean).join(' · '))) : null),
-        b.alt ? h('div', { class: 'note small' }, h('b', null, '스킬 변환 · ' + b.alt.name), h('div', null, b.alt.desc), l >= b.max ? h('button', { class: 'btn sm' + (alt ? ' gold' : ''), id: 'btn-alt', style: 'margin-top:6px', disabled: B.on, onclick: () => { (c.alt = c.alt || {})[b.id] = alt ? 0 : 1; sfx('swap'); redo(); } }, alt ? '원래대로 되돌리기' : '변환하기') : h('div', { class: 'muted' }, '마스터(' + b.max + '레벨)하면 바꿀 수 있습니다')) : null,
+        b.alt ? h('div', { class: 'note small' }, h('b', null, '스킬 변환 · ' + b.alt.name), h('div', null, b.alt.desc), l >= b.max ? h('button', { class: 'btn sm' + (alt ? ' gold' : ''), id: 'btn-alt', style: 'margin-top:6px', disabled: B.on && !W.auto, onclick: () => { (c.alt = c.alt || {})[b.id] = alt ? 0 : 1; sfx('swap'); redo(); } }, alt ? '원래대로 되돌리기' : '변환하기') : h('div', { class: 'muted' }, '마스터(' + b.max + '레벨)하면 바꿀 수 있습니다')) : null,
         h('div', { class: 'm-foot' },
-          l && b.br !== 'p' && !B.on ? h('button', { class: 'btn', id: 'btn-slot', onclick: () => skillPicker(i, f, D) }, at >= 0 ? (at + 1) + '번 칸 · 옮기기' : '장착') : null,
+          l && b.br !== 'p' && (!B.on || W.auto) ? h('button', { class: 'btn', id: 'btn-slot', onclick: () => skillPicker(i, f, D) }, at >= 0 ? (at + 1) + '번 칸 · 옮기기' : '장착') : null,
           h('button', { class: 'btn gold', id: 'btn-raise', disabled: !open || l >= b.max || skPts(c) < 1, onclick: () => { if (skRaise(c, b)) { sfx('level'); redo(); } } }, l >= b.max ? '마스터' : (!open ? '잠김' : (skPts(c) < 1 ? '포인트 없음' : (l ? '레벨 올리기' : '배우기') + ' (1점 / 남은 ' + skPts(c) + '점)')))));
     }
   });
@@ -303,7 +314,7 @@ function skDetail(i, b, M) {
 function skillPicker(ci, sk, M) {      // 고른 스킬을 몇 번 단추에 둘지. 그 자리에 있던 것과 맞바꾼다
   const c = G.s.cmd[ci];
   openModal({
-    title: sk.name + ' 장착', cls: 'small', body: () => h('div', null, h('p', { class: 'small muted' }, '어느 칸에 둘까요? 그 칸에 있던 스킬과 자리를 바꿉니다.'),
+    live: 1, title: sk.name + ' 장착', cls: 'small', body: () => h('div', null, h('p', { class: 'small muted' }, '어느 칸에 둘까요? 그 칸에 있던 스킬과 자리를 바꿉니다.'),
       skLoad(c).map((o, k) => rowEl(skIcon(o, 30), (k + 1) + '번 · ' + o.name, skFacts(o), h('button', { class: 'btn sm gold', disabled: o === sk, onclick: () => {
         const L = skLoad(c).map(x => x.id), j = L.indexOf(sk.id); if (j >= 0) L[j] = L[k]; L[k] = sk.id; c.sk = L; closeModal(); hudDirty(); G.dirty = true; M.refresh(); sfx('ui');
       } }, o === sk ? '지금 자리' : '여기에'))))
@@ -311,7 +322,7 @@ function skillPicker(ci, sk, M) {      // 고른 스킬을 몇 번 단추에 둘
 }
 function openRate() {      // 자동 전투에서 스킬을 섞는 비율
   openModal({
-    title: '자동 전투 스킬 비율', cls: 'small', body: D => {
+    live: 1, title: '자동 전투 스킬 비율', cls: 'small', body: D => {
       const set = (L, v) => { L.forEach(c => { c.ar = v; }); G.dirty = true; hudDirty(); D.refresh(); sfx('ui'); }, bar = (L, cur) => h('div', { class: 'pcts' }, AUTO_PCT.map(v => h('button', { class: 'btn sm' + (cur === v ? ' gold' : ''), 'aria-pressed': String(cur === v), onclick: () => set(L, v) }, v + '%')));
       const L = crew(), same = L.every(c => autoPct(c) === autoPct(L[0])) ? autoPct(L[0]) : 0;
       return h('div', null, h('p', { class: 'small muted' }, '자동으로 싸울 때 행동 가운데 스킬이 차지하는 비율입니다. 나머지는 평타로 칩니다. 비율이 높을수록 세지만 마력을 많이 씁니다. 회복 스킬은 급하면 비율과 상관없이 씁니다.'),
@@ -322,13 +333,13 @@ function openRate() {      // 자동 전투에서 스킬을 섞는 비율
 function equipPicker(ci, slot, M) {
   const s = G.s, c = s.cmd[ci], nm = slotName(c.cls, slot), done = () => { refreshCmdUnits(); G.dirty = true; closeModal(); M.refresh(); sfx('ui'); };
   openModal({
-    title: nm + ' 바꾸기', cls: 'small', body: () => {
+    live: 1, title: nm + ' 바꾸기', cls: 'small', body: () => {
       const frag = h('div', null), cur = c.eq[slot], p0 = cmdPower(c);
       frag.append(cur ? rowEl(gearIcon(gearInfo(cur.id)), h('span', null, h('span', { class: 'muted small' }, '지금 '), gearLabel(cur)), gearDesc(cur), slot === 'w' ? null : h('button', { class: 'btn sm', onclick: () => { s.gear.push(cur); c.eq[slot] = null; done(); } }, '벗기')) : h('p', { class: 'small muted' }, c.name + '의 ' + nm + ' 칸이 비어 있습니다.'));
       const all = s.gear.map((it, idx) => ({ it, idx, g: gearInfo(it.id) })).filter(o => o.g && fits(slot, o.g)), list = all.filter(o => !o.g.cls || o.g.cls.includes(c.cls)).map(o => Object.assign(o, { d: powerWith(c, slot, o.it) - p0 })).sort((a, b) => b.d - a.d);
       frag.append(h('h3', null, '가방에 있는 ' + nm + ' ' + list.length + '개'));
       if (!list.length) frag.append(h('p', { class: 'small' }, '바꿔 낄 것이 없습니다. 마을 대장장이에게서 사거나 몬스터에게서 얻을 수 있습니다.'));
-      list.forEach(o => { const ok = canEquip(c, o.g); frag.append(rowEl(gearIcon(o.g), gearLabel(o.it), h('span', null, gearDesc(o.it), h('br'), ok ? powTag(o.d) : h('span', { class: 'bad' }, 'Lv.' + o.g.lv + '부터')), h('button', { class: 'btn sm gold', disabled: !ok, onclick: () => { putOn(c, slot, o.idx); done(); } }, '장착'))); });
+      list.forEach(o => { const ok = canEquip(c, o.g); frag.append(rowEl(gearIcon(o.g), gearLabel(o.it), h('span', null, gearDesc(o.it), h('br'), ok ? powTag(o.d) : h('span', { class: 'bad' }, 'Lv.' + o.g.lv + '부터')), h('button', { class: 'btn sm gold', disabled: !ok, onclick: () => { const k = s.gear.indexOf(o.it); if (k >= 0) putOn(c, slot, k); done(); } }, '장착'))); });
       if (all.length > list.length) frag.append(h('p', { class: 'small muted' }, josa(CLASSES[c.cls].name, '이', '가') + ' 쓸 수 없는 ' + (all.length - list.length) + '개는 가렸습니다.'));
       return frag;
     }
@@ -342,7 +353,7 @@ function tabBag(M) {
   let any = false;
   for (const id of ITEM_ORDER) {
     const n = s.inv[id] || 0; if (!n) continue; any = true; const it = ITEMS[id];
-    frag.append(rowEl(iconEl(G.spr.icon[it.icon], 2), it.name + ' ×' + n, it.desc, h('button', { class: 'btn sm', onclick: () => { if (id === 'scroll') { closeModal(); useItem(id); } else { useItem(id); W.units.forEach(syncCmd); M.refresh(); } } }, '사용')));
+    frag.append(rowEl(iconEl(G.spr.icon[it.icon], 2), it.name + ' ×' + n, it.desc, h('button', { class: 'btn sm', disabled: B.on && W.auto, onclick: () => { if (id === 'scroll') { closeModal(); useItem(id); } else { useItem(id); W.units.forEach(syncCmd); M.refresh(); } } }, B.on && W.auto ? '전투 뒤에' : '사용')));
   }
   if (!any) frag.append(h('p', { class: 'muted' }, '소모품이 없습니다.'));
   frag.append(h('h3', null, '남는 장비 ' + s.gear.length + '/' + BAG));
@@ -728,7 +739,7 @@ function uiScnPrompt(id, blocked) {
   });
 }
 function uiScnResult(win, sn, first, gold, exp, got) {
-  const sc = sn.sc;
+  const sc = sn.sc; closeLive();
   openModal({
     title: win ? '승리!' : '패배…', cls: 'small', noClose: true, body: () => h('div', null,
       h('p', null, win ? josa(MON[sc.boss].name, '을', '를') + ' 쓰러뜨렸습니다.' : '부대가 전멸했습니다. 장비를 갖추고 레벨을 올려 다시 도전하세요.'),
