@@ -19,7 +19,7 @@ sys.modules['diffusers'] = types.SimpleNamespace(QwenImageEditPlusPipeline=Fake)
 tmp = tempfile.mkdtemp(); art = os.path.join(tmp, 'art'); shutil.copytree(os.path.join(ROOT, 'art'), art); f = os.path.join(art, 'meta.json')
 meta = json.load(open(f))      # 동작 그림이 아직 없는 때로 되돌려, 그림이 다 찬 뒤에도 같은 결과가 나오게 한다
 for k in meta:
-    if k.rstrip('0123456789') not in ('inf', 'uni'): meta[k]['f'] = {'idle': meta[k]['f']['idle']}
+    if 'f' in meta[k] and k.rstrip('0123456789') not in ('inf', 'uni'): meta[k]['f'] = {'idle': meta[k]['f']['idle']}
 json.dump(meta, open(f, 'w'))
 
 

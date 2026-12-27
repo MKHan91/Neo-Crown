@@ -36,7 +36,7 @@ def body(g):      # 무기를 뺀 몸: 발 가운데 x, 발바닥 y, 키, 머리
     k = 31; by, bx = np.where(cv2.morphologyEx((g[..., 3] > 128).astype(np.uint8), cv2.MORPH_OPEN, np.ones((k, k), np.uint8))); foot = by.max() + 1; hh = foot - by.min(); low = bx[by > foot - hh * .1]; mid = np.median(bx); top = by[np.abs(bx - mid) < hh * .16].min(); h = foot - top; hx = np.median(bx[(by >= top) & (by < top + h * .22) & (np.abs(bx - mid) < h * .3)]); return (low.min() + low.max()) / 2, foot, h, hx
 def part(n, g, ax, ay, px, want):      # px: 원본의 1단위 픽셀 → want 로 줄인다
     k = min(1, want / px); return n, S.scale(g, k), ax * k, ay * k, px * k
-def like(g, ref):      # 자세를 바꿔 그리면 색이 진해지므로 기본 그림의 밝기와 대비로 되돌린다
+def like(g, ref):      # 몬스터는 자세를 바꿔 그리면 색이 진해지므로 기본 그림의 밝기와 대비로 되돌린다. 캐릭터는 망토 넓이에 색이 흔들려서 그린 색 그대로 쓴다
     a, b = (cv2.cvtColor(q[..., :3] / 255, cv2.COLOR_BGR2LAB) for q in (g, ref)); m, n = g[..., 3] > 200, ref[..., 3] > 200
     for i in range(3): r = float(np.clip(b[n][:, i].std() / max(a[m][:, i].std(), 1), .7, 1.15)); a[..., i] = (a[..., i] - a[m][:, i].mean()) * r + b[n][:, i].mean()
     return np.dstack([np.clip(cv2.cvtColor(a, cv2.COLOR_LAB2BGR), 0, 1) * 255, g[..., 3]]).astype(np.float32)
@@ -52,7 +52,7 @@ def pack(name, parts, **m): meta[name] = m; S.save(a.out, meta, name, parts)
 
 
 os.makedirs(a.out, exist_ok=True); F = os.path.join(a.out, 'meta.json'); meta = json.load(open(F)) if os.path.exists(F) else {}; only = set(filter(None, a.only.split(','))); want = lambda k, n: (not a.kinds or k in a.kinds) and (not only or n in only); done = {}
-CUT = {}; pool = concurrent.futures.ProcessPoolExecutor(6); MARK = os.path.join(a.gen, '.packed.json'); mark = json.load(open(MARK)) if os.path.exists(MARK) else {}; SAME = set()      # 캐릭터는 지난번과 원본이 같으면 건너뛴다
+CUT = {}; pool = concurrent.futures.ProcessPoolExecutor(min(12, max(2, (os.cpu_count() or 4) // 2))); MARK = os.path.join(a.gen, '.packed.json'); mark = json.load(open(MARK)) if os.path.exists(MARK) else {}; SAME = set()      # 캐릭터는 지난번과 원본이 같으면 건너뛴다
 for kind, tag in [('char', 'char'), ('mon', 'mon'), ('npc', 'npc'), ('obj', 'obj'), ('house', 'obj')]:      # 배경 지우기가 느려서 여럿이 나눠 한다
     for d in sorted(glob.glob(os.path.join(a.gen, kind, '*'))):
         n = os.path.basename(d)
@@ -72,7 +72,7 @@ for who in ['inf', 'pike', 'cav', 'arc', 'mage', 'priest', 'girl', 'inff', 'pike
         g, *_ = read(f); ax, foot, h, hx = body(g); u = 35 if cav else 30; px = h / u; s0 = PICK.get('char/' + n, 0); P = [part('idle', g, ax, foot, px, PX['idle'])]; tip = None
         for q in MOVES:
             p = src(f'move/{n}', f'{s0}-{q}', 0)
-            if os.path.exists(p): g2 = like(read(p)[0], g); ax2, f2, h2, _ = body(g2); P.append(part(q, g2, ax2, f2, px, PX['move'])); tip = tip or q == 'hit' and who[:3] in ('pik', 'cav') and point(g2, ax2, f2, px)
+            if os.path.exists(p): g2 = read(p)[0]; ax2, f2, h2, _ = body(g2); P.append(part(q, g2, ax2, f2, px, PX['move'])); tip = tip or q == 'hit' and who[:3] in ('pik', 'cav') and point(g2, ax2, f2, px)
         pack(n, P, h=u, face=[round((hx - ax) / px, 1), round(-u * (.77 if cav else .69), 1), round(u * (.16 if cav else .215), 1)], **({'tip': tip} if tip else {})); done.setdefault('char', []).append(len(P))
 for k in list(REF) + ['mon/dog']:      # 강아지는 밑그림이 없다
     kind, name = k.split('/'); tag = {'mon': 'mon', 'npc': 'npc', 'house': 'obj', 'obj': 'obj', 'floor': 'floor'}[kind]; f = src(kind, name)
