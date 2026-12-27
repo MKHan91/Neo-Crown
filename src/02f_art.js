@@ -11,14 +11,13 @@ function artOf(cls, tier, who) { const k = artName(cls, tier, who); artFetch(k);
 function artReady(k) {      // 뒤늦게 온 그림: 이미 서 있는 사람과 얼굴 칸도 새 그림으로
   for (const n in _cmdSprS) if (n.startsWith(k.replace('girl', 'priest'))) delete _cmdSprS[n];
   for (const u of W.units || []) if (u.c) u.spr = cmdSprite(u.c.cls, u.c.tier, u.c.who); HUD.pk = ''; if (HUD.faceKey) { HUD.faceKey = null; hudDirty(); }
-  if (!G.started && R.cv) { if (ART_TITLE.includes(k)) paintTitleBg(); if (UI.stack.length && !/INPUT/.test((document.activeElement || {}).tagName)) UI.stack[UI.stack.length - 1].refresh(); }      // 이름을 적는 중이면 건드리지 않는다
+  if (!G.started && R.cv) { if (ART_TITLE.includes(k) && !$('title').classList.contains('key')) paintTitleBg(); if (UI.stack.length && !/INPUT/.test((document.activeElement || {}).tagName)) UI.stack[UI.stack.length - 1].refresh(); }      // 이름을 적는 중이면 건드리지 않는다
   if (k === 'uni' && STY.on && STY.uni && !$('st-l').hidden) storyPic('l', rigBig(storyLook('hero', STY.ex || 'calm'), 14));
 }
 function artParty(s) { const L = []; for (const c of (s && s.cmd) || []) for (const t of [c.tier, c.tier + 1]) L.push(artName(c.cls, t, c.who)); return L; }
-const ART_TITLE = ['pike5', 'girl8', 'inf9'];
-function artLoad(s) {      // 첫 화면에 나오는 셋만 기다린다(길어도 1.5초). 나머지는 첫 화면이 뜬 뒤에 받고, 늦게 온 그림은 artReady 가 바꿔 끼운다
-  const rest = () => artParty(s).concat(CLASS_ORDER.map(k => k + 1), 'girl1', 'uni').forEach(artFetch), first = Promise.all(ART_TITLE.map(artFetch)); first.then(rest);
-  return Promise.race([first, new Promise(ok => setTimeout(ok, 1500))]);
+const ART_TITLE = ['pike5', 'girl8', 'inf9'];      // 풍경을 못 받았을 때 코드로 그리는 첫 화면의 세 사람
+function artLoad(s) {      // 부대와 1단 그림을 받는다. 약속은 다 왔을 때, 늦어도 1.5초 뒤에 풀린다. 더 늦게 온 그림은 artReady 가 바꿔 끼운다
+  return Promise.race([Promise.all(artParty(s).concat(CLASS_ORDER.map(k => k + 1), 'girl1', 'uni').map(artFetch)), new Promise(ok => setTimeout(ok, 1500))]);
 }
 /* 스킬마다 어울리는 몸짓(01b_skills 의 mv). slam 뛰어올라 내려치기 · spin 돌며 베기 · dash 길게 파고들기 · flurry 잇달아 찌르기 · back 물러나며 쏘기 · guard 웅크려 막기 · raise 무기를 높이 들기 · double 두 번 쏘기 · sky 하늘로 쏘기 · snipe 오래 겨누기 */
 const ART_N = Object.assign({ slam: 11, spin: 11, dash: 11, guard: 11, raise: 11, double: 11, sky: 11, snipe: 11, flurry: 11, back: 11 }, RIG_N);

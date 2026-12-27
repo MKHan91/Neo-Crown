@@ -5,7 +5,10 @@ const { open } = require('./lib');
   const { page, step, shot, sleep, errors } = t;
   const tap = async (x, y) => { const p = await page.evaluate(([x, y]) => t2s(x, y), [x, y]); await page.touchscreen.tap(p[0], p[1]); };
   const waitFor = async (fn, ms, what, arg) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await page.evaluate(fn, arg)) return; await sleep(120); } throw new Error('timeout: ' + what); };
-  await step('title', async () => { await shot('01_title'); });
+  await step('title', async () => {
+    const t = await page.evaluate(() => ({ key: $('title').classList.contains('key'), pic: $('t-key').querySelector('img').naturalWidth, old: $('title-bg').width !== 320 }));      // 풍경이 있으면 예전 배경은 한 번도 그리지 않는다
+    if (!t.key || !t.pic || t.old) throw new Error(JSON.stringify(t)); await shot('01_title');
+  });
   await step('create', async () => { await page.click('#btn-new'); await sleep(250); await shot('02_create'); });
   await step('start', async () => {
     await page.fill('#cmd-name', '한명규'); await page.click('.card:nth-child(1)'); await page.click('#btn-start'); await sleep(500); await shot('03_intro');

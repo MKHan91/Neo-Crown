@@ -812,13 +812,12 @@ function buildTitleMenu() {
   kids.push(h('button', { class: 't-item' + (sv ? '' : ' on'), id: 'btn-new', onclick: () => { auInit(); if (sv) uiConfirm('새로 시작', '이어 하던 모험 기록을 지우고 처음부터 시작할까요?', '새로 시작', openCreate); else openCreate(); } }, h('span', null, '새로 시작')));
   el.replaceChildren(...kids);
 }
-function titleKey() {      // 첫 화면 풍경(세로·가로 한 장씩). 다 오면 코드로 그린 배경 위에 서서히 나타나고, 못 받으면 지금 배경 그대로
-  const el = $('t-key'); if (el.firstChild) return;
-  el.innerHTML = '<picture><source media="(min-aspect-ratio:1/1)" srcset="art/title/land.webp"><img src="art/title/port.webp" alt=""></picture>';
-  el.querySelector('img').decode().then(() => $('title').classList.add('key'), () => {});
+function titleKey() {      // 첫 화면 풍경(세로·가로 한 장씩). head.html 이 흐린 미리보기를 먼저 깔고, 다 오면 선명해진다. 못 받았을 때만 코드로 그린 배경이 나온다
+  const im = $('t-key').querySelector('img'), ok = () => { im.classList.add('on'); $('title').classList.add('key'); }, bad = () => { $('title').classList.remove('key'); paintTitleBg(); };
+  im.onload = ok; im.onerror = bad; if (im.complete) (im.naturalWidth ? ok : bad)();
 }
 function showTitle() {
-  G.started = false; $('hud').hidden = true; $('title').hidden = false; paintTitleBg(); titleKey(); buildTitleMenu();
+  G.started = false; $('hud').hidden = true; $('title').hidden = false; titleKey(); buildTitleMenu();
 }
 function openCreate() {
   if (!UI.cr) UI.cr = { cls: 'inf', name: '' };

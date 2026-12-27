@@ -16,6 +16,12 @@
 
 **화면 풍(사용자 결정, 2026-12-27):** 게임 안의 모든 창과 단추는 첫 화면과 같은 부드러운 동화책 풍이다. 창은 크림색 종이, 글자는 자두색, 테두리는 가는 금빛 줄, 제목과 단추는 고운바탕, 고른 것에는 별과 금빛 밑줄. 색은 `src/head.html` 맨 위 `:root`에서 정한다. 새 창을 만들 때 짙은 상자나 두꺼운 테를 쓰지 않는다.
 
+**첫 화면 그림을 바꿀 때:** `art/title/port.webp`·`land.webp`와 함께 `src/head.html`의 `#t-key::before` 미리보기 두 줄(세로, 가로)도 새로 만든다. 그림이 오기 전에 먼저 보이는 것이라, 그대로 두면 옛 그림이 잠깐 비친다. 아래 출력을 `data:image/webp;base64,` 뒤에 넣는다.
+
+```sh
+python -c "import sys,io,base64;from PIL import Image;i=Image.open(sys.argv[1]).convert('RGB');i.thumbnail((40,40));b=io.BytesIO();i.save(b,'WEBP',quality=40);print(base64.b64encode(b.getvalue()).decode())" art/title/port.webp
+```
+
 아래 1~4단계보다 이 절이 먼저다. 사용자가 캐릭터 디자인과 움직임을 새로 하기로 했다. 돌고 있는 동작 뽑기는 멈춘다. 이미 뽑은 후보는 지우지 않는다.
 
 **화풍:** 3등신, 또렷한 어두운 외곽선, 두 단계 셀 음영, 촘촘한 도트와 일러스트의 중간, 햇빛 드는 따뜻한 색, 윤곽만으로 병종을 알아볼 수 있는 모습. 도구의 `STYLE`에 들어 있다. 다른 게임의 이름, 캐릭터, 화면 캡처를 프롬프트나 견본에 넣지 않는다.

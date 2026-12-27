@@ -463,6 +463,6 @@ function boot(d) {
 {
   const hot = window.claude && window.claude.hot;
   try { if (hot && hot.snapshot) hot.snapshot(() => ({ save: (G.started && G.s) ? JSON.stringify(serialize()) : null })); } catch (e) { }
-  const start = d => { let s = null; try { s = d && d.save ? JSON.parse(d.save) : loadLocal(); } catch (e) { } artLoad(s).then(() => boot(d)); };
+  const start = d => { let s = null; try { s = d && d.save ? JSON.parse(d.save) : loadLocal(); } catch (e) { } const art = artLoad(s); if (d && d.save) art.then(() => boot(d)); else boot(d); };      // 첫 화면은 기다리지 않고 바로, 하던 판으로 곧장 돌아갈 때만 그림을 기다린다
   if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
 }
