@@ -64,7 +64,7 @@ canvas{image-rendering:crisp-edges;image-rendering:pixelated}
 .pm{position:relative;width:40px;height:40px;padding:0;border:0;background:#3a3560;box-shadow:0 0 0 2px var(--night),0 0 0 4px var(--line);cursor:pointer;overflow:hidden}
 .pm canvas{width:36px;height:36px;display:block;margin:2px}
 .pm u{position:absolute;left:2px;right:2px;bottom:2px;height:4px;background:#0d0b18} .pm u i{display:block;height:100%;background:var(--good)}
-.pm u.xp{bottom:0;height:3px} .pm u.xp i{background:var(--exp)} .pm u:not(.xp){bottom:4px} .pmw{display:flex;flex-direction:column;align-items:center;gap:3px;width:40px} .pmw small{font:11px/12px var(--f-small);white-space:nowrap;color:#bff5dc;text-shadow:0 1px 2px #000,0 0 3px #000} .pmw small b{color:var(--dawn);font-weight:400;margin-right:3px}
+.pm u.xp{bottom:0;height:3px} .pm u.xp i{background:var(--exp)} .pm u:not(.xp){bottom:4px} .pmw{display:flex;flex-direction:column;align-items:center;gap:3px;width:40px} .pmw small{font:11px/12px var(--f-small);text-align:center;white-space:nowrap;color:#bff5dc;text-shadow:0 1px 2px #000,0 0 3px #000} .pmw small>*{display:block} .pmw small b{color:var(--dawn);font-weight:400}
 .pm.on{box-shadow:0 0 0 2px var(--night),0 0 0 4px var(--dawn)} .pm.down{filter:grayscale(1) brightness(.6)} .pm.bench canvas{opacity:.62}
 #tr{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
 .tr-row{display:flex;gap:8px;align-items:center}
@@ -109,7 +109,7 @@ canvas{image-rendering:crisp-edges;image-rendering:pixelated}
 #hud.battle #btn-auto{grid-column:auto;min-height:44px;padding:2px 8px;font-size:12px;line-height:1.2;max-width:74px;white-space:normal;word-break:keep-all}
 #hud.battle .pot{width:44px;height:44px} #hud.battle .pot canvas{width:26px;height:26px}
 #hud.battle #target{left:auto;right:10px;top:116px;width:166px} #hud.battle #tg-tags{white-space:normal}
-#hud.battle #party{top:134px;left:10px;flex-direction:row}
+#hud.battle #party{top:134px;left:10px;flex-direction:row;gap:11px}
 #hud.battle #log{bottom:calc(132px + var(--sk));width:min(58%,260px)} #hud.battle #log div:nth-last-child(n+3){display:none}
 #hud.battle #deny{bottom:calc(194px + var(--sk))}
 #turn{display:inline-block;margin-top:0}
@@ -124,10 +124,10 @@ canvas{image-rendering:crisp-edges;image-rendering:pixelated}
 .btn:disabled{opacity:.45}
 @media (hover:none){.act kbd,.pot kbd{display:none}}
 @media (max-height:480px){
-  #party{left:226px;top:10px;flex-direction:row} #target{left:226px;top:78px}
+  #party{left:226px;top:10px;flex-direction:row;gap:11px} #target{left:226px;top:86px}
   #log{left:140px;bottom:12px} #deny{bottom:120px}
   #quick{grid-template-columns:48px 48px;gap:8px} .pot{width:48px;height:48px}
-  #hud.battle #party{left:10px;top:134px} #hud.battle #target{left:10px;right:auto;top:200px}
+  #hud.battle #party{left:10px;top:134px} #hud.battle #target{left:10px;right:auto;top:210px}
   #hud.battle #quick{bottom:12px;grid-template-columns:auto 44px 44px} #hud.battle #log{left:226px;bottom:8px}
   #bcmd{width:196px;right:8px;bottom:8px} #hud.two{--sk:0px}
   #bsk{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:5px} #bsk .sk{height:44px} #bsk .sk u,#bsk .sk u .ski{width:23px!important;height:23px!important} #bsk .sk>b{top:16px} #bsk .sk span{max-height:12px;font-size:11px}

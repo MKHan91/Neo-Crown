@@ -1,6 +1,6 @@
 /* ================= 06 ui · HUD, 메뉴, 상점, 타이틀 ================= */
 const UI = { stack: [], sel: 0, rec: null, cr: null };
-const HUD = { dirty: true, last: {}, miniT: 0, denyTm: 0, banners: [], bannerT: 0, mh: [], faceKey: '', sk: [], ico: {}, faces: {}, pre: [] };
+const HUD = { dirty: true, last: {}, miniT: 0, denyTm: 0, banners: [], bannerT: 0, mh: [], faceKey: '', sk: [], pk: '', pm: [], pre: [] };
 function josa(w, a, b) { const c = w.charCodeAt(w.length - 1); if (c < 0xAC00 || c > 0xD7A3) return w + b; return w + (((c - 0xAC00) % 28) ? a : b); }
 function iconEl(spr, scale) {
   let k = scale || 2; if (spr.soft) k = Math.min(k, (spr.h > 22 ? 64 : 34) / Math.max(spr.w, spr.h));      // 일러스트 그림은 여백이 넓어 칸에 맞춰 줄인다
@@ -14,7 +14,7 @@ function gearDesc(it) { const o = gearOps(it); return h('span', null, gearStat(i
 function powTag(d) { return h('span', { class: d > 0 ? 'good' : (d < 0 ? 'bad' : 'muted') }, '전투력 ' + (d > 0 ? '▲ ' + d : (d < 0 ? '▼ ' + -d : '그대로'))); }
 function cmdChips(M) {
   const s = G.s; if (UI.sel >= s.cmd.length) UI.sel = 0; if (s.cmd.length < 2) return null;
-  const box = h('div', { class: 'cmds' }, s.cmd.map((cm, k) => h('button', { class: 'cmd-chip' + (k === UI.sel ? ' on' : '') + (cm.sp || skCan(cm) ? ' pt' : '') + (cm.bench ? ' away' : ''), onclick: () => { UI.sel = k; M.refresh(); sfx('ui'); } }, faceCanvas(cm, 32), h('span', null, cm.name, h('small', null, 'Lv.' + cm.lv + ' · ' + expPct(cm) + '%' + (cm.bench ? ' · 대기' : ''))))));
+  const box = h('div', { class: 'cmds' }, s.cmd.map((cm, k) => h('button', { class: 'cmd-chip' + (k === UI.sel ? ' on' : '') + (cm.sp || skCan(cm) ? ' pt' : '') + (cm.bench ? ' away' : ''), onclick: () => { UI.sel = k; M.refresh(); sfx('ui'); } }, faceCanvas(cm, 32), h('span', null, cm.name, h('small', null, 'Lv.' + cm.lv + ' · Exp ' + expPct(cm) + '%' + (cm.bench ? ' · 대기' : ''))))));
   requestAnimationFrame(() => { const on = box.children[UI.sel]; if (on) box.scrollLeft = on.offsetLeft - box.offsetLeft - 40; });      // 고른 사람이 화면 밖에 있지 않게
   return box;
 }
@@ -72,21 +72,24 @@ function hudRebuild() {
   $('hud').classList.toggle('battle', inB);
   $('me-name').textContent = c.name; $('me-lv').textContent = 'Lv.' + c.lv + ' ' + tierName(c);
   const fk = c.cls + c.tier + c.who; if (HUD.faceKey !== fk) { HUD.faceKey = fk; $('me-face').replaceChildren(faceCanvas(c)); }
-  $('exp-fill').style.width = expPct(c, 1) + '%'; $('exp-txt').textContent = 'EXP ' + expPct(c, 2) + '%';
+  $('exp-fill').style.width = expPct(c, 1) + '%'; $('exp-txt').textContent = 'Exp ' + expPct(c, 2) + '%';
   $('gold').textContent = fmt(s.gold) + ' G'; $('btn-menu').classList.toggle('pt', s.cmd.some(x => x.sp > 0 || skCan(x)));
   $('zone').textContent = W.map ? W.map.name + (W.map.def.lv ? ' · Lv.' + W.map.def.lv : '') : '';
   const q = curQuest();
   $('quest').textContent = q ? ('▶ ' + q.t + (q.type === 'kill' ? ' ' + Math.min(s.q.n, q.n) + '/' + q.n : '')) : '▶ 모든 퀘스트 완료';
   const pe = $('party');
-  if (s.cmd.length < 2) pe.replaceChildren();
-  else pe.replaceChildren(...s.cmd.map((cm, i) => {
-    if (cm.bench) return ''; HUD.mh[i] = calcStats(cm).maxHp;
-    const un = W.units.find(v => v.kind === 'cmd' && v.ci === i && !v.dead), down = inB ? !un : cm.hp <= 0;
-    return h('div', { class: 'pmw' }, h('button', { class: 'pm' + (u && u.ci === i ? ' on' : '') + (down ? ' down' : '') + (inB && un && un.done && B.phase === 'player' ? ' bench' : ''), 'aria-label': cm.name + ' 선택 · 경험치 ' + expPct(cm) + '%', onclick: () => partyTap(i) },
-      HUD.faces[i + cm.cls + cm.tier + cm.who] || (HUD.faces[i + cm.cls + cm.tier + cm.who] = faceCanvas(cm)), h('u', null, h('i', { id: 'pm-hp' + i })), h('u', { class: 'xp' }, h('i', { style: 'width:' + expPct(cm) + '%' }))), h('small', null, h('b', null, cm.lv), expPct(cm) + '%'));
-  }).filter(Boolean));
+  const team = s.cmd.length < 2 ? [] : s.cmd.map((cm, i) => [cm, i]).filter(([cm]) => !cm.bench), pk = team.map(([cm, i]) => i + cm.cls + cm.tier + cm.who).join();
+  if (HUD.pk !== pk) {      // 얼굴 칸은 사람이 바뀔 때만 새로 만든다. 만든 그림을 옮겨 붙이면 기기에 따라 얼굴이 비어 보인다
+    HUD.pk = pk; HUD.pm = team.map(([cm, i]) => { const o = { xp: h('i'), lv: h('b'), ex: h('span') }; o.btn = h('button', { onclick: () => partyTap(i) }, faceCanvas(cm), h('u', null, h('i', { id: 'pm-hp' + i })), h('u', { class: 'xp' }, o.xp)); o.el = h('div', { class: 'pmw' }, o.btn, h('small', null, o.lv, o.ex)); return o; });
+    pe.replaceChildren(...HUD.pm.map(o => o.el));
+  }
+  team.forEach(([cm, i], k) => {
+    HUD.mh[i] = calcStats(cm).maxHp; const o = HUD.pm[k], un = W.units.find(v => v.kind === 'cmd' && v.ci === i && !v.dead), down = inB ? !un : cm.hp <= 0, x = expPct(cm) + '%';
+    o.btn.className = 'pm' + (u && u.ci === i ? ' on' : '') + (down ? ' down' : '') + (inB && un && un.done && B.phase === 'player' ? ' bench' : ''); o.btn.setAttribute('aria-label', cm.name + ' 선택 · 레벨 ' + cm.lv + ' · 경험치 ' + x);
+    o.xp.style.width = x; o.lv.textContent = 'Lv.' + cm.lv; o.ex.textContent = 'Exp ' + x;
+  });
   const slots = skSlots(c), know = skLoad(c).length, two = know > 4, hud = $('hud'); HUD.two = two; hud.classList.toggle('two', two);
-  const icon = (o, key, make) => { if (o.key !== key) { o.key = key; o.ic.replaceChildren(key ? HUD.ico[key] || (HUD.ico[key] = make()) : make()); } };      // 자동 전투는 사람이 쉴 새 없이 바뀌니 만든 아이콘을 다시 쓴다
+  const icon = (o, key, make) => { if (o.key !== key) { o.key = key; o.ic.replaceChildren(make()); } };
   icon(HUD.basic, 'b' + c.cls, () => skIcon(basicSk(c), 28)); HUD.basic.name.textContent = '평타'; HUD.basic.cost.textContent = ATK_COST; HUD.basic.lv.textContent = '';
   HUD.basic.el.classList.toggle('q', my && B.mode !== 'skill'); HUD.basic.el.setAttribute('aria-label', '평타 · 틱 ' + ATK_COST);
   for (let i = 0; i < SK_SLOT; i++) {

@@ -101,6 +101,14 @@ const path = require('path');
     const st = await page.evaluate(() => ({ started: G.started, title: !document.getElementById('title').hidden, saved: localStorage.getItem(SAVE_KEY) }));
     return { w, st };
   });
+  await step('party strip: labels, and faces that stay put', async () => {
+    const r = await page.evaluate(() => {
+      dbgParty(18, ['inf', 'priest', 'pike']); G.s.cmd[1].exp = Math.round(expNeed(18) * .48); go('forest', 20, 20); hudRebuild(); const pic = () => [...document.querySelectorAll('.pm canvas')], a = pic(), o = { txt: [...document.querySelectorAll('.pmw small')].map(e => [...e.children].map(x => x.textContent).join(' ')) };
+      setLeader(1); hudRebuild(); const b = pic(); o.kept = a.length === 3 && a.every((c, i) => c === b[i]); o.on = [...document.querySelectorAll('.pm')].findIndex(e => e.classList.contains('on'));
+      G.s.cmd[2].bench = 1; hudRebuild(); o.away = pic().length; G.s.cmd[2].bench = 0; hudRebuild(); o.back = pic().length; return o;
+    });
+    if (r.txt.join('|') !== 'Lv.18 Exp 0%|Lv.18 Exp 48%|Lv.18 Exp 0%' || !r.kept || r.on !== 1 || r.away !== 2 || r.back !== 3) throw new Error(JSON.stringify(r)); return r;
+  });
   await step('slow phones: picture quality steps down only when it stays slow, and is kept', async () => {
     const r = await page.evaluate(() => {
       const o = {}, run = (dt, sec) => { for (let t = 0; t < sec; t += dt) quality(dt); return R.q; }, f = frame; frame = () => { };

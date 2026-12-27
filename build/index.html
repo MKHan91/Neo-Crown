@@ -64,7 +64,7 @@ canvas{image-rendering:crisp-edges;image-rendering:pixelated}
 .pm{position:relative;width:40px;height:40px;padding:0;border:0;background:#3a3560;box-shadow:0 0 0 2px var(--night),0 0 0 4px var(--line);cursor:pointer;overflow:hidden}
 .pm canvas{width:36px;height:36px;display:block;margin:2px}
 .pm u{position:absolute;left:2px;right:2px;bottom:2px;height:4px;background:#0d0b18} .pm u i{display:block;height:100%;background:var(--good)}
-.pm u.xp{bottom:0;height:3px} .pm u.xp i{background:var(--exp)} .pm u:not(.xp){bottom:4px} .pmw{display:flex;flex-direction:column;align-items:center;gap:3px;width:40px} .pmw small{font:11px/12px var(--f-small);white-space:nowrap;color:#bff5dc;text-shadow:0 1px 2px #000,0 0 3px #000} .pmw small b{color:var(--dawn);font-weight:400;margin-right:3px}
+.pm u.xp{bottom:0;height:3px} .pm u.xp i{background:var(--exp)} .pm u:not(.xp){bottom:4px} .pmw{display:flex;flex-direction:column;align-items:center;gap:3px;width:40px} .pmw small{font:11px/12px var(--f-small);text-align:center;white-space:nowrap;color:#bff5dc;text-shadow:0 1px 2px #000,0 0 3px #000} .pmw small>*{display:block} .pmw small b{color:var(--dawn);font-weight:400}
 .pm.on{box-shadow:0 0 0 2px var(--night),0 0 0 4px var(--dawn)} .pm.down{filter:grayscale(1) brightness(.6)} .pm.bench canvas{opacity:.62}
 #tr{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
 .tr-row{display:flex;gap:8px;align-items:center}
@@ -109,7 +109,7 @@ canvas{image-rendering:crisp-edges;image-rendering:pixelated}
 #hud.battle #btn-auto{grid-column:auto;min-height:44px;padding:2px 8px;font-size:12px;line-height:1.2;max-width:74px;white-space:normal;word-break:keep-all}
 #hud.battle .pot{width:44px;height:44px} #hud.battle .pot canvas{width:26px;height:26px}
 #hud.battle #target{left:auto;right:10px;top:116px;width:166px} #hud.battle #tg-tags{white-space:normal}
-#hud.battle #party{top:134px;left:10px;flex-direction:row}
+#hud.battle #party{top:134px;left:10px;flex-direction:row;gap:11px}
 #hud.battle #log{bottom:calc(132px + var(--sk));width:min(58%,260px)} #hud.battle #log div:nth-last-child(n+3){display:none}
 #hud.battle #deny{bottom:calc(194px + var(--sk))}
 #turn{display:inline-block;margin-top:0}
@@ -124,10 +124,10 @@ canvas{image-rendering:crisp-edges;image-rendering:pixelated}
 .btn:disabled{opacity:.45}
 @media (hover:none){.act kbd,.pot kbd{display:none}}
 @media (max-height:480px){
-  #party{left:226px;top:10px;flex-direction:row} #target{left:226px;top:78px}
+  #party{left:226px;top:10px;flex-direction:row;gap:11px} #target{left:226px;top:86px}
   #log{left:140px;bottom:12px} #deny{bottom:120px}
   #quick{grid-template-columns:48px 48px;gap:8px} .pot{width:48px;height:48px}
-  #hud.battle #party{left:10px;top:134px} #hud.battle #target{left:10px;right:auto;top:200px}
+  #hud.battle #party{left:10px;top:134px} #hud.battle #target{left:10px;right:auto;top:210px}
   #hud.battle #quick{bottom:12px;grid-template-columns:auto 44px 44px} #hud.battle #log{left:226px;bottom:8px}
   #bcmd{width:196px;right:8px;bottom:8px} #hud.two{--sk:0px}
   #bsk{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:5px} #bsk .sk{height:44px} #bsk .sk u,#bsk .sk u .ski{width:23px!important;height:23px!important} #bsk .sk>b{top:16px} #bsk .sk span{max-height:12px;font-size:11px}
@@ -1695,7 +1695,7 @@ function artFetch(k) {
 function artOf(cls, tier, who) { const k = artName(cls, tier, who); artFetch(k); return ART[k] && ART[k].ok ? ART[k] : null; }
 function artReady(k) {      // 뒤늦게 온 그림: 이미 서 있는 사람과 얼굴 칸도 새 그림으로
   for (const n in _cmdSprS) if (n.startsWith(k.replace('girl', 'priest'))) delete _cmdSprS[n];
-  for (const u of W.units || []) if (u.c) u.spr = cmdSprite(u.c.cls, u.c.tier, u.c.who); HUD.faces = {}; if (HUD.faceKey) { HUD.faceKey = null; hudDirty(); }
+  for (const u of W.units || []) if (u.c) u.spr = cmdSprite(u.c.cls, u.c.tier, u.c.who); HUD.pk = ''; if (HUD.faceKey) { HUD.faceKey = null; hudDirty(); }
   if (k === 'uni' && STY.on && STY.uni && !$('st-l').hidden) storyPic('l', rigBig(storyLook('hero', STY.ex || 'calm'), 14));
 }
 function artParty(s) { const L = []; for (const c of (s && s.cmd) || []) for (const t of [c.tier, c.tier + 1]) L.push(artName(c.cls, t, c.who)); return L; }
@@ -4303,7 +4303,7 @@ function resize() {
 function insets() {      // 전투 중 HUD 가 가리는 가장자리(CSS px)
   const w = R.w, h = R.h;
   const k = HUD.two ? 65 : 0;      // 스킬 단추가 두 줄이면 그만큼 올라간다
-  if (h >= w) return { l: 4, r: 4, t: 186, b: 176 + k };
+  if (h >= w) return { l: 4, r: 4, t: 200, b: 176 + k };
   if (h <= 480) return { l: 218, r: 208, t: 4, b: 4 };
   return { l: 218, r: 24, t: 20, b: 152 + k };
 }
@@ -4988,7 +4988,7 @@ function skIcon(s, css, dim) {      // 단추와 스킬 트리에 쓰는 네모 
 }
 /* ================= 06 ui · HUD, 메뉴, 상점, 타이틀 ================= */
 const UI = { stack: [], sel: 0, rec: null, cr: null };
-const HUD = { dirty: true, last: {}, miniT: 0, denyTm: 0, banners: [], bannerT: 0, mh: [], faceKey: '', sk: [], ico: {}, faces: {}, pre: [] };
+const HUD = { dirty: true, last: {}, miniT: 0, denyTm: 0, banners: [], bannerT: 0, mh: [], faceKey: '', sk: [], pk: '', pm: [], pre: [] };
 function josa(w, a, b) { const c = w.charCodeAt(w.length - 1); if (c < 0xAC00 || c > 0xD7A3) return w + b; return w + (((c - 0xAC00) % 28) ? a : b); }
 function iconEl(spr, scale) {
   let k = scale || 2; if (spr.soft) k = Math.min(k, (spr.h > 22 ? 64 : 34) / Math.max(spr.w, spr.h));      // 일러스트 그림은 여백이 넓어 칸에 맞춰 줄인다
@@ -5002,7 +5002,7 @@ function gearDesc(it) { const o = gearOps(it); return h('span', null, gearStat(i
 function powTag(d) { return h('span', { class: d > 0 ? 'good' : (d < 0 ? 'bad' : 'muted') }, '전투력 ' + (d > 0 ? '▲ ' + d : (d < 0 ? '▼ ' + -d : '그대로'))); }
 function cmdChips(M) {
   const s = G.s; if (UI.sel >= s.cmd.length) UI.sel = 0; if (s.cmd.length < 2) return null;
-  const box = h('div', { class: 'cmds' }, s.cmd.map((cm, k) => h('button', { class: 'cmd-chip' + (k === UI.sel ? ' on' : '') + (cm.sp || skCan(cm) ? ' pt' : '') + (cm.bench ? ' away' : ''), onclick: () => { UI.sel = k; M.refresh(); sfx('ui'); } }, faceCanvas(cm, 32), h('span', null, cm.name, h('small', null, 'Lv.' + cm.lv + ' · ' + expPct(cm) + '%' + (cm.bench ? ' · 대기' : ''))))));
+  const box = h('div', { class: 'cmds' }, s.cmd.map((cm, k) => h('button', { class: 'cmd-chip' + (k === UI.sel ? ' on' : '') + (cm.sp || skCan(cm) ? ' pt' : '') + (cm.bench ? ' away' : ''), onclick: () => { UI.sel = k; M.refresh(); sfx('ui'); } }, faceCanvas(cm, 32), h('span', null, cm.name, h('small', null, 'Lv.' + cm.lv + ' · Exp ' + expPct(cm) + '%' + (cm.bench ? ' · 대기' : ''))))));
   requestAnimationFrame(() => { const on = box.children[UI.sel]; if (on) box.scrollLeft = on.offsetLeft - box.offsetLeft - 40; });      // 고른 사람이 화면 밖에 있지 않게
   return box;
 }
@@ -5060,21 +5060,24 @@ function hudRebuild() {
   $('hud').classList.toggle('battle', inB);
   $('me-name').textContent = c.name; $('me-lv').textContent = 'Lv.' + c.lv + ' ' + tierName(c);
   const fk = c.cls + c.tier + c.who; if (HUD.faceKey !== fk) { HUD.faceKey = fk; $('me-face').replaceChildren(faceCanvas(c)); }
-  $('exp-fill').style.width = expPct(c, 1) + '%'; $('exp-txt').textContent = 'EXP ' + expPct(c, 2) + '%';
+  $('exp-fill').style.width = expPct(c, 1) + '%'; $('exp-txt').textContent = 'Exp ' + expPct(c, 2) + '%';
   $('gold').textContent = fmt(s.gold) + ' G'; $('btn-menu').classList.toggle('pt', s.cmd.some(x => x.sp > 0 || skCan(x)));
   $('zone').textContent = W.map ? W.map.name + (W.map.def.lv ? ' · Lv.' + W.map.def.lv : '') : '';
   const q = curQuest();
   $('quest').textContent = q ? ('▶ ' + q.t + (q.type === 'kill' ? ' ' + Math.min(s.q.n, q.n) + '/' + q.n : '')) : '▶ 모든 퀘스트 완료';
   const pe = $('party');
-  if (s.cmd.length < 2) pe.replaceChildren();
-  else pe.replaceChildren(...s.cmd.map((cm, i) => {
-    if (cm.bench) return ''; HUD.mh[i] = calcStats(cm).maxHp;
-    const un = W.units.find(v => v.kind === 'cmd' && v.ci === i && !v.dead), down = inB ? !un : cm.hp <= 0;
-    return h('div', { class: 'pmw' }, h('button', { class: 'pm' + (u && u.ci === i ? ' on' : '') + (down ? ' down' : '') + (inB && un && un.done && B.phase === 'player' ? ' bench' : ''), 'aria-label': cm.name + ' 선택 · 경험치 ' + expPct(cm) + '%', onclick: () => partyTap(i) },
-      HUD.faces[i + cm.cls + cm.tier + cm.who] || (HUD.faces[i + cm.cls + cm.tier + cm.who] = faceCanvas(cm)), h('u', null, h('i', { id: 'pm-hp' + i })), h('u', { class: 'xp' }, h('i', { style: 'width:' + expPct(cm) + '%' }))), h('small', null, h('b', null, cm.lv), expPct(cm) + '%'));
-  }).filter(Boolean));
+  const team = s.cmd.length < 2 ? [] : s.cmd.map((cm, i) => [cm, i]).filter(([cm]) => !cm.bench), pk = team.map(([cm, i]) => i + cm.cls + cm.tier + cm.who).join();
+  if (HUD.pk !== pk) {      // 얼굴 칸은 사람이 바뀔 때만 새로 만든다. 만든 그림을 옮겨 붙이면 기기에 따라 얼굴이 비어 보인다
+    HUD.pk = pk; HUD.pm = team.map(([cm, i]) => { const o = { xp: h('i'), lv: h('b'), ex: h('span') }; o.btn = h('button', { onclick: () => partyTap(i) }, faceCanvas(cm), h('u', null, h('i', { id: 'pm-hp' + i })), h('u', { class: 'xp' }, o.xp)); o.el = h('div', { class: 'pmw' }, o.btn, h('small', null, o.lv, o.ex)); return o; });
+    pe.replaceChildren(...HUD.pm.map(o => o.el));
+  }
+  team.forEach(([cm, i], k) => {
+    HUD.mh[i] = calcStats(cm).maxHp; const o = HUD.pm[k], un = W.units.find(v => v.kind === 'cmd' && v.ci === i && !v.dead), down = inB ? !un : cm.hp <= 0, x = expPct(cm) + '%';
+    o.btn.className = 'pm' + (u && u.ci === i ? ' on' : '') + (down ? ' down' : '') + (inB && un && un.done && B.phase === 'player' ? ' bench' : ''); o.btn.setAttribute('aria-label', cm.name + ' 선택 · 레벨 ' + cm.lv + ' · 경험치 ' + x);
+    o.xp.style.width = x; o.lv.textContent = 'Lv.' + cm.lv; o.ex.textContent = 'Exp ' + x;
+  });
   const slots = skSlots(c), know = skLoad(c).length, two = know > 4, hud = $('hud'); HUD.two = two; hud.classList.toggle('two', two);
-  const icon = (o, key, make) => { if (o.key !== key) { o.key = key; o.ic.replaceChildren(key ? HUD.ico[key] || (HUD.ico[key] = make()) : make()); } };      // 자동 전투는 사람이 쉴 새 없이 바뀌니 만든 아이콘을 다시 쓴다
+  const icon = (o, key, make) => { if (o.key !== key) { o.key = key; o.ic.replaceChildren(make()); } };
   icon(HUD.basic, 'b' + c.cls, () => skIcon(basicSk(c), 28)); HUD.basic.name.textContent = '평타'; HUD.basic.cost.textContent = ATK_COST; HUD.basic.lv.textContent = '';
   HUD.basic.el.classList.toggle('q', my && B.mode !== 'skill'); HUD.basic.el.setAttribute('aria-label', '평타 · 틱 ' + ATK_COST);
   for (let i = 0; i < SK_SLOT; i++) {

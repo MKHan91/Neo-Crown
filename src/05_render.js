@@ -14,7 +14,7 @@ function resize() {
 function insets() {      // 전투 중 HUD 가 가리는 가장자리(CSS px)
   const w = R.w, h = R.h;
   const k = HUD.two ? 65 : 0;      // 스킬 단추가 두 줄이면 그만큼 올라간다
-  if (h >= w) return { l: 4, r: 4, t: 186, b: 176 + k };
+  if (h >= w) return { l: 4, r: 4, t: 200, b: 176 + k };
   if (h <= 480) return { l: 218, r: 208, t: 4, b: 4 };
   return { l: 218, r: 24, t: 20, b: 152 + k };
 }
