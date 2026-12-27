@@ -220,10 +220,20 @@ canvas{image-rendering:crisp-edges;image-rendering:pixelated}
   .t-head{flex:0 1 360px} .t-bottom{flex:0 1 280px} .t-menu{width:100%}
 }
 @media (max-height:480px){.t-sub{display:none} .logo{font-size:33px} .t-tick{margin-top:12px}}
+#t-key{position:absolute!important;inset:0;overflow:hidden;display:none} #title.key #t-key{display:block} #t-key img{position:absolute}
+#t-key::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(9,12,24,.78),rgba(9,12,24,.28) 24%,rgba(9,12,24,0) 38%,rgba(9,12,24,0) 66%,rgba(9,10,24,.88) 90%)}
+#t-key .k-field{inset:0;width:100%;height:100%;object-fit:cover} #t-key .k-mini{left:9%;top:29.5%;height:9%;image-rendering:pixelated;filter:drop-shadow(0 3px 2px rgba(0,0,0,.45))}
+#t-key .k-hero{left:54%;bottom:0;height:61%;transform:translateX(-50%);filter:drop-shadow(0 0 18px rgba(9,12,24,.55))}
+@media (min-aspect-ratio:5/4){
+  #title.key{flex-direction:column;align-items:flex-start;justify-content:center;gap:5%;padding:0 6%} #title.key .t-head,#title.key .t-bottom{flex:none;width:min(420px,44%)}
+  #t-key::after{background:linear-gradient(90deg,rgba(9,12,24,.86),rgba(9,12,24,.55) 34%,rgba(9,12,24,0) 58%)}
+  #t-key .k-hero{left:auto;right:3%;height:104%;bottom:-6%;transform:none} #t-key .k-mini{left:50%;top:52%;height:17%}
+}
 @media (min-width:900px) and (min-height:620px){.logo{font-size:66px} .t-head{flex-basis:480px} .t-menu .btn{min-height:54px}}
 </style>
 <div id="title">
   <canvas id="title-bg" width="320" height="320"></canvas>
+  <div id="t-key"></div>
   <div class="t-top"><claude-people></claude-people><claude-comment></claude-comment><claude-share></claude-share></div>
   <div class="t-head">
     <div class="eyebrow">TICK TACTICS RPG</div>
@@ -6034,8 +6044,12 @@ function buildTitleMenu() {
   kids.push(h('button', { class: 'btn' + (sv ? '' : ' gold'), id: 'btn-new', onclick: () => { auInit(); if (sv) uiConfirm('새로 시작', '이어 하던 모험 기록을 지우고 처음부터 시작할까요?', '새로 시작', openCreate); else openCreate(); } }, '새로 시작'));
   el.replaceChildren(...kids);
 }
+function titleKey() {      // 첫 화면 그림(들판, 도트 주인공, 큰 주인공)이 다 오면 코드로 그린 배경을 덮는다. 못 받으면 지금 배경 그대로
+  const el = $('t-key'), ims = ['field', 'mini', 'hero'].map(k => h('img', { class: 'k-' + k, src: 'art/title/' + k + '.webp', alt: '' })); if (el.childElementCount) return;
+  Promise.all(ims.map(i => i.decode())).then(() => { if (el.childElementCount) return; el.replaceChildren(...ims); $('title').classList.add('key'); }, () => {});
+}
 function showTitle() {
-  G.started = false; $('hud').hidden = true; $('title').hidden = false; paintTitleBg(); buildTitleMenu();
+  G.started = false; $('hud').hidden = true; $('title').hidden = false; paintTitleBg(); titleKey(); buildTitleMenu();
 }
 function openCreate() {
   if (!UI.cr) UI.cr = { cls: 'inf', name: '' };
