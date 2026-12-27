@@ -116,7 +116,7 @@ function autoAlloc(c) {
   while (c.sp > 0) { c.st[rec[(c.ai || 0) % 3]]++; c.ai = ((c.ai || 0) + 1) % 3; c.sp--; }
 }
 function freshCmd(name, cls, lv) {      // 능력 포인트는 나눠 두지 않는다. 나누는 것은 사람 몫
-  const c = { name, cls, lv: 1, exp: 0, sp: 0, tier: 1, ai: 0, auto: false, st: Object.assign({}, CLASSES[cls].base), hp: 1, mp: 1, eq: {} };
+  const c = { name, cls, lv: 1, exp: 0, sp: 0, tier: 1, ai: 0, auto: false, st: Object.assign({}, CLASSES[cls].base), hp: 1, mp: 1, eq: {}, web: [] };
   for (let i = 1; i < lv; i++) { c.lv++; c.sp += 3; }
   c.tier = tierForLv(c.lv); const t = lv > 1 ? gearTierFor(lv - 3) : 0;
   for (const sl of SLOTS) c.eq[sl] = sl === 'l' || sl === 'r' || (lv === 1 && /[hgb]/.test(sl)) ? null : { id: slotId(cls, sl, t), plus: 0 };
@@ -125,7 +125,7 @@ function freshCmd(name, cls, lv) {      // 능력 포인트는 나눠 두지 않
 }
 function freshSave(name, cls) {
   return {
-    v: 5, savedAt: Date.now(), play: 0, gold: 120, inv: { hp1: 5, mp1: 2 }, gear: [], cmd: [Object.assign(freshCmd(name, cls, 1), { who: 'hero' })], active: 0, story: {},
+    v: 6, savedAt: Date.now(), play: 0, gold: 120, inv: { hp1: 5, mp1: 2 }, gear: [], cmd: [Object.assign(freshCmd(name, cls, 1), { who: 'hero' })], active: 0, story: {},
     pets: [], petActive: -1, egg: null, eggs: {}, q: { i: 0, n: 0 }, flags: {}, seen: { town: 1 }, kills: 0, map: 'town', x: 15, y: 13,
     opt: { sfx: true, bgm: true, shake: true, flash: true, fast: false }, tips: {}
   };

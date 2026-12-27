@@ -91,8 +91,8 @@ function hudRebuild() {
   });
   const slots = skSlots(c), know = skLoad(c).length, two = know > 4, hud = $('hud'); HUD.two = two; hud.classList.toggle('two', two);
   const icon = (o, key, make) => { if (o.key !== key) { o.key = key; o.ic.replaceChildren(make()); } };
-  icon(HUD.basic, 'b' + c.cls, () => skIcon(basicSk(c), 28)); HUD.basic.name.textContent = '평타'; HUD.basic.cost.textContent = ATK_COST; HUD.basic.lv.textContent = '';
-  HUD.basic.el.classList.toggle('q', my && B.mode !== 'skill'); HUD.basic.el.setAttribute('aria-label', '평타 · 틱 ' + ATK_COST);
+  icon(HUD.basic, 'b' + c.cls, () => skIcon(basicSk(c), 28)); HUD.basic.name.textContent = '평타'; HUD.basic.cost.textContent = atkCost(u); HUD.basic.lv.textContent = '';
+  HUD.basic.el.classList.toggle('q', my && B.mode !== 'skill'); HUD.basic.el.setAttribute('aria-label', '평타 · 틱 ' + atkCost(u));
   for (let i = 0; i < SK_SLOT; i++) {
     const k = HUD.sk[i], sk = slots[i], open = i < know, cd = sk && open && u && u.cd ? u.cd[sk.id] : 0; k.el.hidden = i >= (two ? SK_SLOT : 4);
     if (!sk) { icon(k, '', () => h('span')); k.name.textContent = ''; k.cost.textContent = ''; k.lv.textContent = ''; k.el.classList.add('lock'); k.el.classList.remove('ready', 'q'); k.fill.style.width = '0%'; k.el.setAttribute('aria-label', '빈 칸'); continue; }
@@ -138,7 +138,7 @@ function hudUpdate(dt) {
     setW(el, 'pm' + i, un ? clamp(un.hp / un.maxHp, 0, 1) : (B.on ? 0 : clamp(s.cmd[i].hp / (HUD.mh[i] || 1), 0, 1)));
   }
   const my = B.on && B.phase === 'player' && !W.auto, L = skLoad(u.c);
-  { const ok = my && !u.done && u.tick >= ATK_COST; if (HUD.last.skb !== ok) { HUD.last.skb = ok; HUD.basic.el.classList.toggle('ready', ok); } setW(HUD.basic.fill, 'skfb', clamp(tk / ATK_COST, 0, 1)); }
+  { const ok = my && !u.done && u.tick >= atkCost(u); if (HUD.last.skb !== ok) { HUD.last.skb = ok; HUD.basic.el.classList.toggle('ready', ok); } setW(HUD.basic.fill, 'skfb', clamp(tk / atkCost(u), 0, 1)); }
   for (let i = 0; i < L.length; i++) {
     const k = HUD.sk[i], sk = L[i];
     const ok = my && !u.done && canCast(u, sk);
@@ -281,6 +281,7 @@ function basicSk(c) { const cl = CLASSES[c.cls]; return { id: 'basic_' + c.cls, 
 function tabTree(M) {
   const s = G.s; if (UI.sel >= s.cmd.length) UI.sel = 0; const i = UI.sel, c = s.cmd[i], cl = CLASSES[c.cls], L = skLoad(c), pts = skPts(c), frag = h('div', null, cmdChips(M));
   frag.append(h('div', { class: 'tree-top' }, h('div', null, h('b', null, cl.name + ' 스킬 트리'), h('div', { class: 'small muted' }, '배운 스킬 ' + skAll(c).filter(b => skLv(c, b)).length + '/' + skAll(c).length)), h('div', null, h('span', { class: 'small muted' }, '스킬 포인트 '), h('span', { class: pts ? 'pts' : 'muted', id: 'tree-pts' }, String(pts)))));
+  frag.append(h('button', { class: 'btn web-go' + (webLeft(c) ? ' gold' : ''), id: 'btn-web', onclick: () => webWin(i) }, h('b', null, '별자리판'), h('small', null, '별 ' + webMap().L.length.toLocaleString() + '개로 이어진 큰 트리 · 켠 별 ' + c.web.length), h('span', { class: webLeft(c) ? 'pts' : 'muted' }, webLeft(c) ? webLeft(c) + '점 남음' : '')));
   frag.append(h('p', { class: 'small muted' }, '레벨이 오를 때마다 스킬 포인트를 1점 받습니다. 스킬을 누르면 설명을 보고 올릴 수 있습니다. 전투에는 아홉까지 들고 나갑니다.'));
   frag.append(h('div', { class: 'sk-strip nine' }, Array.from({ length: SK_SLOT }, (_, k) => h('button', { class: 'slot', 'aria-label': (k + 1) + '번 칸 ' + (L[k] ? L[k].name : '비어 있음'), onclick: () => { if (L[k]) skDetail(i, L[k].base, M); } }, L[k] ? skIcon(L[k], 34) : null, h('small', null, k + 1)))));
   frag.append(h('div', { class: 'm-foot', style: 'justify-content:flex-start;margin:6px 0 4px' }, h('button', { class: 'btn sm', disabled: !skCan(c), onclick: () => { const n = skAuto(c); uiLog(c.name + ': 스킬 포인트 ' + n + '점을 추천대로 썼습니다.', 'good'); afterCmdChange(M); } }, '남은 것 추천대로'), c.sk ? h('button', { class: 'btn sm', disabled: B.on, onclick: () => { delete c.sk; afterCmdChange(M); } }, '장착을 추천대로') : null));
@@ -525,7 +526,7 @@ function growCheck() {      // 손이 빈 순간마다: 레벨이 찬 지휘관�
   const i = G.s.cmd.findIndex(c => c.tier < tierForLv(c.lv)); if (i >= 0) doTierUp(i); return i >= 0;
 }
 function changeClass(i, cls) {      // 전직: 레벨과 단은 그대로, 능력 포인트는 돌려받고 장비는 같은 급의 새 직업 것으로
-  const s = G.s, c = s.cmd[i], old = c.cls; c.cls = cls; c.st = Object.assign({}, CLASSES[cls].base); c.sp = (c.lv - 1) * 3; c.ai = 0; c.auto = false; delete c.sk; delete c.sl; delete c.alt;
+  const s = G.s, c = s.cmd[i], old = c.cls; c.cls = cls; c.st = Object.assign({}, CLASSES[cls].base); c.sp = (c.lv - 1) * 3; c.ai = 0; c.auto = false; c.web = []; delete c.sk; delete c.sl; delete c.alt;
   for (const sl of SLOTS) c.eq[sl] = reclassGear(c.eq[sl], cls) || null;
   const st = calcStats(c); c.hp = st.maxHp; c.mp = st.maxMp; const u = W.units.find(v => v.kind === 'cmd' && v.ci === i && !v.dead); if (u) { applyCmdStats(u); u.hp = u.maxHp; u.mp = u.maxMp; }
   hudDirty(); G.dirty = true; saveGame(); evoStart(c, c.tier, false, old);

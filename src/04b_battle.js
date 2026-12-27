@@ -36,7 +36,7 @@ function battleStart(sym, o) {
   B.focus = o.scn ? { x: lead.x + .5, y: lead.y - 2 } : null;
   const inR = u => u.x >= rect.x0 && u.x <= rect.x1 && u.y >= rect.y0 && u.y <= rect.y1;
   for (const u of W.units) {
-    if (u.kind !== 'mon' || u.dead) continue;
+    u.lasted = 0; if (u.kind !== 'mon' || u.dead) continue;
     u.off = !(o.scn || u === sym || inR(u)); u.done = false; u.started = false; u.casted = false; u.ai.state = 'idle'; u.buffs = {}; u.ai.cds = {};
     if (u.off && u.mv) { u.mv = null; u.fx = u.x; u.fy = u.y; }
   }
@@ -78,7 +78,7 @@ function turnStart(u) {
   let tick = u.maxTick;
   if (u.d && u.d.boss && !u.enraged && u.hp < u.maxHp * 0.3) { u.enraged = true; floatText(u.x, u.y - 2.4, '격노!', 'crit', 0, { pop: 1 }); fx('ring', u.x, u.y, { dur: .5, r: 2, col: '#ff5a5a' }); sfx('boss'); }
   if (u.enraged) tick += 30;
-  tick += bSum(b, 'tick'); const rg = u.c && u.hp > 0 && u.hp < u.maxHp ? skPas(u.c, 'regen') : 0; if (rg) healUnit(u, u.maxHp * rg / 100);      // 가속·전투 명령, 생명의 근원
+  tick += bSum(b, 'tick'); const rg = u.c && u.hp > 0 && u.hp < u.maxHp ? skPas(u.c, 'regen') + wv(u, 'regen') : 0; if (rg) healUnit(u, u.maxHp * rg / 100); if (u.c && u.hp > 0) u.mp = Math.min(u.maxMp, u.mp + u.maxMp * wv(u, 'mreg') / 100);      // 가속·전투 명령, 생명의 근원
   if (b.stun || b.freeze) { tick = 0; u.done = true; floatText(u.x, u.y - 1.2, b.freeze ? '빙결' : '기절', 'dis', 0); }
   if (u.tickLoss) { tick = Math.max(0, tick - u.tickLoss); u.tickLoss = 0; }
   u.tick = u.t0 = tick;
@@ -187,8 +187,8 @@ function bRefresh() {      // 고른 지휘관이 갈 수 있는 칸과 칠 수 
   if (u && !u.dead && B.phase === 'player' && u.side === 'ally' && !u.done) {
     const mc = moveCost(u); B.reach = bfs(u, Math.floor(u.tick / mc), B.rect, 'ally');
     const hl = { now: [], move: [] };
-    if (u.tick >= ATK_COST) {
-      const R2 = bfs(u, Math.floor((u.tick - ATK_COST) / mc), B.rect, 'ally');
+    if (u.tick >= atkCost(u)) {
+      const R2 = bfs(u, Math.floor((u.tick - atkCost(u)) / mc), B.rect, 'ally');
       for (const e of foes()) {
         if (cheb(u.x, u.y, e.x, e.y) <= u.range) hl.now.push(e);
         else if (R2.list.some(i => cheb(i % R2.w, (i / R2.w) | 0, e.x, e.y) <= u.range)) hl.move.push(e);
@@ -228,14 +228,14 @@ function bCast(u, sk, t) {
   B.undo = null; castSkill(u, sk, t); bCancel(); B.reach = null; B.hl = null; B.dirty = true;
 }
 function bAttackFlow(u, t) {      // 적을 누르면: 닿으면 바로 치고, 안 닿으면 칠 수 있는 자리까지 걸어가서 친다
-  if (u.tick < ATK_COST) { uiDeny('틱이 모자랍니다 (공격은 ' + ATK_COST + ')'); return; }
+  if (u.tick < atkCost(u)) { uiDeny('틱이 모자랍니다 (공격은 ' + atkCost(u) + ')'); return; }
   if (cheb(u.x, u.y, t.x, t.y) <= u.range) { bAttack(u, t); return; }
-  const mc = moveCost(u), R = bfs(u, Math.floor((u.tick - ATK_COST) / mc), B.rect, 'ally');
+  const mc = moveCost(u), R = bfs(u, Math.floor((u.tick - atkCost(u)) / mc), B.rect, 'ally');
   let best = -1, bs = 1e9;
   for (const i of R.list) { const x = i % R.w, y = (i / R.w) | 0, d = cheb(x, y, t.x, t.y); if (d > u.range || !R.d[i]) continue; const sc = R.d[i] * 10 - (u.range > 1 ? d * 3 : 0) + (W.danger[i] ? 40 : 0); if (sc < bs) { bs = sc; best = i; } }
   if (best < 0) { uiDeny('닿지 않습니다'); B.threat = threatOf(t); return; }
   bMove(u, best % R.w, (best / R.w) | 0, R); sfx('step');
-  B.q.push(() => { if (!u.dead && !t.dead && cheb(u.x, u.y, t.x, t.y) <= u.range && u.tick >= ATK_COST) bAttack(u, t); });
+  B.q.push(() => { if (!u.dead && !t.dead && cheb(u.x, u.y, t.x, t.y) <= u.range && u.tick >= atkCost(u)) bAttack(u, t); });
 }
 function threatOf(m) {      // 그 적이 다음 차례에 닿을 수 있는 칸(붉게 보여 준다)
   const mc = moveCost(m), R = bfs(m, Math.floor(Math.max(0, m.maxTick - m.ac) / mc), B.rect, 'enemy'), seen = {}, out = [];
@@ -291,7 +291,7 @@ function bBasic() {      // 평타 단추: 스킬 고르기를 거두고, 닿는
   if (!B.on || B.phase !== 'player' || W.auto || battleBusy() || B.q.length) return;
   const u = B.sel; if (!u || u.dead || u.done) { uiDeny('먼저 지휘관을 고르세요'); return; }
   const was = B.mode; bCancel(); if (B.dirty || !B.hl) bRefresh(); if (was === 'skill') { sfx('ui'); return; }
-  if (u.tick < ATK_COST) { uiDeny('틱이 모자랍니다 (공격은 ' + ATK_COST + ')'); return; }
+  if (u.tick < atkCost(u)) { uiDeny('틱이 모자랍니다 (공격은 ' + atkCost(u) + ')'); return; }
   const hl = B.hl || { now: [], move: [] }, L = hl.now.length ? hl.now : hl.move, t = W.target && L.includes(W.target) ? W.target : L.slice().sort((a, b) => a.hp - b.hp)[0];
   if (t) { setTarget(t); bAttackFlow(u, t); } else uiDeny('칠 수 있는 적이 없습니다');
 }
@@ -309,14 +309,14 @@ function bMoveKey(dx, dy) {      // 방향키: 고른 지휘관을 한 칸
   if (inMap(x, y) && B.reach.d[y * B.reach.w + x] === 1 && !o) { const keep = B.undo && B.undo.u === u ? B.undo : null; bMove(u, x, y, B.reach); if (keep) B.undo = keep; sfx('step'); }
 }
 function canHit(u) {      // 남은 틱으로 걸어가서라도 칠 수 있는 적이 있나
-  const mc = moveCost(u), es = foes(), ways = [{ cost: ATK_COST, range: u.range }];
+  const mc = moveCost(u), es = foes(), ways = [{ cost: atkCost(u), range: u.range }];
   for (const sk of skLoad(u.c)) if (sk.mult && canCast(u, sk)) ways.push({ cost: skCost(u, sk), range: sk.range });
   return ways.some(k => { if (u.tick < k.cost) return false; const R = bfs(u, Math.floor((u.tick - k.cost) / mc), B.rect, 'ally'); return es.some(e => cheb(u.x, u.y, e.x, e.y) <= k.range || R.list.some(i => cheb(i % R.w, (i / R.w) | 0, e.x, e.y) <= k.range)); });
 }
 function autoEndTime(as) {      // 0 = 아직 할 일이 남았다. 되돌리거나 버프를 쓸 여지가 있으면 길게 기다린다
   if (!as.every(u => u.done || (u.tick < u.t0 && !canHit(u)))) return 0;
   const rest = as.filter(u => !u.done);
-  if (B.undo || rest.some(u => u.tick >= ATK_COST || skLoad(u.c).some(sk => !sk.mult && canCast(u, sk)))) return 4;
+  if (B.undo || rest.some(u => u.tick >= atkCost(u) || skLoad(u.c).some(sk => !sk.mult && canCast(u, sk)))) return 4;
   return rest.length ? 1.5 : 0.01;
 }
 function playerSettle(dt) {      // 연출이 끝나고 손이 빈 순간마다: 다 쓴 지휘관을 정리하고, 모두 할 일이 끝났으면 잠깐 뒤 턴을 넘긴다
@@ -412,7 +412,7 @@ function buffNow(u, sk, es, as) {      // 피해를 주지 않는 스킬을 지�
 }
 const AUTO_PCT = [10, 20, 30, 40, 50], autoPct = c => AUTO_PCT.includes(c.ar) ? c.ar : (CLASSES[c.cls].dtype === 'phys' ? 20 : 50);      // 자동 전투에서 스킬을 섞는 비율. 무기를 드는 직업은 평타가 기본이라 낮게 시작한다
 function bestCast(u, es, any) {      // any: 비율에 따라 스킬을 쓸 차례. 평타보다 조금 못해도 쓴다
-  let best = null, be = CLASSES[u.c.cls].bm / ATK_COST * (any ? .55 : 1.15); const as = allies();
+  let best = null, be = CLASSES[u.c.cls].bm / atkCost(u) * (any ? .55 : 1.15); const as = allies();
   for (const sk of skLoad(u.c)) {
     if (!canCast(u, sk)) continue;
     if (!sk.mult) { if (buffNow(u, sk, es, as)) return { sk, t: null }; continue; }
@@ -439,11 +439,11 @@ function allyAct(u) {
   if (u.due == null) u.due = 50 + ri(0, 40);
   if (u.due >= 100) { const cast = bestCast(u, es, true); if (cast) { u.due -= 100; castSkill(u, cast.sk, cast.t); return true; } }
   const pickT = (x, y) => { let best = null, bs = 1e9; for (const e of es) { const dd = cheb(x, y, e.x, e.y); if (e.dead || dd > u.range) continue; const sc = e.hp / e.maxHp * 3 - (affinity(u, e, u.dtype) > 1 ? 1.5 : 0) + (affinity(u, e, u.dtype) < 1 ? 1 : 0) + dd * .05; if (sc < bs) { bs = sc; best = e; } } return best; };
-  if (u.tick >= ATK_COST) { const t = pickT(u.x, u.y); if (t) { u.due = Math.min(200, u.due + 100 * autoPct(u.c) / (100 - autoPct(u.c))); basicAttack(u, t); return true; } }
+  if (u.tick >= atkCost(u)) { const t = pickT(u.x, u.y); if (t) { u.due = Math.min(200, u.due + 100 * autoPct(u.c) / (100 - autoPct(u.c))); basicAttack(u, t); return true; } }
   if (u.moved || u.tick < mc) return false;
-  if (u.c.cls === 'priest' && u.tick < ATK_COST + mc) return false;
-  if (u.tick >= ATK_COST + mc) {
-    const R = bfs(u, Math.floor((u.tick - ATK_COST) / mc), B.rect, 'ally'); let best = -1, bs = 1e9;
+  if (u.c.cls === 'priest' && u.tick < atkCost(u) + mc) return false;
+  if (u.tick >= atkCost(u) + mc) {
+    const R = bfs(u, Math.floor((u.tick - atkCost(u)) / mc), B.rect, 'ally'); let best = -1, bs = 1e9;
     for (const i of R.list) {
       if (!R.d[i]) continue; const x = i % R.w, y = (i / R.w) | 0; let ok = false, far = 0, adj = 0;
       for (const e of es) { const dd = cheb(x, y, e.x, e.y); if (dd <= u.range) { ok = true; far = Math.max(far, dd); } if (dd <= 1) adj++; }

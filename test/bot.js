@@ -3,16 +3,16 @@ const { open } = require('./lib');
 const CLS = process.argv[2] || 'inf', MAXT = +(process.argv[3] || 30000), REAL = +(process.argv[4] || 240);
 (async () => {
   const T = await open(), { page } = T;
-  await page.evaluate(([cls, rate]) => {
+  await page.evaluate(([cls, rate, noWeb]) => {
     G.s = freshSave('봇', cls); G.s.tips = { battle: 1, srpg: 1, auto: 1 }; W.units = []; startGame(false);
     while (UI.stack.length) closeModal();
     storyJoin('girl'); questEvent('talk', 'chief');
-    const RATE = +(rate); if (RATE) setInterval(() => G.s && G.s.cmd.forEach(c => { c.ar = RATE; }), 50);
+    window.noWeb = noWeb; const RATE = +(rate); if (RATE) setInterval(() => G.s && G.s.cmd.forEach(c => { c.ar = RATE; }), 50);
     window.BOT = { drops: 0, bought: 0, t: 0, defeats: 0, log: [], lastLv: 1, scnTries: {}, lvTime: {}, lvBattle: {}, turns: 0, bt: 0, spent: 0, pots: 0, lvGold: {} };
     const F = () => G.s.flags;
     const zoneFor = lv => (lv < 12 || !F().s0) ? 'meadow' : (lv < 31 || !F().s1) ? 'forest' : (lv < 51 || !F().s2) ? 'mine' : (lv < 69 || !F().s3) ? 'marsh' : (lv < 89 || !F().s4) ? 'citadel' : 'abyss';
     const potFor = lv => lv < 14 ? 'hp1' : lv < 40 ? 'hp2' : 'hp3';
-    window.botGrow = () => { G.s.cmd.forEach((c, i) => { autoAlloc(c); skAuto(c); while (c.tier < tierForLv(c.lv) && !B.on) { doTierUp(i); if (EVO.on) evoEnd(); } }); };
+    window.botGrow = () => { G.s.cmd.forEach((c, i) => { autoAlloc(c); skAuto(c); if (!window.noWeb) webAuto(c); while (c.tier < tierForLv(c.lv) && !B.on) { doTierUp(i); if (EVO.on) evoEnd(); } }); };
     window.botTown = () => {
       const s = G.s; W.units.forEach(syncCmd); if (W.map.id !== 'town') enterMap('town');
       const cost = s.gold < 100 ? 0 : Math.min(s.cmd.reduce((a, c) => a + c.lv, 0) * 4, s.gold); s.gold -= cost;

@@ -117,7 +117,7 @@ function mkUnit(o) {
 function applyCmdStats(u) {
   const c = u.c, st = calcStats(c), cl = CLASSES[c.cls];
   u.maxHp = st.maxHp; u.maxMp = st.maxMp; u.atk = st.atk; u.matk = st.matk; u.def = st.def; u.mdef = st.mdef; u.crit = st.crit; u.maxTick = st.maxTick;
-  u.range = cl.range + (u.buffs.snipe ? 2 : 0); u.arm = cl.arm; u.dtype = cl.dtype; u.mvc = cl.mv; u.ac = ATK_COST; u.name = c.name; u.lv = c.lv; u.spr = cmdSprite(c.cls, c.tier, c.who); artFetch(artName(c.cls, c.tier + 1, c.who));      // 다음 단 그림은 전직 연출 전에 미리 받아 둔다
+  u.range = Math.max(1, cl.range + (u.buffs.snipe ? 2 : 0) + wv(u, 'rng')); u.arm = cl.arm; u.dtype = cl.dtype; u.mvc = Math.max(3, cl.mv * clamp(1 - wv(u, 'mv') / 100, .35, 2)); u.ac = atkCost(u); u.name = c.name; u.lv = c.lv; u.spr = cmdSprite(c.cls, c.tier, c.who); artFetch(artName(c.cls, c.tier + 1, c.who));      // 다음 단 그림은 전직 연출 전에 미리 받아 둔다
  
   if (W.pet && W.pet.p.kind === 'pebble' && u === W.ctrl) u.def *= 1 + 0.1 * petStage(W.pet.p) + 0.004 * W.pet.p.lv;
   if (u.hp > u.maxHp) u.hp = u.maxHp; if (u.mp > u.maxMp) u.mp = u.maxMp;
@@ -259,36 +259,54 @@ function bMul(b, k) { let m = 1; for (const n in b) if (ST[n] && ST[n][k]) m *= 
 function bSum(b, k) { let m = 0; for (const n in b) if (ST[n] && ST[n][k]) m += ST[n][k]; return m; }
 function hit(src, dst, o) {
   if (!dst || dst.dead) return 0;
-  const type = o.type || 'phys', phys = type === 'phys', arms = phys || o.asM, sb = src.buffs || {}, db = dst.buffs, boss = dst.d && dst.d.boss;      // arms: 무기의 힘으로 때린다(마법화살은 막을 때만 마법)
-  if (chance((db.evade ? .4 : 0) + bSum(db, 'eva') + (sb.blind ? .3 : 0) + (!phys && dst.c ? skPas(dst.c, 'meva') / 100 : 0))) { floatText(dst.x, dst.y - .9, '빗나감', 'dis', 0); return 0; }
+  const type = o.type || 'phys', phys = type === 'phys', arms = phys || o.asM, sb = src.buffs || {}, db = dst.buffs, boss = dst.d && dst.d.boss, S = webOf(src), D = webOf(dst);      // arms: 무기의 힘으로 때린다(마법화살은 막을 때만 마법)
+  if (chance((db.evade ? .4 : 0) + bSum(db, 'eva') + (sb.blind ? .3 : 0) + (!phys && dst.c ? skPas(dst.c, 'meva') / 100 : 0) + (D.eva || 0) / 100)) { floatText(dst.x, dst.y - .9, '빗나감', 'dis', 0); return 0; }
   let a = (arms ? src.atk : src.matk) * (sb.bless ? 1.2 : 1) * (sb.awake ? 1.25 : 1) * (sb.rage ? 1.4 : 1) * bMul(sb, arms ? 'atk' : 'matk');
   if (arms) a *= (sb.weak ? (src.d && src.d.boss ? .75 : .5) : 1) * (sb.thunder ? 1.2 : 1) * (1 + .12 * (src.chg || 0));
   const d = (phys ? dst.def : dst.mdef) * (db.bless ? 1.2 : 1) * (db.awake ? 1.15 : 1) * bMul(db, phys ? 'def' : 'mdef') * (1 - (o.pen || 0));
-  const base = a * (o.mult || 1) * (0.92 + Math.random() * 0.16);
-  let dmg = Math.max(base * 0.15, base - d * 0.6);
+  const base = a * (src.kind === 'cmd' ? 1 + webAura('aAtk') / 100 : 1) * (o.mult || 1) * (0.92 + Math.random() * 0.16);
+  let dmg = Math.max(base * 0.15, base - d * (dst.kind === 'cmd' ? 1 + webAura('aDef') / 100 : 1) * 0.6);
   const aff = affinity(src, dst, type); dmg *= aff;
-  const fl = B.on && dst.kind === 'mon' && src.kind === 'cmd' && flanked(dst, src); if (fl) dmg *= 1.15;
-  let crit = false; if (sb.sure || Math.random() < (src.crit || 0) + (sb.focus ? .25 : 0) + (sb.snipe ? .2 : 0) + (sb.awake ? .1 : 0) + bSum(sb, 'crit') + (o.crit || 0)) { dmg *= 1.6; crit = true; delete sb.sure; }
+  const fl = B.on && dst.kind === 'mon' && src.kind === 'cmd' && flanked(dst, src); if (fl) dmg *= 1.15; if (S !== W0) dmg *= webDmg(src, dst, o, S, fl);
+  let crit = false; if (!S.noCrit && (sb.sure || Math.random() < (src.crit || 0) + (sb.focus ? .25 : 0) + (sb.snipe ? .2 : 0) + (sb.awake ? .1 : 0) + bSum(sb, 'crit') + (o.crit || 0))) { dmg *= 1.6 + (S.cd || 0) / 100; crit = true; delete sb.sure; }
   if (sb.bless && dst.undead) dmg *= 1.3;
   if (phys ? db.sunder : db.msunder) dmg *= boss ? 1.15 : 1.3;
   if (db.rage) dmg *= 1.25; if (db.guard) dmg *= 0.55; if (db.clone) dmg *= .65; if (db.mguard && !phys) dmg *= .5;
   dmg *= bMul(db, 'take') * (phys ? 1 : bMul(db, 'takeM'));
   if (db.mana && phys) { dmg *= .5; const m = Math.min(dst.mp, dmg * .3); dst.mp -= m; dmg -= m; }
-  dmg = Math.max(1, Math.round(dmg));
+  if (D !== W0) { dmg *= Math.max(.3, 1 - (D.take || 0) / 100) * (phys ? 1 : Math.max(.3, 1 - (D.takeM || 0) / 100)); if (D.mind) { const m = Math.min(dst.mp, dmg * Math.min(.6, D.mind / 100)); dst.mp -= m; dmg -= m; } }
+  dmg = Math.max(1, Math.round(dmg)); if (D.last && !dst.lasted && dmg >= dst.hp) { dst.lasted = 1; dmg = Math.max(0, dst.hp - 1); floatText(dst.x, dst.y - 1.5, '버텼다!', 'adv', 0); }
   dst.hp -= dmg;
   feelHit(src, dst, { dmg, crit, kill: dst.hp <= 0, heavy: !!o.heavy || (o.mult || 1) >= 1.8, type, aff });
   if (fl && !dst._fl) { dst._fl = 1; floatText(dst.x, dst.y - 1.5, '포위!', 'adv', 0); }
   if (dst.sleep) wakePack(dst);
+  if (S !== W0) webHit(src, dst, o, S, dmg);
   if (dst.hp <= 0) { kill(dst, src); return dmg; }
-  if (o.st) for (const k in o.st) if (!o.p || chance(o.p)) afflict(dst, k, o.st[k], dmg);
+  const sore = dmg * (1 + (S.dot || 0) / 100); if (o.st) for (const k in o.st) if (!o.p || chance(o.p)) afflict(dst, k, o.st[k], sore);
+  if (S !== W0) for (const k in WEB_ILL) if (S[k] && chance(S[k] / 100) && !dst.dead) afflict(dst, WEB_ILL[k], k === 'stunC' ? 1 : 2, sore);
+  if (D.thorn && src.kind === 'mon' && !src.dead) { const n = Math.max(1, Math.round(dmg * D.thorn / 100)); src.hp -= n; floatText(src.x, src.y - .7, String(n), 'dmg', 0); if (src.hp <= 0) kill(src, dst); }
   if (sb.thunder && phys && !o.echo && chance(.3)) afflict(dst, 'shock', 1);
   if (src.kind === 'mon' && !o.kind && cheb(src.x, src.y, dst.x, dst.y) <= 1) for (const n in db) if (ST[n].thorn && !src.dead) afflict(src, ST[n].thorn, 1, Math.max(dmg, dst.matk * .8));      // 얼음갑옷·불의갑옷
   if (sb.clone && !o.echo) addTimer(.12, () => hit(src, dst, { mult: (o.mult || 1) * .35, type, echo: 1 }));      // 분신의 추가타
-  if (db.counter && src.kind === 'mon' && !o.kind && !dst.act && cheb(src.x, src.y, dst.x, dst.y) <= dst.range) {      // 되받아치기 (화살은 되받지 못한다)
+  if ((db.counter || (D.counter && chance(D.counter / 100))) && !src.dead && src.kind === 'mon' && !o.kind && !dst.act && cheb(src.x, src.y, dst.x, dst.y) <= dst.range) {      // 되받아치기 (화살은 되받지 못한다)
     faceTo(dst, src); dst.act = { t: 0, dur: .36, hitAt: .14, hit: false, tx: src.x, ty: src.y, lunge: true, fn: () => { if (src.dead) return; fxSlash(src.x, src.y, dst.face, true, '#ffb347'); floatText(dst.x, dst.y - 1.3, '반격!', 'adv', 0); hit(dst, src, { mult: 1, type: dst.dtype, echo: 1 }); } };
   }
   return dmg;
 }
+const WEB_ILL = { burnC: 'burn', bleedC: 'bleed', poisC: 'poison', slowC: 'slow', stunC: 'stun' };
+function webDmg(u, t, o, S, fl) {      // 별자리가 이 타격에 더하는 배율. 모두 더한 다음 한 번만 곱한다
+  let n = 0; const g = k => S[k] || 0, far = cheb(u.x, u.y, t.x, t.y), hp = u.hp / Math.max(1, u.maxHp);
+  if (o.sk) n += g('skill') + g(o.wide ? 'area' : 'one') + g(o.el); else if (!o.kind || !o.echo) n += g('basic');
+  if (fl) n += g('flank'); if (t.d && (t.d.boss || t.d.elite)) n += g('boss'); if (t.hp >= t.maxHp) n += g('first'); if (t.hp < t.maxHp * .35) n += g('exec'); if (hp < .5) n += g('low'); if (far >= 3) n += g('far'); if (far <= 1) n += g('near'); if (t.undead) n += g('und');
+  if (S.ill) for (const k in t.buffs) if (ST[k] && !ST[k].good) { n += g('ill'); break; }
+  if (S.lone && !allies().some(a => a !== u && !a.dead && cheb(a.x, a.y, u.x, u.y) <= 2)) n += g('lone'); if (S.fury) n += g('fury') * (1 - hp) * 100; if (S.full && hp >= 1) n += g('full'); return Math.max(.2, 1 + n / 100);
+}
+function webHit(u, t, o, S, dmg) {      // 때린 뒤의 덤: 흡혈, 겹치는 타격, 쓰러뜨렸을 때
+  if (S.leech && !u.dead && u.hp < u.maxHp) u.hp = Math.min(u.maxHp, u.hp + Math.min(u.maxHp * .06, dmg * S.leech / 100));
+  if (S.echo && o.sk && !o.echo && t.hp > 0 && chance(S.echo / 100)) addTimer(.14, () => hit(u, t, Object.assign({}, o, { echo: 1, st: null })));
+  if (t.hp <= 0 && t.kind === 'mon' && !u.dead) { if (S.ktick && B.on) { u.tick = Math.min(u.tick + S.ktick, u.maxTick + 40); floatText(u.x, u.y - 1.1, '틱 +' + S.ktick, 'adv', 0); } if (S.kheal) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * S.kheal / 100); if (S.kmp) u.mp = Math.min(u.maxMp, u.mp + u.maxMp * S.kmp / 100); hudDirty(); }
+}
+const healUp = u => 1 + wv(u, 'heal') / 100;      // 주는 회복량
 function healUnit(u, amt) {
   if (!u || u.dead) return; amt = Math.round(amt);
   u.hp = Math.min(u.maxHp, u.hp + amt); floatText(u.x, u.y - 0.7, '+' + amt, 'heal', null, { pop: 1 }); fx('heal', u.x, u.y, { dur: 0.6, u });
@@ -344,7 +362,7 @@ function onLevelUp(c, st0) {      // 회복은 없다: 늘어난 한도만큼만
   const u = W.units.find(x => x.kind === 'cmd' && x.c === c && !x.dead), st = calcStats(c);
   if (u) { applyCmdStats(u); u.hp += st.maxHp - st0.maxHp; u.mp += st.maxMp - st0.maxMp; fx('levelup', u.x, u.y, { dur: 1.0, u }); floatText(u.x, u.y - 1.3, 'LEVEL UP!', 'lv', 0, { pop: 1 }); }
   else if (c.hp > 0) { c.hp += st.maxHp - st0.maxHp; c.mp += st.maxMp - st0.maxMp; }
-  uiLog(c.name + ' 레벨 ' + c.lv + ' 달성!' + (c.sp ? ' 능력 포인트 ' + c.sp + '점' + (skPts(c) ? ', 스킬 포인트 ' + skPts(c) + '점' : '') + '이 남아 있습니다.' : ''), 'good'); sfx('level'); hudDirty();
+  uiLog(c.name + ' 레벨 ' + c.lv + ' 달성!' + (c.sp ? ' 능력 포인트 ' + c.sp + '점' + (skPts(c) ? ', 스킬 포인트 ' + skPts(c) + '점' : '') + (webLeft(c) > 0 ? ', 별 ' + webLeft(c) + '점' : '') + '이 남아 있습니다.' : ''), 'good'); sfx('level'); hudDirty();
   if (c.tier < tierForLv(c.lv) && B.on) uiLog(c.name + ', 전투가 끝나면 성장합니다!', 'gold');
   const s = G.s;
   if (c === s.cmd[0] && !s.hired && c.lv === HIRE_LV) uiLog('원하는 직업의 동료를 한 명 영입할 수 있습니다. 교관 한울에게 가 보세요.', 'gold');
@@ -362,7 +380,7 @@ function addGear(it, quiet) {
 }
 function dropLoot(m) {
   const s = G.s, d = m.d, lv = m.lv, el = !!d.elite;
-  const gold = Math.max(1, Math.round(m.gold * (0.7 + Math.random() * 0.6)));
+  const gold = Math.max(1, Math.round(m.gold * (0.7 + Math.random() * 0.6) * (1 + webAura('gold') / 100)));
   addGold(gold); floatText(m.x, m.y - 0.15, '+' + gold + 'G', 'gold', 0, { t: -0.32 });
   if (chance(el ? 1 : 0.13)) addItem(lv < 14 ? 'hp1' : (lv < 40 ? (chance(.6) ? 'hp2' : 'hp1') : (chance(.5) ? 'hp3' : 'hp2')), el ? 3 : 1);
   if (chance(el ? 0.7 : 0.06)) addItem(lv < 30 ? 'mp1' : 'mp2', el ? 2 : 1);
@@ -414,7 +432,7 @@ function projKind(u) { return u.dtype === 'magic' ? 'bolt' : (u.dtype === 'holy'
 function shoot(src, t, o) { W.proj.push({ x: src.fx + 0.5, y: src.fy + 0.35, t, src, o, kind: o.kind, speed: o.speed || 15, lx: t.x, ly: t.y, life: 0, ang: 0 }); }
 function faceTo(u, t) { if (t.x !== u.x) u.face = t.x > u.x ? 1 : -1; }
 function basicAttack(u, t) {
-  u.tick -= ATK_COST; faceTo(u, t);
+  u.tick -= atkCost(u); faceTo(u, t);
   const ranged = u.range > 2, cl = CLASSES[u.c.cls];
   u.act = {
     t: 0, dur: 0.4, hitAt: 0.2, hit: false, tx: t.x, ty: t.y, lunge: !ranged, fn: () => {
@@ -425,11 +443,12 @@ function basicAttack(u, t) {
   sfx(ranged ? (u.dtype === 'phys' ? 'shoot' : 'magic') : 'slash');
 }
 function skillAt(u, i) { return skLoad(u.c)[i] || null; }
-function skCost(u, sk) { return u.buffs.chain ? Math.round(sk.cost * .7) : sk.cost; }
-function skMp(u, sk) { return u.buffs.chain ? Math.round(sk.mp * 1.5) : sk.mp; }
-function canCast(u, sk) { return u.tick >= skCost(u, sk) && u.mp >= skMp(u, sk) && !(u.cd && u.cd[sk.id]); }
+function skCost(u, sk) { return Math.max(10, Math.round(sk.cost * (u.buffs.chain ? .7 : 1) * (1 - wv(u, 'cost') / 100))); }
+function skMp(u, sk) { return wv(u, 'hpCast') ? 0 : Math.max(0, Math.round(sk.mp * (u.buffs.chain ? 1.5 : 1) * (1 - wv(u, 'mpc') / 100))); }
+function skHp(u, sk) { return wv(u, 'hpCast') && sk.mp ? Math.round(u.maxHp * (.02 + Math.min(.06, sk.mp * .0012))) : 0; }      // 운명의 별: MP 대신 드는 HP
+function canCast(u, sk) { return u.tick >= skCost(u, sk) && u.mp >= skMp(u, sk) && u.hp > skHp(u, sk) && !(u.cd && u.cd[sk.id]); }
 function castSkill(u, sk, t) {
-  u.tick -= skCost(u, sk); u.mp -= skMp(u, sk); if (sk.cd) u.cd[sk.id] = sk.cd;
+  u.tick -= skCost(u, sk); u.mp -= skMp(u, sk); u.hp -= skHp(u, sk); if (sk.cd) u.cd[sk.id] = sk.cd;
   if (t) faceTo(u, t);
   const P = skillPower(u.c), big = sk.tier >= 9, long = /spin|double|flurry/.test(sk.mv);
   FEEL.cut = { t: 0, dur: big ? 0.95 : 0.55, name: sk.name, big, col: EL[sk.el][0], who: u.c.name, cls: u.c.cls, tier: u.c.tier };
@@ -448,7 +467,7 @@ function dashTo(u, x, y, dur) { fx('trail', u.x, u.y, { dur: 0.28, x2: x, y2: y 
 function foeAt(p) { const e = unitAt(p.x, p.y); return e && e.kind === 'mon' && !e.dead && !e.off ? e : null; }
 function skHitOpt(u, e, sk, P) {      // 이 적에게 들어갈 타격 하나
   let m = sk.mult * P; if (sk.desp) m *= 2 - clamp(u.hp / u.maxHp, 0, 1); if (sk.vsUndead && e.undead) m *= sk.vsUndead; if (sk.combo && e.buffs[sk.combo]) m *= 1.5;
-  return { mult: m, type: sk.asM ? 'magic' : u.dtype, asM: sk.asM, heavy: sk.heavy, st: sk.st, p: sk.p, pen: sk.pen, crit: sk.crit, sk: 1 };
+  return { mult: m, type: sk.asM ? 'magic' : u.dtype, asM: sk.asM, heavy: sk.heavy, st: sk.st, p: sk.p, pen: sk.pen, crit: sk.crit, sk: 1, el: sk.el, wide: sk.tgt === 'around' || !!sk.area || !!sk.line };
 }
 function skAfter(u, e, sk) {      // 맞힌 뒤의 덤: 틱 빼앗기 · 시전 끊기 · 밀어내기
   if (!e || e.dead) return;
@@ -468,7 +487,7 @@ function skillRun(u, t, P, sk) {      // 표(01b_skills)에 적힌 대로 움직
     if (sk.chg) { u.chg = Math.min(CHG_MAX, u.chg + sk.chg); floatText(u.x, u.y - 1.1, '기 ' + u.chg + '/' + CHG_MAX, 'adv', 0); }
     const who = sk.buff && sk.range ? allies().filter(a => cheb(a.x, a.y, u.x, u.y) <= sk.range) : [u];
     who.forEach(a => { if (sk.buff) addBuff(a, sk.buff, sk.n); if (sk.buff === 'snipe') applyCmdStats(a); });
-    if (sk.heal) healUnit(u, u.maxHp * sk.heal);
+    if (sk.heal) healUnit(u, u.maxHp * sk.heal * healUp(u));
     vxSelf(u, who, sk); hudDirty(); return;
   }
   if (sk.rush && cheb(u.x, u.y, t.x, t.y) > 1) {
@@ -517,8 +536,8 @@ const SKILL_FN = {
   },
   teleport(u, t, P, sk) { vxSelf(u, [u], sk); if (!freeTile(t.x, t.y)) return; freeOcc(u); place(u, t.x, t.y); vxSelf(u, [u], sk); sfx('swap'); },
   c_blink(u, t, P, sk) { SKILL_FN.teleport(u, t, P, sk); },
-  heal(u, t, P, sk) { const a = lowestAlly(u, 5) || u; vxSelf(u, [a], sk); healUnit(a, (20 + u.matk * 1.6) * P * sk.up); sfx('heal'); },
-  h_angel(u, t, P, sk) { const L = allies().filter(a => cheb(a.x, a.y, u.x, u.y) <= sk.range); vxSelf(u, L, sk); L.forEach(a => healUnit(a, (15 + u.matk * .95) * P * sk.up)); sfx('heal'); },
+  heal(u, t, P, sk) { const a = lowestAlly(u, 5) || u; vxSelf(u, [a], sk); healUnit(a, (20 + u.matk * 1.6) * P * sk.up * healUp(u)); sfx('heal'); },
+  h_angel(u, t, P, sk) { const L = allies().filter(a => cheb(a.x, a.y, u.x, u.y) <= sk.range); vxSelf(u, L, sk); L.forEach(a => healUnit(a, (15 + u.matk * .95) * P * sk.up * healUp(u))); sfx('heal'); },
   h_sacrifice(u, t, P, sk) {      // 바친 것의 절반만큼 다른 아군이 저마다 찬다
     const gave = Math.max(0, u.hp - 1) + u.mp, L = allies().filter(a => a !== u && cheb(a.x, a.y, u.x, u.y) <= sk.range); u.hp = 1; u.mp = 0; floatText(u.x, u.y - .8, '-' + Math.round(gave), 'hurt', 0); vxSelf(u, [u].concat(L), sk); L.forEach(a => healUnit(a, gave * .5 * sk.up)); sfx('heal'); hudDirty();
   },
@@ -527,7 +546,7 @@ const SKILL_FN = {
     vxSelf(u, allies().filter(a => cheb(a.x, a.y, u.x, u.y) <= 5), sk); allies().filter(a => cheb(a.x, a.y, u.x, u.y) <= 5).forEach(a => {
       const held = a.buffs.stun || a.buffs.freeze; for (const k in a.buffs) if (!ST[k].good) delete a.buffs[k];
       if (held) { a.tick = Math.round(a.maxTick * .7); a.done = false; }
-      healUnit(a, a.maxHp * .12 * sk.up);
+      healUnit(a, a.maxHp * .12 * sk.up * healUp(u));
     });
     sfx('heal'); hudDirty();
   },
@@ -541,7 +560,7 @@ const SKILL_FN = {
       c.hp = Math.round(calcStats(c).maxHp * 0.3); const a = cmdUnit(f.ci); a.tick = 0; a.done = true; place(a, p.x, p.y); W.units.push(a);
       fx('smite', p.x, p.y, { dur: 0.4 }); fx('levelup', p.x, p.y, { dur: 1, u: a }); floatText(p.x, p.y - 1.3, '부활!', 'lv', 0, { pop: 1 });
     }
-    vxSelf(u, allies(), sk); allies().forEach(a => healUnit(a, a.maxHp * Math.min(1, 0.6 * sk.up))); sfx('heal'); hudDirty();
+    vxSelf(u, allies(), sk); allies().forEach(a => healUnit(a, a.maxHp * Math.min(1, 0.6 * sk.up * healUp(u)))); sfx('heal'); hudDirty();
   }
 };
 
@@ -654,7 +673,7 @@ function useItem(id) {
   }
   const k = it.hp ? 'hp' : (it.mp ? 'mp' : null);
   if (k) {
-    const p = inB ? null : patient(k), max = p ? p.max : (k === 'hp' ? u.maxHp : u.maxMp), cur = p ? p.c[k] : u[k], v = Math.round(Math.max(it[k], it.pct * max));
+    const p = inB ? null : patient(k), max = p ? p.max : (k === 'hp' ? u.maxHp : u.maxMp), cur = p ? p.c[k] : u[k], v = Math.round(Math.max(it[k], it.pct * max) * (1 + (webSum(p ? p.c : u.c).pot || 0) / 100));
     if (cur >= max) { uiDeny(k === 'hp' ? '체력이 가득합니다' : '마력이 가득합니다'); return false; }
     if (p) {
       p.c[k] = Math.min(max, cur + v); const me = p.c === u.c; if (me) u[k] = p.c[k];

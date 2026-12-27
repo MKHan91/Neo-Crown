@@ -211,7 +211,8 @@ function migrate(s) {
   if ((s.v | 0) < 4 && s.q.i >= 4) s.q.i = s.q.i >= 15 ? 16 : s.q.i + 1;      // 퀘스트 둘(초원의 폭군, 밤을 먹는 자)이 사이에 끼었다
   if ((s.v | 0) < 4 && (s.seen.forest || s.flags.s1)) { s.flags.s0 = 1; s.story.pre_s0 = s.story.post_s0 = 1; }      // 이미 숲에 다니던 사람은 초원 보스에게 막히지 않게
   if ((s.v | 0) < 4 && s.cmd.length > 2 + s.cmd.filter(c => c.who === 'kai').length) s.hired = 1;
-  s.v = 5;
+  for (const c of s.cmd) { if (!Array.isArray(c.web)) c.web = []; webClean(c, s); }
+  s.v = 6;
   return s;
 }
 function serialize() {

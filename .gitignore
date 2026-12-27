@@ -4,3 +4,5 @@ build/art.js
 test/out/
 test/env.local.js
 gen
+build/ui.css
+__pycache__/

@@ -117,17 +117,19 @@ function reclassGear(it, cls) {      // 전직: 같은 등급·강화·희귀도
 function calcStats(c) {
   const cl = CLASSES[c.cls], tb = c.tier - 1, e = { str: 0, dex: 0, int: 0, vit: 0, atk: 0, matk: 0, def: 0, mdef: 0, hp: 0, mp: 0, crit: 0, tick: 0 }, st = {};
   for (const sl of SLOTS) if (c.eq[sl]) { const v = gearVals(c.eq[sl]); for (const k in v) e[k] += v[k]; }
-  for (const k of ['str', 'dex', 'int', 'vit']) st[k] = Math.round(c.st[k] + tb * (cl.main.includes(k) ? 2 : 1) + e[k]);      // 성장 한 번마다 모든 능력 +1, 직업 능력은 +2
-  const ps = k => 1 + skPas(c, k) / 100;      // 88·90레벨 패시브
+  const w = webSum(c), wp = k => 1 + (w[k] || 0) / 100;      // 별자리
+  for (const k of ['str', 'dex', 'int', 'vit']) st[k] = Math.round(c.st[k] + tb * (cl.main.includes(k) ? 2 : 1) + e[k] + (w[k] || 0));      // 성장 한 번마다 모든 능력 +1, 직업 능력은 +2
+  const ps = k => 1 + (skPas(c, k) + (w[k] || 0)) / 100;      // 88·90레벨 패시브
+  const atk = (e.atk + (cl.dexAtk ? st.dex * 1.3 + st.str * 0.4 : st.str * 1.4 + st.dex * 0.3)) * wp('atk'), matk = (e.matk + st.int * 1.6) * wp('matk'), def = (e.def + st.vit * 0.7 + st.str * 0.1) * Math.max(.2, ps('def'));
   return {
     st,
-    atk: e.atk + (cl.dexAtk ? st.dex * 1.3 + st.str * 0.4 : st.str * 1.4 + st.dex * 0.3),
-    matk: e.matk + st.int * 1.6,
-    def: (e.def + st.vit * 0.7 + st.str * 0.1) * ps('def'),
+    atk: atk + matk * (w.m2a || 0) / 100 + def * (w.d2a || 0) / 100,
+    matk: matk + atk * (w.a2m || 0) / 100,
+    def,
     mdef: (e.mdef + st.int * 0.5 + st.vit * 0.3) * ps('mdef'),
     maxHp: Math.round((cl.hpB + c.lv * cl.hpL + st.vit * 8 + e.hp) * ps('hp')),
     maxMp: Math.round((cl.mpB + c.lv * cl.mpL + st.int * 5 + e.mp) * ps('mp')),
-    crit: Math.min(0.5, 0.03 + st.dex * 0.0025 + e.crit),
-    maxTick: Math.round(100 + (c.tier >= 6 ? 10 : 0) + (c.tier >= 11 ? 10 : 0) + Math.min(20, Math.floor(st.dex / 12)) + Math.min(24, e.tick))      // 턴마다 받는 틱. 장비로는 24 까지
+    crit: w.noCrit ? 0 : Math.max(0, Math.min(0.5, 0.03 + st.dex * 0.0025 + e.crit) + (w.crit || 0) / 100),
+    maxTick: Math.round(100 + (c.tier >= 6 ? 10 : 0) + (c.tier >= 11 ? 10 : 0) + Math.min(20, Math.floor(st.dex / 12)) + Math.min(24, e.tick) + (w.tick || 0))      // 턴마다 받는 틱. 장비로는 24 까지
   };
 }

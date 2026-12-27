@@ -197,7 +197,7 @@ function isoMarks() {      // 칸 번호 → [채움, 테두리, 굵기, 예고 
   const M = new Map(), w = ISO.m.w, t = R.time, add = (x, y, f, s, lw, mark) => { const i = y * w + x; if (!M.has(i)) M.set(i, []); M.get(i).push([f, s, lw || .5, mark]); };
   const u = B.sel, Q = B.reach;
   if (B.threat && !B.threat.m.dead) for (const p of B.threat.tiles) add(p.x, p.y, 'rgba(255,70,70,.22)');
-  if (u && Q && B.mode !== 'skill' && B.phase === 'player' && !W.auto) { const mc = moveCost(u), pu = .5 + .5 * Math.sin(t * 4); for (const i of Q.list) { const d = Q.d[i]; if (!d) continue; const strong = u.tick - d * mc >= ATK_COST; add(i % w, (i / w) | 0, strong ? 'rgba(40,104,255,' + (.42 + .08 * pu).toFixed(2) + ')' : 'rgba(40,104,255,.2)', strong ? 'rgba(214,236,255,.9)' : 'rgba(200,226,255,.4)', .6); } }
+  if (u && Q && B.mode !== 'skill' && B.phase === 'player' && !W.auto) { const mc = moveCost(u), pu = .5 + .5 * Math.sin(t * 4); for (const i of Q.list) { const d = Q.d[i]; if (!d) continue; const strong = u.tick - d * mc >= atkCost(u); add(i % w, (i / w) | 0, strong ? 'rgba(40,104,255,' + (.42 + .08 * pu).toFixed(2) + ')' : 'rgba(40,104,255,.2)', strong ? 'rgba(214,236,255,.9)' : 'rgba(200,226,255,.4)', .6); } }
   if (B.mode === 'skill' && B.skTiles) { const self = B.sk.tgt !== 'enemy', pu = .5 + .5 * Math.sin(t * 6); for (const p of B.skTiles) add(p.x, p.y, self ? 'rgba(255,200,90,' + (.3 + .14 * pu).toFixed(2) + ')' : 'rgba(255,160,60,.2)', self ? 'rgba(255,230,160,.8)' : null); }
   for (const cs of W.casts) { const pu = .5 + .5 * Math.sin(t * 7); for (const p of cs.tiles) add(p.x, p.y, 'rgba(255,50,50,' + (.28 + .2 * pu).toFixed(2) + ')', 'rgba(255,120,120,.95)', .8, 5 + pu * 2); }
   return M;
