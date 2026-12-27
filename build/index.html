@@ -2732,10 +2732,14 @@ function bakeGroundSoft(m) {
   }
   // 벽: 윗면은 반 칸 올려 이어 붙이고, 아래가 트인 곳에만 앞면을 세운다
   if (m.wallKey) {
-    const key = m.wallKey, cw = WALLC[key], pw = picTile(g, 'c_' + m.def.theme);      // pw: 그림으로 된 벽(전투 땅의 절벽과 같은 돌)
+    const key = m.wallKey, cw = WALLC[key], pw = picTile(g, 'c_' + m.def.theme), pt = picTile(g, 'f_' + m.def.theme + (key === 'cwall' ? '-cave' : '-floor')); m.wallPic = !!(pw && pt);      // pw: 그림으로 된 벽(전투 땅의 절벽과 같은 돌)
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       if (T[y * w + x] !== T_WALL) continue;
-      const v = m.wallVar[y * w + x] || 0; if (pw) { const px = x * 16, py = y * 16, open = at(x, y + 1) !== T_WALL && at(x, y + 1) >= 0; g.fillStyle = pw; g.fillRect(px, py - 8, 16, 24); g.fillStyle = 'rgba(20,14,40,.5)'; g.fillRect(px, py - 8, 16, open ? 16 : 24); if (open) { g.fillStyle = 'rgba(255,240,215,.16)'; g.fillRect(px, py + 8, 16, .8); const q = g.createLinearGradient(0, py + 11, 0, py + 16); q.addColorStop(0, 'rgba(20,14,40,0)'); q.addColorStop(1, 'rgba(20,14,40,.45)'); g.fillStyle = q; g.fillRect(px, py + 11, 16, 5); } continue; }
+      const v = m.wallVar[y * w + x] || 0;
+      if (pw && pt) {      // 윗면은 바닥과 같은 돌을 밝게, 앞면은 절벽과 같은 돌
+        const px = x * 16, py = y * 16, open = at(x, y + 1) !== T_WALL && at(x, y + 1) >= 0; g.fillStyle = pt; g.fillRect(px, py - 8, 16, open ? 16 : 24); g.fillStyle = 'rgba(206,196,236,.27)'; g.fillRect(px, py - 8, 16, open ? 16 : 24); if (!open) continue;
+        g.fillStyle = pw; g.fillRect(px, py + 8, 16, 8); const q = g.createLinearGradient(0, py + 8, 0, py + 16); q.addColorStop(0, 'rgba(20,14,40,.12)'); q.addColorStop(1, 'rgba(20,14,40,.6)'); g.fillStyle = q; g.fillRect(px, py + 8, 16, 8); g.fillStyle = 'rgba(255,240,215,.3)'; g.fillRect(px, py + 7.6, 16, .8); continue;
+      }
       g.save(); g.translate(x * 16 + 8, y * 16 + 16); sWallTop(g, key, v % 2); if (at(x, y + 1) < 0) { g.fillStyle = cw[0]; g.fillRect(-8, -8, 16, 8); } else if (at(x, y + 1) !== T_WALL) sWallFront(g, key, v); g.restore();
     }
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {      // 윗면 가장자리 선
@@ -2748,7 +2752,7 @@ function bakeGroundSoft(m) {
   // 사물 그림자
   g.fillStyle = 'rgba(22,14,44,.2)';
   for (let y = 0; y < h; y++) for (const ob of m.objs[y]) {
-    const k = ob.k; if (k === m.wallKey || k === 'portal' || k === 'portalR' || k === 'bones' || k === 'mush' || k === 'reed') continue;
+    const k = ob.k; if (k === m.wallKey || (m.wallPic && at(ob.x, y + 1) === T_WALL) || k === 'portal' || k === 'portalR' || k === 'bones' || k === 'mush' || k === 'reed') continue;
     const rx = k.startsWith('house') ? 25 : (k.startsWith('tree') || k.startsWith('pine') ? 7 : (k === 'well' ? 8.5 : 5.6));
     sEll(g, ob.x * 16 + 8, y * 16 + 15.4, rx, rx * .32); g.fill();
   }
@@ -2782,14 +2786,14 @@ function picNpc(id, base) { return picWrap('n_' + id, base, a => artSprite(a, 'n
 /* 건물·사물: 한 번 구워 두고 쓴다 */
 const PIC_GLOW = { lamp: [0, -21, 9, '#ffd98a'], brazier: [0, -14, 11, '#ff9a4a'], portal: [0, -11, 15, '#7ad7ff'], portalR: [0, -11, 15, '#ff6a5a'], crystal: [0, -7, 10, '#8ad8ff'], crystalV: [0, -7, 10, '#c79aff'] };
 function picObj(k) {      // 그림이 왔으면 구운 것, 아니면 null
-  const a = picOf('o_' + k); if (!a) return null; const [x, y, w, h, ax, ay, px] = a.f.idle, G0 = PIC_GLOW[k], one = f => sprS(-ax / px - 1, -ay / px - 1, (w - ax) / px + 1, (h - ay) / px + 1, g => { g.imageSmoothingQuality = 'high'; if (G0 && f) { g.globalAlpha = .5 + .25 * f; sGlow(g, G0[0], G0[1], G0[2], G0[3], .5); g.globalAlpha = 1; } g.drawImage(a.im, x, y, w, h, -ax / px, -ay / px, w / px, h / px); if (G0 && f) { g.globalCompositeOperation = 'lighter'; sGlow(g, G0[0], G0[1], G0[2] * .6, G0[3], .1 * f); g.globalCompositeOperation = 'source-over'; } });
+  const a = picOf('o_' + k); if (!a) return null; const [x, y, w, h, ax, ay, px] = a.f.idle, G0 = PIC_GLOW[k], q = G0 || [0, 0, 0], one = f => sprS(Math.min(-ax / px, q[0] - q[2]) - 1, Math.min(-ay / px, q[1] - q[2]) - 1, Math.max((w - ax) / px, q[0] + q[2]) + 1, Math.max((h - ay) / px, G0 ? q[1] + q[2] : 0) + 1, g => { g.imageSmoothingQuality = 'high'; if (G0 && f) { g.globalAlpha = .5 + .25 * f; sGlow(g, G0[0], G0[1], G0[2], G0[3], .5); g.globalAlpha = 1; } g.drawImage(a.im, x, y, w, h, -ax / px, -ay / px, w / px, h / px); if (G0 && f) { g.globalCompositeOperation = 'lighter'; sGlow(g, G0[0], G0[1], G0[2] * .6, G0[3], .1 * f); g.globalCompositeOperation = 'source-over'; } });
   return /^(brazier|portalR?)$/.test(k) ? [0, 1, 2].map(one) : one(0);
 }
 function picStill(key) { const a = picOf(key); if (!a) return null; const [x, y, w, h, ax, ay, px] = a.f.idle; return sprS(-ax / px - .5, -ay / px - .5, (w - ax) / px + .5, (h - ay) / px + .5, g => { g.imageSmoothingQuality = 'high'; g.drawImage(a.im, x, y, w, h, -ax / px, -ay / px, w / px, h / px); }); }
 /* 바닥: 8×8칸을 덮는 그림을 되풀이해 깐다. 배율이 다른 두 곳(지도, 전투 땅)에서 함께 쓴다 */
 const PIC_FLOOR = { grass: 1, path: 1, water: 1, stone: 1, cave: 1, floor: 1, carpet: 1 };
 function picFloor(g, theme, kind) { return PIC_FLOOR[kind] ? picTile(g, 'f_' + theme + '-' + kind) : null; }
-function picTile(g, key) { const a = picOf(key); if (!a) return null; const p = g.createPattern(a.im, 'repeat'), k = a.u / a.im.width; p.setTransform(new DOMMatrix([k, 0, 0, k, 0, 0])); return p; }
+function picTile(g, key, ox, oy) { const a = picOf(key); if (!a) return null; const p = g.createPattern(a.im, 'repeat'), k = a.u / a.im.width; p.setTransform(new DOMMatrix([k, 0, 0, k, ox || 0, oy || 0])); return p; }
 function picFloors(theme) { return Object.keys(ART_META).filter(k => k.startsWith('f_' + theme + '-') || k === 'c_' + theme); }
 function picPreload(m) {      // 지역에 들어설 때 그곳에 나올 그림을 미리 받는다
   const L = new Set(picFloors(m.def.theme)); if (m.id === 'town') for (const k of ['n_kid', 'n_girl2', 'n_granpa', 'm_dog']) L.add(k); for (const row of m.objs) for (const o of row) L.add('o_' + o.k); for (const n of m.npcs) L.add(n.obj ? 'o_' + n.obj : 'n_' + n.id); for (const g of m.def.spawns || []) L.add('m_' + ((MON[g[0]] || {}).look || g[0])); L.forEach(artFetch);
@@ -5088,6 +5092,7 @@ function flatRender(m, c) {
     const objs = m.objs[y];
     for (let i = 0; i < objs.length; i++) {
       const ob = objs[i]; if (ob.x < x0 || ob.x > x1) continue;
+      if (ob.k === wk && m.wallPic) { const gy = Math.max(0, y * 16 - 8), gh = tileAt(m, ob.x, y + 1) === T_WALL ? 16 : 24; c.drawImage(m.groundS, ob.x * 16 * GS, gy * GS, 16 * GS, gh * GS, ob.x * 16, gy, 16, gh); continue; }      // 뒤에 선 것을 가리는 벽: 구워 둔 땅에서 그 자리를 그대로 덮는다
       let sp = O[ob.k === wk && tileAt(m, ob.x, y + 1) === T_WALL ? wk + 'T' : ob.k]; if (!sp) continue;
       if (sp.length) sp = ob.anim ? sp[at % sp.length] : sp[ob.v || 0];
       const X = ob.x * 16 + 8, Y = y * 16 + 16, sw = SWAY[ob.k];
@@ -5451,7 +5456,9 @@ function isoTile(g, x, y) {
   }
   g.save(); isoDia(g, x, y, z, -.35); g.clip();
   g.save(); g.transform(K, L, -K, L, top[0], top[1]);
-  if (wall) { g.fillStyle = shade(look.rock[2], 1.12); g.fillRect(-1, -1, 18, 18); for (let i = 0; i < 4; i++) { sPoly(g, [(i % 2) * 8 + .5, (i >> 1) * 8 + .5, (i % 2) * 8 + 7.5, (i >> 1) * 8 + .5, (i % 2) * 8 + 7.5, (i >> 1) * 8 + 7.5, (i % 2) * 8 + .5, (i >> 1) * 8 + 7.5], 1.4); g.fillStyle = shade(look.rock[Math.floor(r() * 5)], 1.12 + r() * .16); g.fill(); } }
+  const top1 = wall && picTile(g, 'f_' + m.def.theme + (m.def.theme === 'mine' ? '-cave' : '-floor'), -x * 16, -y * 16);
+  if (top1) { g.fillStyle = top1; g.fillRect(-1, -1, 18, 18); g.fillStyle = 'rgba(214,206,240,.24)'; g.fillRect(-1, -1, 18, 18); }      // 솟은 돌의 윗면: 바닥과 같은 돌을 조금 밝게
+  else if (wall) { g.fillStyle = shade(look.rock[2], 1.12); g.fillRect(-1, -1, 18, 18); for (let i = 0; i < 4; i++) { sPoly(g, [(i % 2) * 8 + .5, (i >> 1) * 8 + .5, (i % 2) * 8 + 7.5, (i >> 1) * 8 + .5, (i % 2) * 8 + 7.5, (i >> 1) * 8 + 7.5, (i % 2) * 8 + .5, (i >> 1) * 8 + 7.5], 1.4); g.fillStyle = shade(look.rock[Math.floor(r() * 5)], 1.12 + r() * .16); g.fill(); } }
   else g.drawImage(ISO.tex, ((x - ISO.x0) * 16 - 1) * GS, ((y - ISO.y0) * 16 - 1) * GS, 18 * GS, 18 * GS, -1, -1, 18, 18);
   if (!water) {
     g.fillStyle = z > 2 ? 'rgba(255,246,190,' + Math.min(.16, (z - 2) * .035).toFixed(3) + ')' : 'rgba(40,60,110,' + ((2 - z) * .06).toFixed(3) + ')'; g.fillRect(-1, -1, 18, 18);

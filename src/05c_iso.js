@@ -81,7 +81,9 @@ function isoTile(g, x, y) {
   }
   g.save(); isoDia(g, x, y, z, -.35); g.clip();
   g.save(); g.transform(K, L, -K, L, top[0], top[1]);
-  if (wall) { g.fillStyle = shade(look.rock[2], 1.12); g.fillRect(-1, -1, 18, 18); for (let i = 0; i < 4; i++) { sPoly(g, [(i % 2) * 8 + .5, (i >> 1) * 8 + .5, (i % 2) * 8 + 7.5, (i >> 1) * 8 + .5, (i % 2) * 8 + 7.5, (i >> 1) * 8 + 7.5, (i % 2) * 8 + .5, (i >> 1) * 8 + 7.5], 1.4); g.fillStyle = shade(look.rock[Math.floor(r() * 5)], 1.12 + r() * .16); g.fill(); } }
+  const top1 = wall && picTile(g, 'f_' + m.def.theme + (m.def.theme === 'mine' ? '-cave' : '-floor'), -x * 16, -y * 16);
+  if (top1) { g.fillStyle = top1; g.fillRect(-1, -1, 18, 18); g.fillStyle = 'rgba(214,206,240,.24)'; g.fillRect(-1, -1, 18, 18); }      // 솟은 돌의 윗면: 바닥과 같은 돌을 조금 밝게
+  else if (wall) { g.fillStyle = shade(look.rock[2], 1.12); g.fillRect(-1, -1, 18, 18); for (let i = 0; i < 4; i++) { sPoly(g, [(i % 2) * 8 + .5, (i >> 1) * 8 + .5, (i % 2) * 8 + 7.5, (i >> 1) * 8 + .5, (i % 2) * 8 + 7.5, (i >> 1) * 8 + 7.5, (i % 2) * 8 + .5, (i >> 1) * 8 + 7.5], 1.4); g.fillStyle = shade(look.rock[Math.floor(r() * 5)], 1.12 + r() * .16); g.fill(); } }
   else g.drawImage(ISO.tex, ((x - ISO.x0) * 16 - 1) * GS, ((y - ISO.y0) * 16 - 1) * GS, 18 * GS, 18 * GS, -1, -1, 18, 18);
   if (!water) {
     g.fillStyle = z > 2 ? 'rgba(255,246,190,' + Math.min(.16, (z - 2) * .035).toFixed(3) + ')' : 'rgba(40,60,110,' + ((2 - z) * .06).toFixed(3) + ')'; g.fillRect(-1, -1, 18, 18);

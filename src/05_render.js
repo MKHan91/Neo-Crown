@@ -370,6 +370,7 @@ function flatRender(m, c) {
     const objs = m.objs[y];
     for (let i = 0; i < objs.length; i++) {
       const ob = objs[i]; if (ob.x < x0 || ob.x > x1) continue;
+      if (ob.k === wk && m.wallPic) { const gy = Math.max(0, y * 16 - 8), gh = tileAt(m, ob.x, y + 1) === T_WALL ? 16 : 24; c.drawImage(m.groundS, ob.x * 16 * GS, gy * GS, 16 * GS, gh * GS, ob.x * 16, gy, 16, gh); continue; }      // 뒤에 선 것을 가리는 벽: 구워 둔 땅에서 그 자리를 그대로 덮는다
       let sp = O[ob.k === wk && tileAt(m, ob.x, y + 1) === T_WALL ? wk + 'T' : ob.k]; if (!sp) continue;
       if (sp.length) sp = ob.anim ? sp[at % sp.length] : sp[ob.v || 0];
       const X = ob.x * 16 + 8, Y = y * 16 + 16, sw = SWAY[ob.k];

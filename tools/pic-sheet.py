@@ -71,7 +71,10 @@ for k in list(REF) + ['mon/dog']:      # 강아지는 밑그림이 없다
     g, *_ = read(f); n = {'mon': 'm_', 'npc': 'n_', 'house': 'o_house_', 'obj': 'o_'}[kind] + name
     if name in TALL and kind in ('mon', 'npc'): ax, ay, h, _ = body(g); u = TALL[name]; px = h / u
     elif name in NEWH and PICK.get(k, 0): h, w = g.shape[:2]; px = h / NEWH[name]; col = g[..., 3].sum(0); ax = float((col * np.arange(w)).sum() / col.sum()); ay = h + (2.5 * px * max(1, NEWH[name] / 30) if name in AIR else -.03 * h); u = None
-    elif name in NEWO and PICK.get(k, 0): h = g.shape[0]; px = h / NEWO[name]; low = np.where(g[int(h * .8):int(h * .93), :, 3].max(0) > 128)[0]; ax, ay, u = (low.min() + low.max()) / 2, h * .97, None
+    elif kind == 'obj' and PICK.get(k, 0):      # 글로만 새로 그린 사물: 키와 발 자리는 코드로 그린 것을 따른다
+        h, w = g.shape[:2]; x0, y0, x1, y1 = refbox(k); rp, fx, fy = REF[k][:3]; u = None; px = h / NEWO[name] if name in NEWO else max(h * rp / (y1 - y0), w * rp / (x1 - x0) / 1.2)
+        if name in NEWO: low = np.where(g[int(h * .8):int(h * .93), :, 3].max(0) > 128)[0]; ax, ay = (low.min() + low.max()) / 2, h * .97
+        else: ax, ay = w * (fx - x0) / (x1 - x0), h - (y1 - fy) / rp * px
     else: ax, ay, px = fit(k, g); u = None
     big = px * 0 + min(PX[tag], 380 * px / g.shape[0] if g.shape[0] / px > 47 else 99); P = [part('idle', g, ax, ay, px, big)]
     if kind == 'mon':

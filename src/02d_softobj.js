@@ -343,10 +343,14 @@ function bakeGroundSoft(m) {
   }
   // 벽: 윗면은 반 칸 올려 이어 붙이고, 아래가 트인 곳에만 앞면을 세운다
   if (m.wallKey) {
-    const key = m.wallKey, cw = WALLC[key], pw = picTile(g, 'c_' + m.def.theme);      // pw: 그림으로 된 벽(전투 땅의 절벽과 같은 돌)
+    const key = m.wallKey, cw = WALLC[key], pw = picTile(g, 'c_' + m.def.theme), pt = picTile(g, 'f_' + m.def.theme + (key === 'cwall' ? '-cave' : '-floor')); m.wallPic = !!(pw && pt);      // pw: 그림으로 된 벽(전투 땅의 절벽과 같은 돌)
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       if (T[y * w + x] !== T_WALL) continue;
-      const v = m.wallVar[y * w + x] || 0; if (pw) { const px = x * 16, py = y * 16, open = at(x, y + 1) !== T_WALL && at(x, y + 1) >= 0; g.fillStyle = pw; g.fillRect(px, py - 8, 16, 24); g.fillStyle = 'rgba(20,14,40,.5)'; g.fillRect(px, py - 8, 16, open ? 16 : 24); if (open) { g.fillStyle = 'rgba(255,240,215,.16)'; g.fillRect(px, py + 8, 16, .8); const q = g.createLinearGradient(0, py + 11, 0, py + 16); q.addColorStop(0, 'rgba(20,14,40,0)'); q.addColorStop(1, 'rgba(20,14,40,.45)'); g.fillStyle = q; g.fillRect(px, py + 11, 16, 5); } continue; }
+      const v = m.wallVar[y * w + x] || 0;
+      if (pw && pt) {      // 윗면은 바닥과 같은 돌을 밝게, 앞면은 절벽과 같은 돌
+        const px = x * 16, py = y * 16, open = at(x, y + 1) !== T_WALL && at(x, y + 1) >= 0; g.fillStyle = pt; g.fillRect(px, py - 8, 16, open ? 16 : 24); g.fillStyle = 'rgba(206,196,236,.27)'; g.fillRect(px, py - 8, 16, open ? 16 : 24); if (!open) continue;
+        g.fillStyle = pw; g.fillRect(px, py + 8, 16, 8); const q = g.createLinearGradient(0, py + 8, 0, py + 16); q.addColorStop(0, 'rgba(20,14,40,.12)'); q.addColorStop(1, 'rgba(20,14,40,.6)'); g.fillStyle = q; g.fillRect(px, py + 8, 16, 8); g.fillStyle = 'rgba(255,240,215,.3)'; g.fillRect(px, py + 7.6, 16, .8); continue;
+      }
       g.save(); g.translate(x * 16 + 8, y * 16 + 16); sWallTop(g, key, v % 2); if (at(x, y + 1) < 0) { g.fillStyle = cw[0]; g.fillRect(-8, -8, 16, 8); } else if (at(x, y + 1) !== T_WALL) sWallFront(g, key, v); g.restore();
     }
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {      // 윗면 가장자리 선
@@ -359,7 +363,7 @@ function bakeGroundSoft(m) {
   // 사물 그림자
   g.fillStyle = 'rgba(22,14,44,.2)';
   for (let y = 0; y < h; y++) for (const ob of m.objs[y]) {
-    const k = ob.k; if (k === m.wallKey || k === 'portal' || k === 'portalR' || k === 'bones' || k === 'mush' || k === 'reed') continue;
+    const k = ob.k; if (k === m.wallKey || (m.wallPic && at(ob.x, y + 1) === T_WALL) || k === 'portal' || k === 'portalR' || k === 'bones' || k === 'mush' || k === 'reed') continue;
     const rx = k.startsWith('house') ? 25 : (k.startsWith('tree') || k.startsWith('pine') ? 7 : (k === 'well' ? 8.5 : 5.6));
     sEll(g, ob.x * 16 + 8, y * 16 + 15.4, rx, rx * .32); g.fill();
   }

@@ -26,14 +26,14 @@ function picNpc(id, base) { return picWrap('n_' + id, base, a => artSprite(a, 'n
 /* 건물·사물: 한 번 구워 두고 쓴다 */
 const PIC_GLOW = { lamp: [0, -21, 9, '#ffd98a'], brazier: [0, -14, 11, '#ff9a4a'], portal: [0, -11, 15, '#7ad7ff'], portalR: [0, -11, 15, '#ff6a5a'], crystal: [0, -7, 10, '#8ad8ff'], crystalV: [0, -7, 10, '#c79aff'] };
 function picObj(k) {      // 그림이 왔으면 구운 것, 아니면 null
-  const a = picOf('o_' + k); if (!a) return null; const [x, y, w, h, ax, ay, px] = a.f.idle, G0 = PIC_GLOW[k], one = f => sprS(-ax / px - 1, -ay / px - 1, (w - ax) / px + 1, (h - ay) / px + 1, g => { g.imageSmoothingQuality = 'high'; if (G0 && f) { g.globalAlpha = .5 + .25 * f; sGlow(g, G0[0], G0[1], G0[2], G0[3], .5); g.globalAlpha = 1; } g.drawImage(a.im, x, y, w, h, -ax / px, -ay / px, w / px, h / px); if (G0 && f) { g.globalCompositeOperation = 'lighter'; sGlow(g, G0[0], G0[1], G0[2] * .6, G0[3], .1 * f); g.globalCompositeOperation = 'source-over'; } });
+  const a = picOf('o_' + k); if (!a) return null; const [x, y, w, h, ax, ay, px] = a.f.idle, G0 = PIC_GLOW[k], q = G0 || [0, 0, 0], one = f => sprS(Math.min(-ax / px, q[0] - q[2]) - 1, Math.min(-ay / px, q[1] - q[2]) - 1, Math.max((w - ax) / px, q[0] + q[2]) + 1, Math.max((h - ay) / px, G0 ? q[1] + q[2] : 0) + 1, g => { g.imageSmoothingQuality = 'high'; if (G0 && f) { g.globalAlpha = .5 + .25 * f; sGlow(g, G0[0], G0[1], G0[2], G0[3], .5); g.globalAlpha = 1; } g.drawImage(a.im, x, y, w, h, -ax / px, -ay / px, w / px, h / px); if (G0 && f) { g.globalCompositeOperation = 'lighter'; sGlow(g, G0[0], G0[1], G0[2] * .6, G0[3], .1 * f); g.globalCompositeOperation = 'source-over'; } });
   return /^(brazier|portalR?)$/.test(k) ? [0, 1, 2].map(one) : one(0);
 }
 function picStill(key) { const a = picOf(key); if (!a) return null; const [x, y, w, h, ax, ay, px] = a.f.idle; return sprS(-ax / px - .5, -ay / px - .5, (w - ax) / px + .5, (h - ay) / px + .5, g => { g.imageSmoothingQuality = 'high'; g.drawImage(a.im, x, y, w, h, -ax / px, -ay / px, w / px, h / px); }); }
 /* 바닥: 8×8칸을 덮는 그림을 되풀이해 깐다. 배율이 다른 두 곳(지도, 전투 땅)에서 함께 쓴다 */
 const PIC_FLOOR = { grass: 1, path: 1, water: 1, stone: 1, cave: 1, floor: 1, carpet: 1 };
 function picFloor(g, theme, kind) { return PIC_FLOOR[kind] ? picTile(g, 'f_' + theme + '-' + kind) : null; }
-function picTile(g, key) { const a = picOf(key); if (!a) return null; const p = g.createPattern(a.im, 'repeat'), k = a.u / a.im.width; p.setTransform(new DOMMatrix([k, 0, 0, k, 0, 0])); return p; }
+function picTile(g, key, ox, oy) { const a = picOf(key); if (!a) return null; const p = g.createPattern(a.im, 'repeat'), k = a.u / a.im.width; p.setTransform(new DOMMatrix([k, 0, 0, k, ox || 0, oy || 0])); return p; }
 function picFloors(theme) { return Object.keys(ART_META).filter(k => k.startsWith('f_' + theme + '-') || k === 'c_' + theme); }
 function picPreload(m) {      // 지역에 들어설 때 그곳에 나올 그림을 미리 받는다
   const L = new Set(picFloors(m.def.theme)); if (m.id === 'town') for (const k of ['n_kid', 'n_girl2', 'n_granpa', 'm_dog']) L.add(k); for (const row of m.objs) for (const o of row) L.add('o_' + o.k); for (const n of m.npcs) L.add(n.obj ? 'o_' + n.obj : 'n_' + n.id); for (const g of m.def.spawns || []) L.add('m_' + ((MON[g[0]] || {}).look || g[0])); L.forEach(artFetch);
