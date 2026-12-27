@@ -135,7 +135,7 @@ const { open } = require('./lib');
     await page.click('#btn-continue'); await sleep(900);
     const r = await page.evaluate(() => ({ v: G.s.v, map: W.map.id, gold: G.s.gold, kills: G.s.kills, flags: G.s.flags, cmd: G.s.cmd.map(c => [c.name, c.lv, c.tier, tierName(c), c.eq.w && c.eq.w.id, c.eq.a && c.eq.a.id, SLOTS.filter(sl => c.eq[sl]).join(''), c.auto]), gear: G.s.gear.map(g => g.id), opt: G.s.opt, lead: W.ctrl.c.name, modal: UI.stack.length ? String(UI.stack[0].o.title) : null }));
     await T2.shot('35_migrated');
-    if (r.v !== 4 || !r.flags.s0 || r.cmd[0][6] !== 'wohagb' || r.cmd[0][7] || r.map !== 'town' || r.gold < 4321 || r.cmd[0][1] !== 24 || r.cmd[0][2] !== 3 || r.cmd[1][2] !== 2 || r.cmd[0][4] !== 'w_sword_2' || r.cmd[0][5] !== 'a_heavy_2' || r.gear.length !== 1 || r.opt.shake === undefined || !r.flags.s1) throw new Error(JSON.stringify(r));
+    if (r.v !== 5 || !r.flags.s0 || r.cmd[0][6] !== 'wohagb' || r.cmd[0][7] || r.map !== 'town' || r.gold < 4321 || r.cmd[0][1] !== 24 || r.cmd[0][2] !== 3 || r.cmd[1][2] !== 2 || r.cmd[0][4] !== 'w_sword_2' || r.cmd[0][5] !== 'a_heavy_2' || r.gear.length !== 1 || r.opt.shake === undefined || !r.flags.s1) throw new Error(JSON.stringify(r));
     return r;
   });
   await T2.done();

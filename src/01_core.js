@@ -44,7 +44,7 @@ const ARM = { S: '검', P: '창', R: '기', A: '궁', M: '마', H: '성', N: '�
 const ARM_FULL = { S: '검병형', P: '창병형', R: '기병형', A: '궁병형', M: '마법형', H: '신성형', N: '무속성' };
 const TRI = { S: 'P', P: 'R', R: 'S' };           // key 가 value 에게 강하다
 function monExp(lv) { return 8 + lv * 5 + lv * lv * 0.3; }      // 같은 레벨 몬스터 한 마리의 경험치
-function expNeed(lv) { return Math.round(monExp(lv) * (4.5 + lv * .32 + lv * lv * .002)); }      // 레벨업까지 잡아야 하는 같은 레벨 몬스터: 1레벨 다섯 → 30레벨 열여섯 → 60레벨 서른 → 100레벨 쉰여섯
+function expNeed(lv) { return Math.round(monExp(lv) * (5.5 + lv * .5 + lv * lv * .004)); }      // 레벨업까지 잡아야 하는 같은 레벨 몬스터: 1레벨 여섯 → 10레벨 열하나 → 30레벨 스물넷 → 60레벨 쉰 → 100레벨 아흔여섯
 
 /* ---------- 직업 ---------- */
 const CLASSES = {
@@ -125,7 +125,7 @@ function freshCmd(name, cls, lv) {      // 능력 포인트는 나눠 두지 않
 }
 function freshSave(name, cls) {
   return {
-    v: 4, savedAt: Date.now(), play: 0, gold: 120, inv: { hp1: 5, mp1: 2 }, gear: [], cmd: [Object.assign(freshCmd(name, cls, 1), { who: 'hero' })], active: 0, story: {},
+    v: 5, savedAt: Date.now(), play: 0, gold: 120, inv: { hp1: 5, mp1: 2 }, gear: [], cmd: [Object.assign(freshCmd(name, cls, 1), { who: 'hero' })], active: 0, story: {},
     pets: [], petActive: -1, egg: null, eggs: {}, q: { i: 0, n: 0 }, flags: {}, seen: { town: 1 }, kills: 0, map: 'town', x: 15, y: 13,
     opt: { sfx: true, bgm: true, shake: true, flash: true, fast: false }, tips: {}
   };
