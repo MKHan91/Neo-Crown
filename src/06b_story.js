@@ -1,7 +1,7 @@
 /* ================= 06b story · 이야기: 대본, 배경, 대화 장면 =================
    줄 하나가 대사 하나다.  '|글' 해설 · 'hero.sad|글' 인물.표정 · 'girl.sad?|글' 이름을 ??? 로 · '=이름|글' 그림 없는 목소리
    '@room' 배경 바꾸기 · '@' 배경 없이 지금 지도 위에서 · '!evo2' 효과음 · '%uni' 교복으로, '%gear' 지금 차림으로
-   {n} 주인공 이름, {n은} {n이} {n을} {n아} 는 받침에 맞춰 바뀐다. {무기를} 은 주인공이 든 무기. */
+   {siel?소녀가:소년이} 는 그 동료의 성별을 따른다 (여자:남자). {n} 주인공 이름, {n은} {n이} {n을} {n아} 는 받침에 맞춰 바뀐다. {무기를} 은 주인공이 든 무기. */
 const CAST = {      // 이야기마다 만나는 동료. 주인공과 직업이 겹치면 alt 로 바뀐다
   girl: { name: '리에나', cls: () => 'priest', ch: 1 },
   kai: { name: '카이', cls: m => m.cls === 'pike' ? 'cav' : 'pike', ch: 2 },
@@ -11,15 +11,18 @@ const CAST = {      // 이야기마다 만나는 동료. 주인공과 직업이 
   siel: { name: '시엘', cls: m => m.cls === 'priest' ? 'inf' : 'priest', ch: 6 },
 };
 function storyJoin(who) {      // 새 동료는 주인공의 레벨과 상관없이 레벨 1에서 시작한다
-  const s = G.s, d = CAST[who]; if (s.cmd.length >= ROSTER || s.cmd.some(c => c.who === who)) return;
-  const c = freshCmd(d.name, d.cls(s.cmd[0]), 1); c.who = who; joinParty(c);
-  uiBanner(josa(d.name, '이', '가') + ' 동료가 되었다!', CLASSES[c.cls].name + ' · Lv.1'); uiLog(josa(d.name, '이', '가') + ' 동료가 되었습니다. (' + CLASSES[c.cls].name + ' Lv.1)', 'gold'); sfx('level');
+  const s = G.s, d = CAST[who]; if (s.cmd.length >= ROSTER || s.cmd.some(c => c.who === who)) return null;
+  const c = freshCmd(d.name, d.cls(s.cmd[0]), 1); c.who = who; c.sex = SEX_OF(c.cls); joinParty(c);
+  uiBanner(josa(d.name, '이', '가') + ' 동료가 되었다!', CLASSES[c.cls].name + ' · Lv.1'); uiLog(josa(d.name, '이', '가') + ' 동료가 되었습니다. (' + CLASSES[c.cls].name + ' Lv.1)', 'gold'); sfx('level'); return c;
 }
+function storyMeet(who) { const c = storyJoin(who); if (c) sexWin(c); }      // 먼저 합류시키고 모습을 묻는다: 묻는 사이에 창을 닫아도 동료를 잃지 않게
+const storySex = who => { if (!CAST[who]) return undefined; const c = G.s.cmd.find(x => x.who === who); return c ? c.sex : SEX_OF(CAST[who].cls(G.s.cmd[0])); };
+const talkName = (who, sex) => who + (who === 'girl' ? (sex === 'm' ? 'm' : '') : (sex === 'f' ? 'f' : ''));      // 큰 인물 그림의 이름
 const inTown = () => W.mode === 'town', inField = () => W.mode === 'field';
 /* when: 여기까지 왔나 · at: 어디서 나오나. pre_ 는 보스전이 열리는 순간 scnBegin 이 부른다 */
 const STORY = [
   {
-    id: 'pro', title: '프롤로그 · 새벽 두 시', bgm: 'dark', when: () => true, after: () => storyJoin('girl'), lines: [
+    id: 'pro', title: '프롤로그 · 새벽 두 시', bgm: 'dark', when: () => true, after: () => storyMeet('girl'), lines: [
       '%uni', '@room', '|새벽 두 시. 방 안에 켜진 것은 모니터 하나뿐이다.',
       'hero.sad|오늘 발표, 또 망쳤다. 이름이 불리는 순간 목소리가 안 나왔어.',
       'hero.sad|짝이 대신 읽어 줬는데… 고맙다는 말도 못 했고.',
@@ -106,7 +109,7 @@ const STORY = [
     ]
   },
   {
-    id: 'kai', title: '제2장 · 숲의 친구', when: s => !!s.seen.forest, at: inField, after: () => storyJoin('kai'), lines: [
+    id: 'kai', title: '제2장 · 숲의 친구', when: s => !!s.seen.forest, at: inField, after: () => storyMeet('kai'), lines: [
       '@', '|숲 안쪽에서 비명이 들렸다. 아니, 자세히 들으니 웃음소리였다.',
       'kai.joy?|어이, 거기 둘! 뛰어! 뒤에 고블린이, 하하, 엄청 많아!',
       'hero.scared|왜 웃으면서 도망쳐요?!',
@@ -149,7 +152,7 @@ const STORY = [
     ]
   },
   {
-    id: 'fin', title: '제3장 · 어둠 속의 화살', when: s => !!s.seen.mine, at: inField, after: () => storyJoin('fin'), lines: [
+    id: 'fin', title: '제3장 · 어둠 속의 화살', when: s => !!s.seen.mine, at: inField, after: () => storyMeet('fin'), lines: [
       '@', '|갱도 안쪽에서 무언가 날아와, {n의} 귀 옆 기둥에 꽂혔다. 화살이었다.',
       'fin.calm?|움직이지 마. 네 어깨에 동굴박쥐가 앉아 있었어.',
       'hero.scared|어, 어, 어깨에요?!',
@@ -191,7 +194,7 @@ const STORY = [
     ]
   },
   {
-    id: 'noa', title: '제4장 · 거꾸로 매달린 마법사', when: s => !!s.seen.marsh, at: inField, after: () => storyJoin('noa'), lines: [
+    id: 'noa', title: '제4장 · 거꾸로 매달린 마법사', when: s => !!s.seen.marsh, at: inField, after: () => storyMeet('noa'), lines: [
       '@', '|안개 속 나무에 누군가 거꾸로 매달려 있었다. 책을 읽으면서.',
       'noa.calm?|아, 마침 잘 왔어. 다음 장 좀 넘겨 줄래? 손이 안 닿아서.',
       'hero.wow|…내려 달라는 게 먼저 아니에요?',
@@ -247,13 +250,13 @@ const STORY = [
     ]
   },
   {
-    id: 'leon', title: '제5장 · 창을 내린 기사', when: s => !!s.seen.citadel, at: inField, after: () => storyJoin('leon'), lines: [
-      '@', '|성문 앞에 검은 갑옷의 소년이 서 있었다. 혼자였고, 창끝이 떨리고 있었다.',
+    id: 'leon', title: '제5장 · 창을 내린 기사', when: s => !!s.seen.citadel, at: inField, after: () => storyMeet('leon'), lines: [
+      '@', '|성문 앞에 검은 갑옷의 {leon?소녀가:소년이} 서 있었다. 혼자였고, 창끝이 떨리고 있었다.',
       'leon.brave?|멈춰라! 더 다가오면… 다가오면, 찌른다!',
       'hero.calm|떨고 있네요.',
       'leon.sad?|…안 떤다.',
       'hero.smile|나도 매번 그렇게 말했는데. 안 떤다고.',
-      '|긴 침묵 끝에, 소년은 창을 내렸다.',
+      '|긴 침묵 끝에, {leon?소녀는:소년은} 창을 내렸다.',
       'leon.sad|레온이다. 흑철 기사단의 막내. 어제, 마을에 불을 지르라는 명령을 받았다. 나는… 못 했다.',
       'kai.calm|잘했네.',
       'leon.wow|잘했다고? 명령을 어겼는데?',
@@ -299,8 +302,8 @@ const STORY = [
     ]
   },
   {
-    id: 'siel', title: '제6장 · 심연의 등불지기', when: s => !!s.seen.abyss, at: inField, after: () => storyJoin('siel'), lines: [
-      '@', '|끝없는 회랑에 작은 등불 하나가 떠 있었다. 등불 아래, 하얀 머리의 소년이 앉아 있었다.',
+    id: 'siel', title: '제6장 · 심연의 등불지기', when: s => !!s.seen.abyss, at: inField, after: () => storyMeet('siel'), lines: [
+      '@', '|끝없는 회랑에 작은 등불 하나가 떠 있었다. 등불 아래, 하얀 머리의 {siel?소녀가:소년이} 앉아 있었다.',
       'siel.calm?|손님이네요. 백 년 만이에요.',
       'hero.wow|여기서, 백 년을 혼자 있었어요?',
       'siel.smile|시엘이라고 해요. 이 불이 꺼지면 녹스가 깨어나거든요. 누군가는 지켜야 했어요.',
@@ -420,19 +423,19 @@ const BG = {
 const STY = { on: false, sc: null, i: 0, uni: false, txt: '', n: 0, raf: 0, done: null };
 function storyText(t) {
   const c = G.s.cmd[0], n = c.name, J = { 은: ['은', '는'], 이: ['이', '가'], 을: ['을', '를'], 아: ['아', '야'], 답: ['답', '답'], 라: ['이라', '라'], 의: ['의', '의'] };
-  return t.replace('{무기를}', josa(gearInfo(c.eq.w.id).name, '을', '를')).replace(/\{n(.?)\}/g, (_, k) => k ? josa(n, J[k][0], J[k][1]) : n);
+  return t.replace(/\{(\w+)\?([^:}]*):([^}]*)\}/g, (_, w, f, m) => storySex(w) === 'f' ? f : m).replace('{무기를}', josa(gearInfo(c.eq.w.id).name, '을', '를')).replace(/\{n(.?)\}/g, (_, k) => k ? josa(n, J[k][0], J[k][1]) : n);
 }
 function storyLook(who, ex) {      // 대화할 때는 투구를 벗고 말에서 내린다
   const s = G.s, c = who === 'hero' ? s.cmd[0] : s.cmd.find(x => x.who === who); let o;
   if (who === 'hero' && STY.uni) o = Object.assign({ art: ART.uni && ART.uni.ok ? ART.uni : null, artK: ex, hero: 1, uniform: 1, cloth: '#33406a', trim: '#2a3558', legs: '#5a6078', boots: '#2a2630', head: [] }, WHO_LOOK.hero);
-  else if (CAST[who] || who === 'hero') { o = cmdLook(c ? c.cls : CAST[who].cls(s.cmd[0]), c ? c.tier : s.cmd[0].tier, who); o.head = o.head.filter(k => !['helm', 'crest', 'hood', 'hat', 'hatgem', 'mitre'].includes(k)); if (o.rider) { o.rider = 0; o.weapon = 'spear'; } }
+  else if (CAST[who] || who === 'hero') { o = cmdLook(c ? c.cls : CAST[who].cls(s.cmd[0]), c ? c.tier : s.cmd[0].tier, who, storySex(who)); o.head = o.head.filter(k => !['helm', 'crest', 'hood', 'hat', 'hatgem', 'mitre'].includes(k)); if (o.rider) { o.rider = 0; o.weapon = 'spear'; } }
   else o = Object.assign({}, SNPC[who]);
   if (who === 'hero') STY.ex = ex; o.expr = ex; return o;
 }
 /* 대화할 때는 전투용 작은 인물 대신 실제 비율로 그린 큰 인물(art/talk/<이름>-<표정>.webp, 허벅지 위까지)이 나온다. 아래쪽은 대화 상자가 가린다.
    그 표정이 없으면 calm, 그 인물의 그림이 아예 없거나 아직 안 왔으면 작은 인물을 대신 세운다. */
 const TALK = {};
-function talkKey(who, ex) { const n = who === 'hero' && STY.uni ? 'uni' : who, L = TALK_ART[n]; return L ? n + '-' + (L.includes(ex) ? ex : 'calm') : ''; }
+function talkKey(who, ex) { const n = who === 'hero' && STY.uni ? 'uni' : talkName(who, storySex(who)), L = TALK_ART[n]; return L ? n + '-' + (L.includes(ex) ? ex : 'calm') : ''; }
 function talkFetch(k) {
   if (!k || TALK[k]) return; const im = TALK[k] = new Image();
   im.onload = () => { im.ok = true; for (const q of ['l', 'r']) if (STY.on && STY['k' + q] === k && !$('st-' + q).hidden) storyBody(q, k); }; im.src = 'art/talk/' + k + '.webp';

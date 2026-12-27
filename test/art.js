@@ -11,6 +11,7 @@ const { open } = require('./lib');
         if (new Set([first.idle, first.atk, first.hurt]).size < 3) same.push(id); sp.drop();
       };
       for (const cls of Object.keys(CLASSES)) for (const tier of [1, 4, 8, 12]) see(cls + tier, softCmd(cls, tier));
+      for (const cls of Object.keys(CLASSES)) for (const sex of ['f', 'm']) see(cls + sex, softCmd(cls, 1, '', sex)); see('girlm', softCmd('priest', 1, 'girl', 'm'));
       for (const id in G.spr.mon) see(id, G.spr.mon[id]);
       for (const id in SNPC) see('npc ' + id, softNpc(id));
       return { frames, bad, same };
@@ -19,13 +20,13 @@ const { open } = require('./lib');
   });
   await t.step('every class and tier has a picture on screen; motion frames come as a full set of four', async () => {
     const r = await t.page.evaluate(async () => {
-      const bad = []; let moves = 0; await Promise.all(Object.keys(ART_META).map(artFetch));
-      for (const [cls, who] of CLASS_ORDER.map(k => [k, 'hero']).concat([['priest', 'girl']])) for (let tier = 1; tier <= NT; tier++) {
-        const k = artName(cls, tier, who), a = ART[k]; if (!a || !a.ok) { bad.push(k + ' missing'); continue; }
+      const bad = []; let moves = 0, other = 0; await Promise.all(Object.keys(ART_META).map(artFetch));      // other: 반대 성별 그림. 하나라도 넣었으면 모두 있어야 한다
+      for (const [cls, who, sex] of CLASS_ORDER.map(k => [k, 'hero']).concat([['priest', 'girl']], CLASS_ORDER.map(k => [k, '', 'f']), [['priest', 'girl', 'm']])) for (let tier = 1; tier <= NT; tier++) {
+        const k = artName(cls, tier, who, sex), a = ART[k]; if (!a || !a.ok) { if (!sex) bad.push(k + ' missing'); else if (a || ART_META[k]) bad.push(k + ' broken'); continue; } if (sex) other++;
         if (a.f.up) moves++; for (const f of ['idle'].concat(a.f.up ? ['w1', 'w2', 'up', 'hit'] : [])) { const q = a.f[f]; if (!q) bad.push(k + ' ' + f); else if (q[0] + q[2] > a.im.width || q[1] + q[3] > a.im.height || q[4] < 0 || q[4] > q[2]) bad.push(k + ' ' + f + ' out of the file'); }
-        if (artOf(cls, tier, who) !== a || !softCmd(cls, tier, who).rig) bad.push(k + ' not used');
+        if (artOf(cls, tier, who, sex) !== a || !softCmd(cls, tier, who, sex).rig) bad.push(k + ' not used');
       }
-      return { files: Object.keys(ART_META).length, moves, bad };
+      if (other && other < 7 * NT) bad.push('only ' + other + ' of the other gender'); return { files: Object.keys(ART_META).length, moves, other, bad };
     });
     if (r.bad.length) throw new Error(JSON.stringify(r).slice(0, 500)); return r;
   });

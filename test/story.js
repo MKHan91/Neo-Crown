@@ -10,7 +10,10 @@ const { open } = require('./lib');
     await page.touchscreen.tap(195, 660); await sleep(60); await page.touchscreen.tap(195, 660); await sleep(120);      // 한 번은 글자를 마저, 한 번은 다음 줄
     if (await page.evaluate(() => STY.i) < 3) throw new Error('tap did not advance');
     let n = 0; while (await page.evaluate(() => STY.on) && n++ < 60) await next();
-    return page.evaluate(() => { const r = { cmd: G.s.cmd.map(c => c.name + '/' + c.cls + '/' + c.who), paused: G.paused, seen: Object.keys(G.s.story) }; if (r.cmd.length !== 2 || r.paused) throw new Error(JSON.stringify(r)); return r; });
+    await sleep(300); await shot('st-sex'); const spr = () => page.evaluate(() => [G.s.cmd[1].sex, artName('priest', 1, 'girl', G.s.cmd[1].sex), JSON.parse(localStorage.getItem(saveKey(0))).cmd[1].sex, UI.stack.length]);
+    const s0 = await spr(); await page.click('.modal [data-sex="m"]'); await sleep(150); await shot('st-sex-m'); await page.click('#btn-sex-ok'); await sleep(150); const s1 = await spr(); if (s0.join() !== 'f,girl1,f,1' || s1.join() !== 'm,girlm1,m,0') throw new Error(JSON.stringify([s0, s1]));      // 합류는 이미 저장돼 있고, 고른 모습이 남는다
+    await page.evaluate(() => { openMenu('cmd'); UI.sel = 1; UI.stack[0].refresh(); }); await page.click('#btn-sex'); await sleep(100); await page.click('.modal [data-sex="f"]'); await page.click('#btn-sex-ok'); await sleep(100); await shot('st-sex-menu'); await page.evaluate(() => closeModal()); if ((await spr())[0] !== 'f') throw new Error('menu');
+    return page.evaluate(() => { const r = { cmd: G.s.cmd.map(c => c.name + '/' + c.cls + '/' + c.who), paused: G.paused, seen: Object.keys(G.s.story) }; if (r.cmd.length !== 2 || r.paused || G.s.cmd[0].sex) throw new Error(JSON.stringify(r)); return r; });
   });
   await step('meadow: talk first, then the how-to', async () => {
     await page.evaluate(() => travel('meadow')); await sleep(1900);
@@ -34,6 +37,11 @@ const { open } = require('./lib');
     }
     return out;
   });
+  await step('first meetings follow the class, later talks follow the choice', async () => {
+    const r = await page.evaluate(() => { const o = {}; for (const hero of CLASS_ORDER) { while (UI.stack.length) closeModal(); G.s = freshSave('한별', hero); o[hero] = Object.keys(CAST).map(w => storySex(w)).join(''); }
+      G.s = freshSave('한별', 'inf'); const say = () => storyText('{siel?소녀가:소년이}'), a = say(); storyJoin('siel').sex = 'm'; const old = JSON.parse(JSON.stringify(G.s)); old.cmd[1].sex = undefined; old.cmd.push(Object.assign(freshCmd('리에나', 'priest', 1), { who: 'girl' })); const m = migrate(old); o.say = [a, say(), talkName('siel', 'f'), m.cmd.map(c => c.sex || '-').join('')]; return o; });
+    if (r.inf !== 'fmmfmf' || r.mage !== 'fmmmmf' || r.priest !== 'fmmfmm' || r.say.join() !== '소녀가,소년이,sielf,-mf') throw new Error(JSON.stringify(r)); return r;
+  });
   await step('boss scene opens inside the arena, before the fight', async () => {
     await page.evaluate(() => { dbgParty(30, ['inf', 'priest', 'pike']); G.s.cmd[1].who = 'girl'; G.s.cmd[2].who = 'kai'; startScenario('s1'); }); await sleep(700);
     const a = await page.evaluate(() => ({ id: STY.on && STY.sc.id, B: B.on, phase: B.phase })); await shot('st-boss'); await page.keyboard.press('Escape'); await sleep(1500);
@@ -41,7 +49,7 @@ const { open } = require('./lib');
   });
   await step('a save from before the story catches up in order', async () => {
     await page.evaluate(() => { const s = freshSave('예전', 'cav'); s.cmd[0] = freshCmd('예전', 'cav', 32); delete s.story; s.v = 2; s.flags = { s1: 1 }; s.seen = { town: 1, meadow: 1, forest: 1 }; s.tips = { battle: 1, srpg: 1 }; s.kills = 90; s.q = { i: 7, n: 0 }; continueGame(s); });
-    const seen = []; for (let k = 0; k < 40; k++) { await sleep(150); const id = await page.evaluate(() => { if (!STY.on) return null; const i = STY.sc.id; storyEnd(); return i; }); if (id) seen.push(id); }
+    const seen = []; for (let k = 0; k < 40; k++) { await sleep(150); const id = await page.evaluate(() => { while (UI.stack.length) closeModal(); if (!STY.on) return null; const i = STY.sc.id; storyEnd(); return i; }); if (id) seen.push(id); }
     const r = await page.evaluate(() => ({ cmd: G.s.cmd.map(c => c.name + '/' + c.cls + '/Lv' + c.lv), who: G.s.cmd[0].who }));
     if (seen.join() !== 'pro,first,win1,tier2,kai,pre_s1,post_s1' || r.cmd.length !== 3 || r.who !== 'hero') throw new Error(JSON.stringify([seen, r])); return [seen, r];
   });

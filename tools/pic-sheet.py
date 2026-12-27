@@ -64,15 +64,16 @@ for kind, tag in [('char', 'char'), ('mon', 'mon'), ('npc', 'npc'), ('obj', 'obj
                 mark[k] = sig
             for f in L:
                 if os.path.exists(f): CUT[f] = pool.submit(cut, f)
-for who in ['inf', 'pike', 'cav', 'arc', 'mage', 'priest', 'girl']:
+for who in ['inf', 'pike', 'cav', 'arc', 'mage', 'priest', 'girl', 'inff', 'pikef', 'cavf', 'arcf', 'magef', 'priestf', 'girlm']:      # 끝에 f: 여자 모습, girlm: 남자 리에나
+    cav = who[:3] == 'cav'
     for t in range(1, 13):
         n = who + str(t); f = src('char', n)
         if not want('char', n) or not os.path.exists(f) or n in SAME: continue
-        g, *_ = read(f); ax, foot, h, hx = body(g); u = 35 if who == 'cav' else 30; px = h / u; s0 = PICK.get('char/' + n, 0); P = [part('idle', g, ax, foot, px, PX['idle'])]; tip = None
+        g, *_ = read(f); ax, foot, h, hx = body(g); u = 35 if cav else 30; px = h / u; s0 = PICK.get('char/' + n, 0); P = [part('idle', g, ax, foot, px, PX['idle'])]; tip = None
         for q in MOVES:
             p = src(f'move/{n}', f'{s0}-{q}', 0)
-            if os.path.exists(p): g2 = like(read(p)[0], g); ax2, f2, h2, _ = body(g2); P.append(part(q, g2, ax2, f2, px, PX['move'])); tip = tip or q == 'hit' and who in ('pike', 'cav') and point(g2, ax2, f2, px)
-        pack(n, P, h=u, face=[round((hx - ax) / px, 1), round(-u * (.69 if who != 'cav' else .77), 1), round(u * (.215 if who != 'cav' else .16), 1)], **({'tip': tip} if tip else {})); done.setdefault('char', []).append(len(P))
+            if os.path.exists(p): g2 = like(read(p)[0], g); ax2, f2, h2, _ = body(g2); P.append(part(q, g2, ax2, f2, px, PX['move'])); tip = tip or q == 'hit' and who[:3] in ('pik', 'cav') and point(g2, ax2, f2, px)
+        pack(n, P, h=u, face=[round((hx - ax) / px, 1), round(-u * (.77 if cav else .69), 1), round(u * (.16 if cav else .215), 1)], **({'tip': tip} if tip else {})); done.setdefault('char', []).append(len(P))
 for k in list(REF) + ['mon/dog']:      # 강아지는 밑그림이 없다
     kind, name = k.split('/'); tag = {'mon': 'mon', 'npc': 'npc', 'house': 'obj', 'obj': 'obj', 'floor': 'floor'}[kind]; f = src(kind, name)
     if not want(tag, name) or not os.path.exists(f): continue

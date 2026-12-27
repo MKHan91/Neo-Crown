@@ -80,7 +80,12 @@ const WHO_LOOK = {      // 이야기의 세 사람은 병종이 달라도 같은
   kai: { hair: '#dc6a2e', hairStyle: 'spiky', eye: '#3f8f5c' },
   fin: { hair: '#e6c26a', hairStyle: 'short', eye: '#4f9a5a' }, noa: { hair: '#5a3f8c', hairStyle: 'spiky', eye: '#5a6ad0' }, leon: { hair: '#7a2a30', hairStyle: 'short', eye: '#a05a30' }, siel: { hair: '#e2e6f0', hairStyle: 'short', eye: '#6a9ac9' },
 };
-function cmdLook(cls, tier, who) {
+const SEX_OF = cls => cls === 'mage' || cls === 'priest' ? 'f' : 'm';      // 처음 만날 때의 모습: 마법사와 신관은 여자, 나머지는 남자. 동료가 될 때 고를 수 있다
+function sexLook(o, who, sex) {      // 원래 모습과 다른 성별을 골랐을 때의 머리와 눈매 (주인공은 sex 가 없다)
+  if (!sex || (who === 'girl' ? sex === 'f' : who && sex === 'm')) return;
+  if (sex === 'f') { o.lash = 1; if (o.hairStyle !== 'pony') o.hairStyle = 'long'; } else { o.lash = 0; if (o.hairStyle !== 'spiky') o.hairStyle = 'short'; }
+}
+function cmdLook(cls, tier, who, sex) {
   const t = clamp(tier | 0, 1, NT) - 1, L = CLASS_LOOK[cls] || CLASS_LOOK.inf, T = TIER_GEAR[t], ci = TIER_COL[t], at = a => a ? a[ci] : undefined;
   const o = {
     hair: L.hair, hairStyle: L.hairStyle, eye: L.eye, weapon: L.weapon, robe: L.robe, rider: L.rider, hero: 1, tier: t + 1,
@@ -94,9 +99,9 @@ function cmdLook(cls, tier, who) {
   if (L.rider) { o.barding = T.arm >= 4; o.capar = T.arm >= 3 ? at(L.saddle) : null; }
   if (t === 10) { o.metal = mixHex(o.metal, '#f0c040', .5); o.capeIn = '#ffd23f'; if (o.cape) o.cape = mixHex(o.cape, '#1a1430', .25); }      // 11단 레전드마스터: 금빛으로 물든 갑옷
   if (T.arm >= 6) { o.trim = '#f0c75a'; o.capeIn = '#f0c75a'; o.legs = '#d9d2bc'; }
-  Object.assign(o, WHO_LOOK[who]);
-  o.art = artOf(cls, t + 1, who);
-  if (who === 'girl') o.head = o.head.map(k => k === 'mitre' ? 'circlet' : k).concat('ribbon');
+  Object.assign(o, WHO_LOOK[who]); sexLook(o, who, sex);
+  o.art = artOf(cls, t + 1, who, sex);
+  if (who === 'girl' && sex !== 'm') o.head = o.head.map(k => k === 'mitre' ? 'circlet' : k).concat('ribbon');
   return o;
 }
-function cmdSprite(cls, tier, who) { return softCmd(cls, tier, who); }
+function cmdSprite(cls, tier, who, sex) { return softCmd(cls, tier, who, sex); }

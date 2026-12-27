@@ -232,9 +232,9 @@ function softMonCode(id) {
 }
 function softNpc(id, k) { return SNPC[id] ? picNpc(id, rigSprite(SNPC[id], k)) : undefined; }
 const _cmdSprS = {};
-function softCmd(cls, tier, who) {
-  const k = cls + tier + (who || '');
-  if (!_cmdSprS[k]) _cmdSprS[k] = rigSprite(cmdLook(cls, tier, who));
+function softCmd(cls, tier, who, sex) {
+  const k = artName(cls, tier, who, sex) + '|' + (who || '') + (sex || '');
+  if (!_cmdSprS[k]) _cmdSprS[k] = rigSprite(cmdLook(cls, tier, who, sex));
   return _cmdSprS[k];
 }
 

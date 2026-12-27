@@ -19,7 +19,7 @@ function cmdChips(M) {
   return box;
 }
 function faceCanvas(c, css) {
-  const spec = cmdSprite(c.cls, c.tier, c.who), sp = spec.fr[0], cv = mkCanvas(96, 96), g = cv.getContext('2d');
+  const spec = cmdSprite(c.cls, c.tier, c.who, c.sex), sp = spec.fr[0], cv = mkCanvas(96, 96), g = cv.getContext('2d');
   const f = spec.face, r = f[2] * 1.1; g.drawImage(sp.c, (sp.ax + f[0] - r) * SK, (sp.ay + f[1] - .8 - r) * SK, r * 2 * SK, r * 2 * SK, 0, 0, 96, 96);
   if (css) { cv.style.width = css + 'px'; cv.style.height = css + 'px'; cv.style.background = '#f6dfcf'; }
   return cv;
@@ -72,14 +72,14 @@ function hudRebuild() {
   const inB = B.on, my = inB && B.phase === 'player' && !W.auto;
   $('hud').classList.toggle('battle', inB);
   $('me-name').textContent = c.name; $('me-lv').textContent = 'Lv.' + c.lv + ' ' + tierName(c);
-  const fk = c.cls + c.tier + c.who; if (HUD.faceKey !== fk) { HUD.faceKey = fk; $('me-face').replaceChildren(faceCanvas(c)); }
+  const fk = c.cls + c.tier + c.who + c.sex; if (HUD.faceKey !== fk) { HUD.faceKey = fk; $('me-face').replaceChildren(faceCanvas(c)); }
   $('exp-fill').style.width = expPct(c, 1) + '%'; $('exp-txt').textContent = 'Exp ' + expPct(c, 2) + '%';
   $('gold').textContent = fmt(s.gold) + ' G'; $('btn-menu').classList.toggle('pt', s.cmd.some(x => x.sp > 0 || skCan(x)));
   $('zone').textContent = W.map ? W.map.name + (W.map.def.lv ? ' · Lv.' + W.map.def.lv : '') : '';
   const q = curQuest();
   $('quest').textContent = q ? ('▶ ' + q.t + (q.type === 'kill' ? ' ' + Math.min(s.q.n, q.n) + '/' + q.n : '')) : '▶ 모든 퀘스트 완료';
   const pe = $('party');
-  const team = s.cmd.length < 2 ? [] : s.cmd.map((cm, i) => [cm, i]).filter(([cm]) => !cm.bench), pk = team.map(([cm, i]) => i + cm.cls + cm.tier + cm.who).join();
+  const team = s.cmd.length < 2 ? [] : s.cmd.map((cm, i) => [cm, i]).filter(([cm]) => !cm.bench), pk = team.map(([cm, i]) => i + cm.cls + cm.tier + cm.who + cm.sex).join();
   if (HUD.pk !== pk) {      // 얼굴 칸은 사람이 바뀔 때만 새로 만든다. 만든 그림을 옮겨 붙이면 기기에 따라 얼굴이 비어 보인다
     HUD.pk = pk; HUD.pm = team.map(([cm, i]) => { const o = { xp: h('i'), lv: h('b'), ex: h('span') }; o.btn = h('button', { onclick: () => partyTap(i) }, faceCanvas(cm), h('u', null, h('i', { id: 'pm-hp' + i })), h('u', { class: 'xp' }, o.xp)); o.el = h('div', { class: 'pmw' }, o.btn, h('small', null, o.lv, o.ex)); return o; });
     pe.replaceChildren(...HUD.pm.map(o => o.el));
@@ -244,12 +244,13 @@ function tabCmd(M) {
   const i = UI.sel, c = s.cmd[i], cl = CLASSES[c.cls], st = calcStats(c), frag = h('div', null);
   const unit = W.units.find(v => v.kind === 'cmd' && v.ci === i && !v.dead), hp = unit ? Math.ceil(unit.hp) : c.hp, mp = unit ? Math.floor(unit.mp) : c.mp;
   const chips = cmdChips(M); if (chips) frag.append(chips);
-  frag.append(h('div', { class: 'hero' }, h('div', { class: 'pic' }, unitPic(cmdSprite(c.cls, c.tier, c.who), 60)), h('div', null,
+  frag.append(h('div', { class: 'hero' }, h('div', { class: 'pic' }, unitPic(cmdSprite(c.cls, c.tier, c.who, c.sex), 60)), h('div', null,
     h('div', null, h('b', null, c.name), ' ', h('span', { class: 'tag' }, cl.name + ' · ' + ARM_FULL[cl.arm])),
     h('div', { class: 'small muted' }, 'Lv.' + c.lv + ' ' + cl.tiers[c.tier - 1] + (c.lv >= MAXLV ? ' · 최고 레벨' : '')),
     h('div', { class: 'xbar' }, h('i', { style: 'width:' + expPct(c, 1) + '%' }), h('b', null, c.lv >= MAXLV ? '경험치 MAX' : '경험치 ' + expPct(c, 2) + '%')),
     c.lv >= MAXLV ? null : h('div', { class: 'small muted' }, fmt(c.exp) + ' / ' + fmt(expNeed(c.lv)) + ' · 다음 레벨까지 ' + fmt(expNeed(c.lv) - c.exp)),
     h('div', { class: 'small', style: 'margin-top:4px' }, cl.tip, h('br'), c.tier < NT ? '레벨 ' + TIER_LV[c.tier] + '에 성장 ▶ ' + cl.tiers[c.tier] : '더 오를 곳이 없는 경지'))));
+  if (i > 0) frag.append(h('div', { class: 'm-foot', style: 'justify-content:flex-start;margin-top:4px' }, h('button', { class: 'btn sm', id: 'btn-sex', onclick: () => sexWin(c, () => M.refresh()) }, '모습 바꾸기 · 지금 ' + (c.sex === 'f' ? '여자' : '남자'))));
   const cell = sl => { const it = c.eq[sl]; return h('button', { class: 'eq' + (it ? ' b' + (it.q | 0) : ''), 'aria-label': slotName(c.cls, sl) + ' ' + (it ? gearName(it) : '비어 있음'), onclick: () => equipPicker(i, sl, M) }, h('i', null, it ? gearIcon(gearInfo(it.id)) : h('span', { class: 'muted' }, '+')), h('span', null, h('small', null, slotName(c.cls, sl)), it ? gearLabel(it) : h('span', { class: 'muted' }, '비어 있음'))); };
   frag.append(h('h3', null, '장비 · 전투력 ' + fmt(cmdPower(c))), h('div', { class: 'doll' }, h('div', null, ['h', 'w', 'g', 'l'].map(cell)), h('div', null, ['a', 'o', 'b', 'r'].map(cell))));
   frag.append(h('div', { class: 'm-foot', style: 'justify-content:flex-start;margin-top:8px' }, h('button', { class: 'btn sm', disabled: !s.gear.length, onclick: () => { const n = wearBest(c); uiLog(n ? c.name + ': 더 좋은 장비 ' + n + '개로 갈아입었습니다.' : '가방에 더 좋은 장비가 없습니다.', n ? 'good' : 'tip'); afterCmdChange(M); } }, '가방에서 가장 좋은 것으로')));
@@ -547,7 +548,7 @@ function doTierUp(i) {
 const EVO = { on: false, t: 0, raf: 0, last: 0, g: null, w: 0, h: 0, dpr: 1, A: null, B: null, parts: [], sparks: [], swapped: false, canClose: false, closing: false, calm: false, col: '#ffd23f', u: 6, up: 10 };
 const EVO_T1 = 1.15;      // 빛을 모으는 시간(초)
 function evoSprite(c0, tier, res) {
-  const sp = rigBig(cmdLook(c0.cls, tier, c0.who), res), c = mkCanvas(sp.c.width, sp.c.height), g = c.getContext('2d'); g.drawImage(sp.c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height); sp.wh = c;
+  const sp = rigBig(cmdLook(c0.cls, tier, c0.who, c0.sex), res), c = mkCanvas(sp.c.width, sp.c.height), g = c.getContext('2d'); g.drawImage(sp.c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height); sp.wh = c;
   return sp;
 }
 function evoSize() {
@@ -556,7 +557,7 @@ function evoSize() {
   EVO.w = w; EVO.h = h; EVO.dpr = dpr; EVO.g = cv.getContext('2d');
 }
 function evoStart(c, oldTier, late, oldCls) {      // oldCls 를 주면 직업이 바뀌는 연출
-  const was = oldCls || c.cls, miss = late ? [] : [artName(was, oldTier, c.who), artName(c.cls, c.tier, c.who)].filter(k => ART_META[k] && !(ART[k] && ART[k].ok));      // 느린 연결: 새 모습이 올 때까지 2초까지만 기다렸다가 튼다
+  const was = oldCls || c.cls, miss = late ? [] : [artName(was, oldTier, c.who, c.sex), artName(c.cls, c.tier, c.who, c.sex)].filter(k => ART_META[k] && !(ART[k] && ART[k].ok));      // 느린 연결: 새 모습이 올 때까지 2초까지만 기다렸다가 튼다
   if (miss.length) { Promise.race([Promise.all(miss.map(artFetch)), new Promise(ok => setTimeout(ok, 2000))]).then(() => { EVO.wait = false; if (G.s && G.s.cmd.includes(c)) evoStart(c, oldTier, true, oldCls); }); EVO.wait = true; return; }
   const el = $('evo'), cl = CLASSES[c.cls], pix = false, rider = !!cmdLook(c.cls, c.tier).rider;
   if (EVO.on) evoEnd();
@@ -564,7 +565,7 @@ function evoStart(c, oldTier, late, oldCls) {      // oldCls 를 주면 직업�
   const m = Math.min(EVO.w, EVO.h), r = Math.random;
   const fit = Math.min(EVO.w * .62, EVO.h * (EVO.h < 480 ? .4 : .44));      // 가운데 그림이 차지할 높이
   EVO.u = pix ? Math.max(3, Math.round(fit / 30)) : clamp(fit / 38, 3.2, 13); EVO.up = (pix ? 9 : 11.5) + (rider ? 4 : 0);
-  EVO.A = evoSprite({ cls: was, who: c.who }, oldTier, EVO.u * EVO.dpr); EVO.B = evoSprite(c, c.tier, EVO.u * EVO.dpr);
+  EVO.A = evoSprite({ cls: was, who: c.who, sex: c.sex }, oldTier, EVO.u * EVO.dpr); EVO.B = evoSprite(c, c.tier, EVO.u * EVO.dpr);
   EVO.col = cmdLook(c.cls, c.tier).cloth || '#ffd23f';
   EVO.calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);      // 움직임 줄이기를 켠 사람에게는 번쩍임 없이 결과만
   EVO.parts = []; EVO.sparks = [];
@@ -657,6 +658,18 @@ function classCards(sel, onSel) {
       h('div', { class: 'pic' }, unitPic(cmdSprite(k, 1), 56)), h('b', null, cl.name), h('small', null, ARM_FULL[cl.arm]));
   }));
 }
+/* 동료의 모습. 처음 만날 때는 직업을 따르고(SEX_OF), 함께하게 될 때와 메뉴 ▶ 지휘관에서 고른다. 주인공은 고르지 않는다 */
+function sexCards(c, pick) {      // c: { cls, tier, who, sex }
+  return h('div', { class: 'cards two' }, ['f', 'm'].map(x => {
+    const n = c.who && talkName(c.who, x), L = n && TALK_ART[n];
+    return h('button', { class: 'card' + (x === c.sex ? ' on' : ''), 'aria-pressed': x === c.sex ? 'true' : 'false', 'data-sex': x, onclick: () => { sfx('ui'); pick(x); } },
+      L ? h('img', { class: 'talk', alt: '', src: 'art/talk/' + n + '-' + (L.includes('smile') ? 'smile' : 'calm') + '.webp' }) : null, h('div', { class: 'pic' }, unitPic(cmdSprite(c.cls, c.tier, c.who, x), 72)), h('b', null, x === 'f' ? '여자' : '남자'));
+  }));
+}
+function sexWin(c, after) {
+  openModal({ title: c.name + '의 모습', cls: 'small', body: M => h('div', null, h('p', { class: 'small muted' }, '함께 다닐 모습을 골라 주세요. 능력은 똑같고, 메뉴 ▶ 지휘관에서 언제든 바꿀 수 있습니다.'),
+    sexCards(c, x => { c.sex = x; refreshCmdUnits(); G.dirty = true; M.refresh(); }), h('div', { class: 'm-foot' }, h('button', { class: 'btn gold', id: 'btn-sex-ok', onclick: () => { closeModal(); saveGame(true); sfx('ui'); if (after) after(); } }, '이 모습으로'))) });
+}
 function classNote(k) {
   const cl = CLASSES[k];
   return h('div', { class: 'note' }, h('b', null, cl.name), ' ', h('span', { class: 'tag' }, ARM_FULL[cl.arm]), h('span', { class: 'tag' }, '사거리 ' + cl.range + '칸'),
@@ -666,14 +679,14 @@ function trRecruit(M) {      // 이야기의 동료 말고, 원하는 직업으�
   const s = G.s, frag = h('div', null, goldLine()), main = s.cmd[0];
   if (s.hired || s.cmd.length >= ROSTER) { frag.append(h('p', null, s.hired ? '더 소개해 줄 사람이 없습니다. 이야기를 따라가면 장마다 새 동료를 만납니다.' : '더 데리고 다닐 수 없습니다.')); return frag; }
   frag.append(h('p', { class: 'small muted' }, '원하는 직업으로 한 명을 영입합니다 · 주지휘관 레벨 ' + HIRE_LV + ' 필요(지금 ' + main.lv + ') · ' + fmt(HIRE_FEE) + 'G. 새 동료는 누구나 레벨 1에서 시작하고, 강한 적과 함께 싸우면 금세 따라옵니다.'));
-  if (!UI.rec) UI.rec = { cls: CLASS_ORDER.find(k => !s.cmd.some(c => c.cls === k)) || 'inf', name: '' };
+  if (!UI.rec) { const k = CLASS_ORDER.find(k => !s.cmd.some(c => c.cls === k)) || 'inf'; UI.rec = { cls: k, sex: SEX_OF(k), name: '' }; }
   const st = UI.rec, cl = CLASSES[st.cls];
-  frag.append(classCards(st.cls, k => { st.cls = k; M.refresh(); }), classNote(st.cls));
+  frag.append(classCards(st.cls, k => { st.cls = k; st.sex = SEX_OF(k); M.refresh(); }), classNote(st.cls), h('h3', null, '모습'), sexCards({ cls: st.cls, tier: 1, sex: st.sex }, x => { st.sex = x; M.refresh(); }));
   frag.append(h('div', { class: 'field' }, h('label', { for: 'rec-name' }, '이름'), h('input', { id: 'rec-name', type: 'text', maxlength: '8', placeholder: '비워 두면 자동', autocomplete: 'off', value: st.name, oninput: e => { st.name = e.target.value; } })));
   const ok = main.lv >= HIRE_LV && s.gold >= HIRE_FEE;
   frag.append(h('div', { class: 'm-foot' }, h('button', { class: 'btn gold', disabled: !ok, onclick: () => {
     if (!ok) return; const nm = (st.name || '').trim().slice(0, 8) || ('부관 ' + cl.name); s.gold -= HIRE_FEE; s.hired = 1; UI.rec = null;
-    joinParty(freshCmd(nm, st.cls, 1)); uiBanner('동료 영입', nm + ' · ' + cl.name + ' Lv.1'); sfx('level'); saveGame(); M.refresh();
+    joinParty(Object.assign(freshCmd(nm, st.cls, 1), { sex: st.sex })); uiBanner('동료 영입', nm + ' · ' + cl.name + ' Lv.1'); sfx('level'); saveGame(); M.refresh();
   } }, ok ? '영입한다 (' + fmt(HIRE_FEE) + 'G)' : (main.lv < HIRE_LV ? '레벨 ' + HIRE_LV + ' 필요' : '골드 부족'))));
   return frag;
 }

@@ -207,7 +207,8 @@ function migrate(s) {
   if (!ZONES[s.map] || ZONES[s.map].scn) s.map = 'town';
   s.active = clamp(s.active | 0, 0, s.cmd.length - 1); s.gold = Math.max(0, Math.floor(+s.gold || 0)); s.play = Math.max(0, +s.play || 0); s.kills = Math.max(0, s.kills | 0);
   if (!s.q || typeof s.q.i !== 'number') s.q = { i: 0, n: 0 };
-  s.cmd[0].who = 'hero'; delete s.cmd[0].bench; { let n = 0; for (const c of s.cmd) if (!c.bench && ++n > CREW) c.bench = 1; } if (s.cmd[s.active].bench) s.active = 0;
+  s.cmd[0].who = 'hero'; s.cmd.forEach((c, i) => { if (!i) delete c.sex; else if (c.sex !== 'f' && c.sex !== 'm') c.sex = c.who === 'girl' ? 'f' : 'm'; });      // 고르기 전부터 함께한 동료는 보던 모습 그대로
+  delete s.cmd[0].bench; { let n = 0; for (const c of s.cmd) if (!c.bench && ++n > CREW) c.bench = 1; } if (s.cmd[s.active].bench) s.active = 0;
   for (const k of ['opt', 'tips', 'flags', 'seen', 'inv', 'eggs', 'story']) if (!s[k] || typeof s[k] !== 'object') s[k] = d[k];
   for (const k in d.opt) if (s.opt[k] === undefined) s.opt[k] = d.opt[k];
   if ((s.v | 0) < 4 && s.q.i >= 4) s.q.i = s.q.i >= 15 ? 16 : s.q.i + 1;      // 퀘스트 둘(초원의 폭군, 밤을 먹는 자)이 사이에 끼었다

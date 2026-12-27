@@ -2,20 +2,20 @@
    art/<이름><단>.webp 한 장에 기본 자세(idle)와 동작 네 장(w1·w2 걷기, up 치켜들기, hit 휘두르기)이 가로로 이어져 있고, 자리는 ART_META 에 있다.
    필요한 단만 그때그때 내려받고, 아직 안 온 동안에는 코드로 그린 인물이 대신 나온다. */
 const ART = {};
-const artName = (cls, tier, who) => (who === 'girl' && cls === 'priest' ? 'girl' : cls) + tier;
+const artName = (cls, tier, who, sex) => (who === 'girl' && cls === 'priest' ? 'girl' + (sex === 'm' ? 'm' : '') : cls + (sex === 'f' ? 'f' : '')) + tier;      // 그림은 직업마다 남자, 이름 끝이 f 면 여자. 리에나는 girl(여자)·girlm(남자)
 function artFetch(k) {
   if (!ART_META[k]) return Promise.resolve(); if (ART[k]) return ART[k].wait;
   const a = ART[k] = Object.assign({ im: new Image(), ok: false }, ART_META[k]); return a.wait = new Promise(done => { a.im.onload = () => { a.ok = true; done(); artReady(k); }; a.im.onerror = done; a.im.src = 'art/' + k + '.webp'; });
 }
-function artOf(cls, tier, who) { const k = artName(cls, tier, who); artFetch(k); return ART[k] && ART[k].ok ? ART[k] : null; }
+function artOf(cls, tier, who, sex) { const k = artName(cls, tier, who, sex); artFetch(k); return ART[k] && ART[k].ok ? ART[k] : null; }
 function artReady(k) {      // 뒤늦게 온 그림: 이미 서 있는 사람과 얼굴 칸도 새 그림으로
   if (k[1] === '_') { picReady(k); return; }
-  for (const n in _cmdSprS) if (n.startsWith(k.replace('girl', 'priest'))) delete _cmdSprS[n];
-  for (const u of W.units || []) if (u.c) u.spr = cmdSprite(u.c.cls, u.c.tier, u.c.who); HUD.pk = ''; if (HUD.faceKey) { HUD.faceKey = null; hudDirty(); }
+  for (const n in _cmdSprS) if (n.startsWith(k + '|')) delete _cmdSprS[n];
+  for (const u of W.units || []) if (u.c) u.spr = cmdSprite(u.c.cls, u.c.tier, u.c.who, u.c.sex); HUD.pk = ''; if (HUD.faceKey) { HUD.faceKey = null; hudDirty(); }
   if (!G.started && R.cv) { if (ART_TITLE.includes(k) && !$('title').classList.contains('key')) paintTitleBg(); if (UI.stack.length && !/INPUT/.test((document.activeElement || {}).tagName)) UI.stack[UI.stack.length - 1].refresh(); }      // 이름을 적는 중이면 건드리지 않는다
   if (k === 'uni' && STY.on && STY.uni && !$('st-l').hidden) storyWho('l', 'hero', STY.ex || 'calm');
 }
-function artParty(s) { const L = []; for (const c of (s && s.cmd) || []) for (const t of [c.tier, c.tier + 1]) L.push(artName(c.cls, t, c.who)); return L; }
+function artParty(s) { const L = []; for (const c of (s && s.cmd) || []) for (const t of [c.tier, c.tier + 1]) L.push(artName(c.cls, t, c.who, c.sex)); return L; }
 const ART_TITLE = ['pike5', 'girl8', 'inf9'];      // 풍경을 못 받았을 때 코드로 그리는 첫 화면의 세 사람
 function artLoad(s) {      // 부대와 1단 그림을 받는다. 약속은 다 왔을 때, 늦어도 1.5초 뒤에 풀린다. 더 늦게 온 그림은 artReady 가 바꿔 끼운다
   return Promise.race([Promise.all(artParty(s).concat(CLASS_ORDER.map(k => k + 1), 'girl1', 'uni').map(artFetch)), new Promise(ok => setTimeout(ok, 1500))]);

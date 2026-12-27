@@ -20,7 +20,7 @@ const { open } = require('./lib');
   });
   await step('the story has a large portrait for every face it asks for', async () => {
     const r = await page.evaluate(async () => {
-      const need = new Set(), miss = []; for (const sc of STORY) { let uni = false; for (const l of sc.lines) { if (l[0] === '%') uni = l === '%uni'; const m = l.match(/^(\w+)\.(\w+)\??\|/); if (m) need.add((m[1] === 'hero' && uni ? 'uni' : m[1]) + '-' + m[2]); } }
+      const need = new Set(), miss = []; for (const sc of STORY) { let uni = false; for (const l of sc.lines) { if (l[0] === '%') uni = l === '%uni'; const m = l.match(/^(\w+)\.(\w+)\??\|/); if (m) for (const n of m[1] === 'hero' && uni ? ['uni'] : CAST[m[1]] ? [talkName(m[1], 'f'), talkName(m[1], 'm')] : [m[1]]) need.add(n + '-' + m[2]); } }      // 동료는 두 성별 모두
       const have = Object.keys(TALK_ART).flatMap(n => TALK_ART[n].map(x => n + '-' + x)); have.forEach(talkFetch); for (let i = 0; i < 100 && have.some(k => !TALK[k].ok); i++) await new Promise(r => setTimeout(r, 100));
       if (have.length) for (const k of need) if (!have.includes(k)) miss.push(k); return { need: need.size, have: have.length, miss, bad: have.filter(k => !TALK[k].ok) };
     });

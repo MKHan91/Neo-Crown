@@ -315,6 +315,7 @@ canvas{image-rendering:crisp-edges;image-rendering:pixelated}
 .mbar{height:8px;background:var(--well);box-shadow:inset 0 0 0 1px var(--edge)} .mbar i{display:block;height:100%;background:var(--exp)}
 .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .card{border:0;background:var(--card);color:var(--ink);padding:8px 4px 6px;cursor:pointer;box-shadow:0 0 0 1px var(--edge);display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}
+.cards.two{grid-template-columns:repeat(2,minmax(0,1fr))} .cards.two b{margin-top:6px} .card img.talk{width:100%;height:150px;object-fit:cover;object-position:50% 0}
 .card.on{background:var(--pic);box-shadow:0 0 0 2px var(--dawn)}
 .card .pic{height:66px;display:grid;place-items:center} .card small{font:11px/1.2 var(--f-small);color:var(--muted)}
 .tag{display:inline-block;font:11px/1.2 var(--f-small);padding:2px 5px;background:var(--well);color:var(--accent);margin-right:4px}
@@ -1582,7 +1583,12 @@ const WHO_LOOK = {      // 이야기의 세 사람은 병종이 달라도 같은
   kai: { hair: '#dc6a2e', hairStyle: 'spiky', eye: '#3f8f5c' },
   fin: { hair: '#e6c26a', hairStyle: 'short', eye: '#4f9a5a' }, noa: { hair: '#5a3f8c', hairStyle: 'spiky', eye: '#5a6ad0' }, leon: { hair: '#7a2a30', hairStyle: 'short', eye: '#a05a30' }, siel: { hair: '#e2e6f0', hairStyle: 'short', eye: '#6a9ac9' },
 };
-function cmdLook(cls, tier, who) {
+const SEX_OF = cls => cls === 'mage' || cls === 'priest' ? 'f' : 'm';      // 처음 만날 때의 모습: 마법사와 신관은 여자, 나머지는 남자. 동료가 될 때 고를 수 있다
+function sexLook(o, who, sex) {      // 원래 모습과 다른 성별을 골랐을 때의 머리와 눈매 (주인공은 sex 가 없다)
+  if (!sex || (who === 'girl' ? sex === 'f' : who && sex === 'm')) return;
+  if (sex === 'f') { o.lash = 1; if (o.hairStyle !== 'pony') o.hairStyle = 'long'; } else { o.lash = 0; if (o.hairStyle !== 'spiky') o.hairStyle = 'short'; }
+}
+function cmdLook(cls, tier, who, sex) {
   const t = clamp(tier | 0, 1, NT) - 1, L = CLASS_LOOK[cls] || CLASS_LOOK.inf, T = TIER_GEAR[t], ci = TIER_COL[t], at = a => a ? a[ci] : undefined;
   const o = {
     hair: L.hair, hairStyle: L.hairStyle, eye: L.eye, weapon: L.weapon, robe: L.robe, rider: L.rider, hero: 1, tier: t + 1,
@@ -1596,12 +1602,12 @@ function cmdLook(cls, tier, who) {
   if (L.rider) { o.barding = T.arm >= 4; o.capar = T.arm >= 3 ? at(L.saddle) : null; }
   if (t === 10) { o.metal = mixHex(o.metal, '#f0c040', .5); o.capeIn = '#ffd23f'; if (o.cape) o.cape = mixHex(o.cape, '#1a1430', .25); }      // 11단 레전드마스터: 금빛으로 물든 갑옷
   if (T.arm >= 6) { o.trim = '#f0c75a'; o.capeIn = '#f0c75a'; o.legs = '#d9d2bc'; }
-  Object.assign(o, WHO_LOOK[who]);
-  o.art = artOf(cls, t + 1, who);
-  if (who === 'girl') o.head = o.head.map(k => k === 'mitre' ? 'circlet' : k).concat('ribbon');
+  Object.assign(o, WHO_LOOK[who]); sexLook(o, who, sex);
+  o.art = artOf(cls, t + 1, who, sex);
+  if (who === 'girl' && sex !== 'm') o.head = o.head.map(k => k === 'mitre' ? 'circlet' : k).concat('ribbon');
   return o;
 }
-function cmdSprite(cls, tier, who) { return softCmd(cls, tier, who); }
+function cmdSprite(cls, tier, who, sex) { return softCmd(cls, tier, who, sex); }
 /* ================= 02b soft kit · 그림 도구 =================
    곡선·그라데이션으로 그린다. 좌표 단위는 "아트 px"(타일 = 16)이고,
    발밑 가운데가 (0,0), 위쪽이 -y. 텍스처는 SK 배로 크게 구워 두고 화면에서 부드럽게 줄여 쓴다. */
@@ -2043,20 +2049,20 @@ function rigBig(o, res) {      // 전직 연출·대화 장면용 큰 그림
    art/<이름><단>.webp 한 장에 기본 자세(idle)와 동작 네 장(w1·w2 걷기, up 치켜들기, hit 휘두르기)이 가로로 이어져 있고, 자리는 ART_META 에 있다.
    필요한 단만 그때그때 내려받고, 아직 안 온 동안에는 코드로 그린 인물이 대신 나온다. */
 const ART = {};
-const artName = (cls, tier, who) => (who === 'girl' && cls === 'priest' ? 'girl' : cls) + tier;
+const artName = (cls, tier, who, sex) => (who === 'girl' && cls === 'priest' ? 'girl' + (sex === 'm' ? 'm' : '') : cls + (sex === 'f' ? 'f' : '')) + tier;      // 그림은 직업마다 남자, 이름 끝이 f 면 여자. 리에나는 girl(여자)·girlm(남자)
 function artFetch(k) {
   if (!ART_META[k]) return Promise.resolve(); if (ART[k]) return ART[k].wait;
   const a = ART[k] = Object.assign({ im: new Image(), ok: false }, ART_META[k]); return a.wait = new Promise(done => { a.im.onload = () => { a.ok = true; done(); artReady(k); }; a.im.onerror = done; a.im.src = 'art/' + k + '.webp'; });
 }
-function artOf(cls, tier, who) { const k = artName(cls, tier, who); artFetch(k); return ART[k] && ART[k].ok ? ART[k] : null; }
+function artOf(cls, tier, who, sex) { const k = artName(cls, tier, who, sex); artFetch(k); return ART[k] && ART[k].ok ? ART[k] : null; }
 function artReady(k) {      // 뒤늦게 온 그림: 이미 서 있는 사람과 얼굴 칸도 새 그림으로
   if (k[1] === '_') { picReady(k); return; }
-  for (const n in _cmdSprS) if (n.startsWith(k.replace('girl', 'priest'))) delete _cmdSprS[n];
-  for (const u of W.units || []) if (u.c) u.spr = cmdSprite(u.c.cls, u.c.tier, u.c.who); HUD.pk = ''; if (HUD.faceKey) { HUD.faceKey = null; hudDirty(); }
+  for (const n in _cmdSprS) if (n.startsWith(k + '|')) delete _cmdSprS[n];
+  for (const u of W.units || []) if (u.c) u.spr = cmdSprite(u.c.cls, u.c.tier, u.c.who, u.c.sex); HUD.pk = ''; if (HUD.faceKey) { HUD.faceKey = null; hudDirty(); }
   if (!G.started && R.cv) { if (ART_TITLE.includes(k) && !$('title').classList.contains('key')) paintTitleBg(); if (UI.stack.length && !/INPUT/.test((document.activeElement || {}).tagName)) UI.stack[UI.stack.length - 1].refresh(); }      // 이름을 적는 중이면 건드리지 않는다
   if (k === 'uni' && STY.on && STY.uni && !$('st-l').hidden) storyWho('l', 'hero', STY.ex || 'calm');
 }
-function artParty(s) { const L = []; for (const c of (s && s.cmd) || []) for (const t of [c.tier, c.tier + 1]) L.push(artName(c.cls, t, c.who)); return L; }
+function artParty(s) { const L = []; for (const c of (s && s.cmd) || []) for (const t of [c.tier, c.tier + 1]) L.push(artName(c.cls, t, c.who, c.sex)); return L; }
 const ART_TITLE = ['pike5', 'girl8', 'inf9'];      // 풍경을 못 받았을 때 코드로 그리는 첫 화면의 세 사람
 function artLoad(s) {      // 부대와 1단 그림을 받는다. 약속은 다 왔을 때, 늦어도 1.5초 뒤에 풀린다. 더 늦게 온 그림은 artReady 가 바꿔 끼운다
   return Promise.race([Promise.all(artParty(s).concat(CLASS_ORDER.map(k => k + 1), 'girl1', 'uni').map(artFetch)), new Promise(ok => setTimeout(ok, 1500))]);
@@ -2353,9 +2359,9 @@ function softMonCode(id) {
 }
 function softNpc(id, k) { return SNPC[id] ? picNpc(id, rigSprite(SNPC[id], k)) : undefined; }
 const _cmdSprS = {};
-function softCmd(cls, tier, who) {
-  const k = cls + tier + (who || '');
-  if (!_cmdSprS[k]) _cmdSprS[k] = rigSprite(cmdLook(cls, tier, who));
+function softCmd(cls, tier, who, sex) {
+  const k = artName(cls, tier, who, sex) + '|' + (who || '') + (sex || '');
+  if (!_cmdSprS[k]) _cmdSprS[k] = rigSprite(cmdLook(cls, tier, who, sex));
   return _cmdSprS[k];
 }
 
@@ -3224,7 +3230,7 @@ function mkUnit(o) {
 function applyCmdStats(u) {
   const c = u.c, st = calcStats(c), cl = CLASSES[c.cls];
   u.maxHp = st.maxHp; u.maxMp = st.maxMp; u.atk = st.atk; u.matk = st.matk; u.def = st.def; u.mdef = st.mdef; u.crit = st.crit; u.maxTick = st.maxTick;
-  u.range = Math.max(1, cl.range + (u.buffs.snipe ? 2 : 0) + wv(u, 'rng')); u.arm = cl.arm; u.dtype = cl.dtype; u.mvc = Math.max(3, cl.mv * clamp(1 - wv(u, 'mv') / 100, .35, 2)); u.ac = atkCost(u); u.name = c.name; u.lv = c.lv; u.spr = cmdSprite(c.cls, c.tier, c.who); artFetch(artName(c.cls, c.tier + 1, c.who));      // 다음 단 그림은 전직 연출 전에 미리 받아 둔다
+  u.range = Math.max(1, cl.range + (u.buffs.snipe ? 2 : 0) + wv(u, 'rng')); u.arm = cl.arm; u.dtype = cl.dtype; u.mvc = Math.max(3, cl.mv * clamp(1 - wv(u, 'mv') / 100, .35, 2)); u.ac = atkCost(u); u.name = c.name; u.lv = c.lv; u.spr = cmdSprite(c.cls, c.tier, c.who, c.sex); artFetch(artName(c.cls, c.tier + 1, c.who, c.sex));      // 다음 단 그림은 전직 연출 전에 미리 받아 둔다
  
   if (W.pet && W.pet.p.kind === 'pebble' && u === W.ctrl) u.def *= 1 + 0.1 * petStage(W.pet.p) + 0.004 * W.pet.p.lv;
   if (u.hp > u.maxHp) u.hp = u.maxHp; if (u.mp > u.maxMp) u.mp = u.maxMp;
@@ -5706,7 +5712,7 @@ function cmdChips(M) {
   return box;
 }
 function faceCanvas(c, css) {
-  const spec = cmdSprite(c.cls, c.tier, c.who), sp = spec.fr[0], cv = mkCanvas(96, 96), g = cv.getContext('2d');
+  const spec = cmdSprite(c.cls, c.tier, c.who, c.sex), sp = spec.fr[0], cv = mkCanvas(96, 96), g = cv.getContext('2d');
   const f = spec.face, r = f[2] * 1.1; g.drawImage(sp.c, (sp.ax + f[0] - r) * SK, (sp.ay + f[1] - .8 - r) * SK, r * 2 * SK, r * 2 * SK, 0, 0, 96, 96);
   if (css) { cv.style.width = css + 'px'; cv.style.height = css + 'px'; cv.style.background = '#f6dfcf'; }
   return cv;
@@ -5759,14 +5765,14 @@ function hudRebuild() {
   const inB = B.on, my = inB && B.phase === 'player' && !W.auto;
   $('hud').classList.toggle('battle', inB);
   $('me-name').textContent = c.name; $('me-lv').textContent = 'Lv.' + c.lv + ' ' + tierName(c);
-  const fk = c.cls + c.tier + c.who; if (HUD.faceKey !== fk) { HUD.faceKey = fk; $('me-face').replaceChildren(faceCanvas(c)); }
+  const fk = c.cls + c.tier + c.who + c.sex; if (HUD.faceKey !== fk) { HUD.faceKey = fk; $('me-face').replaceChildren(faceCanvas(c)); }
   $('exp-fill').style.width = expPct(c, 1) + '%'; $('exp-txt').textContent = 'Exp ' + expPct(c, 2) + '%';
   $('gold').textContent = fmt(s.gold) + ' G'; $('btn-menu').classList.toggle('pt', s.cmd.some(x => x.sp > 0 || skCan(x)));
   $('zone').textContent = W.map ? W.map.name + (W.map.def.lv ? ' · Lv.' + W.map.def.lv : '') : '';
   const q = curQuest();
   $('quest').textContent = q ? ('▶ ' + q.t + (q.type === 'kill' ? ' ' + Math.min(s.q.n, q.n) + '/' + q.n : '')) : '▶ 모든 퀘스트 완료';
   const pe = $('party');
-  const team = s.cmd.length < 2 ? [] : s.cmd.map((cm, i) => [cm, i]).filter(([cm]) => !cm.bench), pk = team.map(([cm, i]) => i + cm.cls + cm.tier + cm.who).join();
+  const team = s.cmd.length < 2 ? [] : s.cmd.map((cm, i) => [cm, i]).filter(([cm]) => !cm.bench), pk = team.map(([cm, i]) => i + cm.cls + cm.tier + cm.who + cm.sex).join();
   if (HUD.pk !== pk) {      // 얼굴 칸은 사람이 바뀔 때만 새로 만든다. 만든 그림을 옮겨 붙이면 기기에 따라 얼굴이 비어 보인다
     HUD.pk = pk; HUD.pm = team.map(([cm, i]) => { const o = { xp: h('i'), lv: h('b'), ex: h('span') }; o.btn = h('button', { onclick: () => partyTap(i) }, faceCanvas(cm), h('u', null, h('i', { id: 'pm-hp' + i })), h('u', { class: 'xp' }, o.xp)); o.el = h('div', { class: 'pmw' }, o.btn, h('small', null, o.lv, o.ex)); return o; });
     pe.replaceChildren(...HUD.pm.map(o => o.el));
@@ -5931,12 +5937,13 @@ function tabCmd(M) {
   const i = UI.sel, c = s.cmd[i], cl = CLASSES[c.cls], st = calcStats(c), frag = h('div', null);
   const unit = W.units.find(v => v.kind === 'cmd' && v.ci === i && !v.dead), hp = unit ? Math.ceil(unit.hp) : c.hp, mp = unit ? Math.floor(unit.mp) : c.mp;
   const chips = cmdChips(M); if (chips) frag.append(chips);
-  frag.append(h('div', { class: 'hero' }, h('div', { class: 'pic' }, unitPic(cmdSprite(c.cls, c.tier, c.who), 60)), h('div', null,
+  frag.append(h('div', { class: 'hero' }, h('div', { class: 'pic' }, unitPic(cmdSprite(c.cls, c.tier, c.who, c.sex), 60)), h('div', null,
     h('div', null, h('b', null, c.name), ' ', h('span', { class: 'tag' }, cl.name + ' · ' + ARM_FULL[cl.arm])),
     h('div', { class: 'small muted' }, 'Lv.' + c.lv + ' ' + cl.tiers[c.tier - 1] + (c.lv >= MAXLV ? ' · 최고 레벨' : '')),
     h('div', { class: 'xbar' }, h('i', { style: 'width:' + expPct(c, 1) + '%' }), h('b', null, c.lv >= MAXLV ? '경험치 MAX' : '경험치 ' + expPct(c, 2) + '%')),
     c.lv >= MAXLV ? null : h('div', { class: 'small muted' }, fmt(c.exp) + ' / ' + fmt(expNeed(c.lv)) + ' · 다음 레벨까지 ' + fmt(expNeed(c.lv) - c.exp)),
     h('div', { class: 'small', style: 'margin-top:4px' }, cl.tip, h('br'), c.tier < NT ? '레벨 ' + TIER_LV[c.tier] + '에 성장 ▶ ' + cl.tiers[c.tier] : '더 오를 곳이 없는 경지'))));
+  if (i > 0) frag.append(h('div', { class: 'm-foot', style: 'justify-content:flex-start;margin-top:4px' }, h('button', { class: 'btn sm', id: 'btn-sex', onclick: () => sexWin(c, () => M.refresh()) }, '모습 바꾸기 · 지금 ' + (c.sex === 'f' ? '여자' : '남자'))));
   const cell = sl => { const it = c.eq[sl]; return h('button', { class: 'eq' + (it ? ' b' + (it.q | 0) : ''), 'aria-label': slotName(c.cls, sl) + ' ' + (it ? gearName(it) : '비어 있음'), onclick: () => equipPicker(i, sl, M) }, h('i', null, it ? gearIcon(gearInfo(it.id)) : h('span', { class: 'muted' }, '+')), h('span', null, h('small', null, slotName(c.cls, sl)), it ? gearLabel(it) : h('span', { class: 'muted' }, '비어 있음'))); };
   frag.append(h('h3', null, '장비 · 전투력 ' + fmt(cmdPower(c))), h('div', { class: 'doll' }, h('div', null, ['h', 'w', 'g', 'l'].map(cell)), h('div', null, ['a', 'o', 'b', 'r'].map(cell))));
   frag.append(h('div', { class: 'm-foot', style: 'justify-content:flex-start;margin-top:8px' }, h('button', { class: 'btn sm', disabled: !s.gear.length, onclick: () => { const n = wearBest(c); uiLog(n ? c.name + ': 더 좋은 장비 ' + n + '개로 갈아입었습니다.' : '가방에 더 좋은 장비가 없습니다.', n ? 'good' : 'tip'); afterCmdChange(M); } }, '가방에서 가장 좋은 것으로')));
@@ -6234,7 +6241,7 @@ function doTierUp(i) {
 const EVO = { on: false, t: 0, raf: 0, last: 0, g: null, w: 0, h: 0, dpr: 1, A: null, B: null, parts: [], sparks: [], swapped: false, canClose: false, closing: false, calm: false, col: '#ffd23f', u: 6, up: 10 };
 const EVO_T1 = 1.15;      // 빛을 모으는 시간(초)
 function evoSprite(c0, tier, res) {
-  const sp = rigBig(cmdLook(c0.cls, tier, c0.who), res), c = mkCanvas(sp.c.width, sp.c.height), g = c.getContext('2d'); g.drawImage(sp.c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height); sp.wh = c;
+  const sp = rigBig(cmdLook(c0.cls, tier, c0.who, c0.sex), res), c = mkCanvas(sp.c.width, sp.c.height), g = c.getContext('2d'); g.drawImage(sp.c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height); sp.wh = c;
   return sp;
 }
 function evoSize() {
@@ -6243,7 +6250,7 @@ function evoSize() {
   EVO.w = w; EVO.h = h; EVO.dpr = dpr; EVO.g = cv.getContext('2d');
 }
 function evoStart(c, oldTier, late, oldCls) {      // oldCls 를 주면 직업이 바뀌는 연출
-  const was = oldCls || c.cls, miss = late ? [] : [artName(was, oldTier, c.who), artName(c.cls, c.tier, c.who)].filter(k => ART_META[k] && !(ART[k] && ART[k].ok));      // 느린 연결: 새 모습이 올 때까지 2초까지만 기다렸다가 튼다
+  const was = oldCls || c.cls, miss = late ? [] : [artName(was, oldTier, c.who, c.sex), artName(c.cls, c.tier, c.who, c.sex)].filter(k => ART_META[k] && !(ART[k] && ART[k].ok));      // 느린 연결: 새 모습이 올 때까지 2초까지만 기다렸다가 튼다
   if (miss.length) { Promise.race([Promise.all(miss.map(artFetch)), new Promise(ok => setTimeout(ok, 2000))]).then(() => { EVO.wait = false; if (G.s && G.s.cmd.includes(c)) evoStart(c, oldTier, true, oldCls); }); EVO.wait = true; return; }
   const el = $('evo'), cl = CLASSES[c.cls], pix = false, rider = !!cmdLook(c.cls, c.tier).rider;
   if (EVO.on) evoEnd();
@@ -6251,7 +6258,7 @@ function evoStart(c, oldTier, late, oldCls) {      // oldCls 를 주면 직업�
   const m = Math.min(EVO.w, EVO.h), r = Math.random;
   const fit = Math.min(EVO.w * .62, EVO.h * (EVO.h < 480 ? .4 : .44));      // 가운데 그림이 차지할 높이
   EVO.u = pix ? Math.max(3, Math.round(fit / 30)) : clamp(fit / 38, 3.2, 13); EVO.up = (pix ? 9 : 11.5) + (rider ? 4 : 0);
-  EVO.A = evoSprite({ cls: was, who: c.who }, oldTier, EVO.u * EVO.dpr); EVO.B = evoSprite(c, c.tier, EVO.u * EVO.dpr);
+  EVO.A = evoSprite({ cls: was, who: c.who, sex: c.sex }, oldTier, EVO.u * EVO.dpr); EVO.B = evoSprite(c, c.tier, EVO.u * EVO.dpr);
   EVO.col = cmdLook(c.cls, c.tier).cloth || '#ffd23f';
   EVO.calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);      // 움직임 줄이기를 켠 사람에게는 번쩍임 없이 결과만
   EVO.parts = []; EVO.sparks = [];
@@ -6344,6 +6351,18 @@ function classCards(sel, onSel) {
       h('div', { class: 'pic' }, unitPic(cmdSprite(k, 1), 56)), h('b', null, cl.name), h('small', null, ARM_FULL[cl.arm]));
   }));
 }
+/* 동료의 모습. 처음 만날 때는 직업을 따르고(SEX_OF), 함께하게 될 때와 메뉴 ▶ 지휘관에서 고른다. 주인공은 고르지 않는다 */
+function sexCards(c, pick) {      // c: { cls, tier, who, sex }
+  return h('div', { class: 'cards two' }, ['f', 'm'].map(x => {
+    const n = c.who && talkName(c.who, x), L = n && TALK_ART[n];
+    return h('button', { class: 'card' + (x === c.sex ? ' on' : ''), 'aria-pressed': x === c.sex ? 'true' : 'false', 'data-sex': x, onclick: () => { sfx('ui'); pick(x); } },
+      L ? h('img', { class: 'talk', alt: '', src: 'art/talk/' + n + '-' + (L.includes('smile') ? 'smile' : 'calm') + '.webp' }) : null, h('div', { class: 'pic' }, unitPic(cmdSprite(c.cls, c.tier, c.who, x), 72)), h('b', null, x === 'f' ? '여자' : '남자'));
+  }));
+}
+function sexWin(c, after) {
+  openModal({ title: c.name + '의 모습', cls: 'small', body: M => h('div', null, h('p', { class: 'small muted' }, '함께 다닐 모습을 골라 주세요. 능력은 똑같고, 메뉴 ▶ 지휘관에서 언제든 바꿀 수 있습니다.'),
+    sexCards(c, x => { c.sex = x; refreshCmdUnits(); G.dirty = true; M.refresh(); }), h('div', { class: 'm-foot' }, h('button', { class: 'btn gold', id: 'btn-sex-ok', onclick: () => { closeModal(); saveGame(true); sfx('ui'); if (after) after(); } }, '이 모습으로'))) });
+}
 function classNote(k) {
   const cl = CLASSES[k];
   return h('div', { class: 'note' }, h('b', null, cl.name), ' ', h('span', { class: 'tag' }, ARM_FULL[cl.arm]), h('span', { class: 'tag' }, '사거리 ' + cl.range + '칸'),
@@ -6353,14 +6372,14 @@ function trRecruit(M) {      // 이야기의 동료 말고, 원하는 직업으�
   const s = G.s, frag = h('div', null, goldLine()), main = s.cmd[0];
   if (s.hired || s.cmd.length >= ROSTER) { frag.append(h('p', null, s.hired ? '더 소개해 줄 사람이 없습니다. 이야기를 따라가면 장마다 새 동료를 만납니다.' : '더 데리고 다닐 수 없습니다.')); return frag; }
   frag.append(h('p', { class: 'small muted' }, '원하는 직업으로 한 명을 영입합니다 · 주지휘관 레벨 ' + HIRE_LV + ' 필요(지금 ' + main.lv + ') · ' + fmt(HIRE_FEE) + 'G. 새 동료는 누구나 레벨 1에서 시작하고, 강한 적과 함께 싸우면 금세 따라옵니다.'));
-  if (!UI.rec) UI.rec = { cls: CLASS_ORDER.find(k => !s.cmd.some(c => c.cls === k)) || 'inf', name: '' };
+  if (!UI.rec) { const k = CLASS_ORDER.find(k => !s.cmd.some(c => c.cls === k)) || 'inf'; UI.rec = { cls: k, sex: SEX_OF(k), name: '' }; }
   const st = UI.rec, cl = CLASSES[st.cls];
-  frag.append(classCards(st.cls, k => { st.cls = k; M.refresh(); }), classNote(st.cls));
+  frag.append(classCards(st.cls, k => { st.cls = k; st.sex = SEX_OF(k); M.refresh(); }), classNote(st.cls), h('h3', null, '모습'), sexCards({ cls: st.cls, tier: 1, sex: st.sex }, x => { st.sex = x; M.refresh(); }));
   frag.append(h('div', { class: 'field' }, h('label', { for: 'rec-name' }, '이름'), h('input', { id: 'rec-name', type: 'text', maxlength: '8', placeholder: '비워 두면 자동', autocomplete: 'off', value: st.name, oninput: e => { st.name = e.target.value; } })));
   const ok = main.lv >= HIRE_LV && s.gold >= HIRE_FEE;
   frag.append(h('div', { class: 'm-foot' }, h('button', { class: 'btn gold', disabled: !ok, onclick: () => {
     if (!ok) return; const nm = (st.name || '').trim().slice(0, 8) || ('부관 ' + cl.name); s.gold -= HIRE_FEE; s.hired = 1; UI.rec = null;
-    joinParty(freshCmd(nm, st.cls, 1)); uiBanner('동료 영입', nm + ' · ' + cl.name + ' Lv.1'); sfx('level'); saveGame(); M.refresh();
+    joinParty(Object.assign(freshCmd(nm, st.cls, 1), { sex: st.sex })); uiBanner('동료 영입', nm + ' · ' + cl.name + ' Lv.1'); sfx('level'); saveGame(); M.refresh();
   } }, ok ? '영입한다 (' + fmt(HIRE_FEE) + 'G)' : (main.lv < HIRE_LV ? '레벨 ' + HIRE_LV + ' 필요' : '골드 부족'))));
   return frag;
 }
@@ -6541,7 +6560,7 @@ function openCreate(slot) {
 /* ================= 06b story · 이야기: 대본, 배경, 대화 장면 =================
    줄 하나가 대사 하나다.  '|글' 해설 · 'hero.sad|글' 인물.표정 · 'girl.sad?|글' 이름을 ??? 로 · '=이름|글' 그림 없는 목소리
    '@room' 배경 바꾸기 · '@' 배경 없이 지금 지도 위에서 · '!evo2' 효과음 · '%uni' 교복으로, '%gear' 지금 차림으로
-   {n} 주인공 이름, {n은} {n이} {n을} {n아} 는 받침에 맞춰 바뀐다. {무기를} 은 주인공이 든 무기. */
+   {siel?소녀가:소년이} 는 그 동료의 성별을 따른다 (여자:남자). {n} 주인공 이름, {n은} {n이} {n을} {n아} 는 받침에 맞춰 바뀐다. {무기를} 은 주인공이 든 무기. */
 const CAST = {      // 이야기마다 만나는 동료. 주인공과 직업이 겹치면 alt 로 바뀐다
   girl: { name: '리에나', cls: () => 'priest', ch: 1 },
   kai: { name: '카이', cls: m => m.cls === 'pike' ? 'cav' : 'pike', ch: 2 },
@@ -6551,15 +6570,18 @@ const CAST = {      // 이야기마다 만나는 동료. 주인공과 직업이 
   siel: { name: '시엘', cls: m => m.cls === 'priest' ? 'inf' : 'priest', ch: 6 },
 };
 function storyJoin(who) {      // 새 동료는 주인공의 레벨과 상관없이 레벨 1에서 시작한다
-  const s = G.s, d = CAST[who]; if (s.cmd.length >= ROSTER || s.cmd.some(c => c.who === who)) return;
-  const c = freshCmd(d.name, d.cls(s.cmd[0]), 1); c.who = who; joinParty(c);
-  uiBanner(josa(d.name, '이', '가') + ' 동료가 되었다!', CLASSES[c.cls].name + ' · Lv.1'); uiLog(josa(d.name, '이', '가') + ' 동료가 되었습니다. (' + CLASSES[c.cls].name + ' Lv.1)', 'gold'); sfx('level');
+  const s = G.s, d = CAST[who]; if (s.cmd.length >= ROSTER || s.cmd.some(c => c.who === who)) return null;
+  const c = freshCmd(d.name, d.cls(s.cmd[0]), 1); c.who = who; c.sex = SEX_OF(c.cls); joinParty(c);
+  uiBanner(josa(d.name, '이', '가') + ' 동료가 되었다!', CLASSES[c.cls].name + ' · Lv.1'); uiLog(josa(d.name, '이', '가') + ' 동료가 되었습니다. (' + CLASSES[c.cls].name + ' Lv.1)', 'gold'); sfx('level'); return c;
 }
+function storyMeet(who) { const c = storyJoin(who); if (c) sexWin(c); }      // 먼저 합류시키고 모습을 묻는다: 묻는 사이에 창을 닫아도 동료를 잃지 않게
+const storySex = who => { if (!CAST[who]) return undefined; const c = G.s.cmd.find(x => x.who === who); return c ? c.sex : SEX_OF(CAST[who].cls(G.s.cmd[0])); };
+const talkName = (who, sex) => who + (who === 'girl' ? (sex === 'm' ? 'm' : '') : (sex === 'f' ? 'f' : ''));      // 큰 인물 그림의 이름
 const inTown = () => W.mode === 'town', inField = () => W.mode === 'field';
 /* when: 여기까지 왔나 · at: 어디서 나오나. pre_ 는 보스전이 열리는 순간 scnBegin 이 부른다 */
 const STORY = [
   {
-    id: 'pro', title: '프롤로그 · 새벽 두 시', bgm: 'dark', when: () => true, after: () => storyJoin('girl'), lines: [
+    id: 'pro', title: '프롤로그 · 새벽 두 시', bgm: 'dark', when: () => true, after: () => storyMeet('girl'), lines: [
       '%uni', '@room', '|새벽 두 시. 방 안에 켜진 것은 모니터 하나뿐이다.',
       'hero.sad|오늘 발표, 또 망쳤다. 이름이 불리는 순간 목소리가 안 나왔어.',
       'hero.sad|짝이 대신 읽어 줬는데… 고맙다는 말도 못 했고.',
@@ -6646,7 +6668,7 @@ const STORY = [
     ]
   },
   {
-    id: 'kai', title: '제2장 · 숲의 친구', when: s => !!s.seen.forest, at: inField, after: () => storyJoin('kai'), lines: [
+    id: 'kai', title: '제2장 · 숲의 친구', when: s => !!s.seen.forest, at: inField, after: () => storyMeet('kai'), lines: [
       '@', '|숲 안쪽에서 비명이 들렸다. 아니, 자세히 들으니 웃음소리였다.',
       'kai.joy?|어이, 거기 둘! 뛰어! 뒤에 고블린이, 하하, 엄청 많아!',
       'hero.scared|왜 웃으면서 도망쳐요?!',
@@ -6689,7 +6711,7 @@ const STORY = [
     ]
   },
   {
-    id: 'fin', title: '제3장 · 어둠 속의 화살', when: s => !!s.seen.mine, at: inField, after: () => storyJoin('fin'), lines: [
+    id: 'fin', title: '제3장 · 어둠 속의 화살', when: s => !!s.seen.mine, at: inField, after: () => storyMeet('fin'), lines: [
       '@', '|갱도 안쪽에서 무언가 날아와, {n의} 귀 옆 기둥에 꽂혔다. 화살이었다.',
       'fin.calm?|움직이지 마. 네 어깨에 동굴박쥐가 앉아 있었어.',
       'hero.scared|어, 어, 어깨에요?!',
@@ -6731,7 +6753,7 @@ const STORY = [
     ]
   },
   {
-    id: 'noa', title: '제4장 · 거꾸로 매달린 마법사', when: s => !!s.seen.marsh, at: inField, after: () => storyJoin('noa'), lines: [
+    id: 'noa', title: '제4장 · 거꾸로 매달린 마법사', when: s => !!s.seen.marsh, at: inField, after: () => storyMeet('noa'), lines: [
       '@', '|안개 속 나무에 누군가 거꾸로 매달려 있었다. 책을 읽으면서.',
       'noa.calm?|아, 마침 잘 왔어. 다음 장 좀 넘겨 줄래? 손이 안 닿아서.',
       'hero.wow|…내려 달라는 게 먼저 아니에요?',
@@ -6787,13 +6809,13 @@ const STORY = [
     ]
   },
   {
-    id: 'leon', title: '제5장 · 창을 내린 기사', when: s => !!s.seen.citadel, at: inField, after: () => storyJoin('leon'), lines: [
-      '@', '|성문 앞에 검은 갑옷의 소년이 서 있었다. 혼자였고, 창끝이 떨리고 있었다.',
+    id: 'leon', title: '제5장 · 창을 내린 기사', when: s => !!s.seen.citadel, at: inField, after: () => storyMeet('leon'), lines: [
+      '@', '|성문 앞에 검은 갑옷의 {leon?소녀가:소년이} 서 있었다. 혼자였고, 창끝이 떨리고 있었다.',
       'leon.brave?|멈춰라! 더 다가오면… 다가오면, 찌른다!',
       'hero.calm|떨고 있네요.',
       'leon.sad?|…안 떤다.',
       'hero.smile|나도 매번 그렇게 말했는데. 안 떤다고.',
-      '|긴 침묵 끝에, 소년은 창을 내렸다.',
+      '|긴 침묵 끝에, {leon?소녀는:소년은} 창을 내렸다.',
       'leon.sad|레온이다. 흑철 기사단의 막내. 어제, 마을에 불을 지르라는 명령을 받았다. 나는… 못 했다.',
       'kai.calm|잘했네.',
       'leon.wow|잘했다고? 명령을 어겼는데?',
@@ -6839,8 +6861,8 @@ const STORY = [
     ]
   },
   {
-    id: 'siel', title: '제6장 · 심연의 등불지기', when: s => !!s.seen.abyss, at: inField, after: () => storyJoin('siel'), lines: [
-      '@', '|끝없는 회랑에 작은 등불 하나가 떠 있었다. 등불 아래, 하얀 머리의 소년이 앉아 있었다.',
+    id: 'siel', title: '제6장 · 심연의 등불지기', when: s => !!s.seen.abyss, at: inField, after: () => storyMeet('siel'), lines: [
+      '@', '|끝없는 회랑에 작은 등불 하나가 떠 있었다. 등불 아래, 하얀 머리의 {siel?소녀가:소년이} 앉아 있었다.',
       'siel.calm?|손님이네요. 백 년 만이에요.',
       'hero.wow|여기서, 백 년을 혼자 있었어요?',
       'siel.smile|시엘이라고 해요. 이 불이 꺼지면 녹스가 깨어나거든요. 누군가는 지켜야 했어요.',
@@ -6960,19 +6982,19 @@ const BG = {
 const STY = { on: false, sc: null, i: 0, uni: false, txt: '', n: 0, raf: 0, done: null };
 function storyText(t) {
   const c = G.s.cmd[0], n = c.name, J = { 은: ['은', '는'], 이: ['이', '가'], 을: ['을', '를'], 아: ['아', '야'], 답: ['답', '답'], 라: ['이라', '라'], 의: ['의', '의'] };
-  return t.replace('{무기를}', josa(gearInfo(c.eq.w.id).name, '을', '를')).replace(/\{n(.?)\}/g, (_, k) => k ? josa(n, J[k][0], J[k][1]) : n);
+  return t.replace(/\{(\w+)\?([^:}]*):([^}]*)\}/g, (_, w, f, m) => storySex(w) === 'f' ? f : m).replace('{무기를}', josa(gearInfo(c.eq.w.id).name, '을', '를')).replace(/\{n(.?)\}/g, (_, k) => k ? josa(n, J[k][0], J[k][1]) : n);
 }
 function storyLook(who, ex) {      // 대화할 때는 투구를 벗고 말에서 내린다
   const s = G.s, c = who === 'hero' ? s.cmd[0] : s.cmd.find(x => x.who === who); let o;
   if (who === 'hero' && STY.uni) o = Object.assign({ art: ART.uni && ART.uni.ok ? ART.uni : null, artK: ex, hero: 1, uniform: 1, cloth: '#33406a', trim: '#2a3558', legs: '#5a6078', boots: '#2a2630', head: [] }, WHO_LOOK.hero);
-  else if (CAST[who] || who === 'hero') { o = cmdLook(c ? c.cls : CAST[who].cls(s.cmd[0]), c ? c.tier : s.cmd[0].tier, who); o.head = o.head.filter(k => !['helm', 'crest', 'hood', 'hat', 'hatgem', 'mitre'].includes(k)); if (o.rider) { o.rider = 0; o.weapon = 'spear'; } }
+  else if (CAST[who] || who === 'hero') { o = cmdLook(c ? c.cls : CAST[who].cls(s.cmd[0]), c ? c.tier : s.cmd[0].tier, who, storySex(who)); o.head = o.head.filter(k => !['helm', 'crest', 'hood', 'hat', 'hatgem', 'mitre'].includes(k)); if (o.rider) { o.rider = 0; o.weapon = 'spear'; } }
   else o = Object.assign({}, SNPC[who]);
   if (who === 'hero') STY.ex = ex; o.expr = ex; return o;
 }
 /* 대화할 때는 전투용 작은 인물 대신 실제 비율로 그린 큰 인물(art/talk/<이름>-<표정>.webp, 허벅지 위까지)이 나온다. 아래쪽은 대화 상자가 가린다.
    그 표정이 없으면 calm, 그 인물의 그림이 아예 없거나 아직 안 왔으면 작은 인물을 대신 세운다. */
 const TALK = {};
-function talkKey(who, ex) { const n = who === 'hero' && STY.uni ? 'uni' : who, L = TALK_ART[n]; return L ? n + '-' + (L.includes(ex) ? ex : 'calm') : ''; }
+function talkKey(who, ex) { const n = who === 'hero' && STY.uni ? 'uni' : talkName(who, storySex(who)), L = TALK_ART[n]; return L ? n + '-' + (L.includes(ex) ? ex : 'calm') : ''; }
 function talkFetch(k) {
   if (!k || TALK[k]) return; const im = TALK[k] = new Image();
   im.onload = () => { im.ok = true; for (const q of ['l', 'r']) if (STY.on && STY['k' + q] === k && !$('st-' + q).hidden) storyBody(q, k); }; im.src = 'art/talk/' + k + '.webp';
@@ -7042,7 +7064,7 @@ function storyCheck() {      // 손이 빈 순간마다: 볼 차례인 장면이
 const WV = { x: 0, y: 0, z: .5, sel: null, who: null, path: [], find: '' }, WEB_HUE = { inf: '#e07a5f', pike: '#7fb069', cav: '#6c8ebf', arc: '#d9b44a', mage: '#9b7fd1', priest: '#e8dcc0' };
 const _wg = {}, _wf = {};
 function webGlyph(ic, el) { return _wg[ic + el] || (_wg[ic + el] = (() => { const cv = mkCanvas(64, 64), g = cv.getContext('2d'), E = EL[el] || EL.steel; g.translate(32, 32); g.scale(2.4, 2.4); skGlyph(g, ic, E[0], E[1]); return cv; })()); }
-function webFace(cls) { const own = WV.who && WV.who.cls === cls ? WV.who : { cls, tier: 1 }, k = cls + own.tier + (own.who || ''); return _wf[k] || (_wf[k] = faceCanvas(own)); }
+function webFace(cls) { const own = WV.who && WV.who.cls === cls ? WV.who : { cls, tier: 1 }, k = cls + own.tier + (own.who || '') + (own.sex || ''); return _wf[k] || (_wf[k] = faceCanvas(own)); }
 function webWin(ci) {
   const c = G.s.cmd[ci], M0 = webMap(), N = M0.N; if (WV.who !== c) { WV.who = c; WV.sel = null; WV.path = []; WV.find = ''; const o = N[webHome(c)]; WV.x = o.x * 1.75; WV.y = o.y * 1.75; WV.z = .46; }
   let cv, g, info, sum, raf = 0, dead = false;
@@ -7308,7 +7330,8 @@ function migrate(s) {
   if (!ZONES[s.map] || ZONES[s.map].scn) s.map = 'town';
   s.active = clamp(s.active | 0, 0, s.cmd.length - 1); s.gold = Math.max(0, Math.floor(+s.gold || 0)); s.play = Math.max(0, +s.play || 0); s.kills = Math.max(0, s.kills | 0);
   if (!s.q || typeof s.q.i !== 'number') s.q = { i: 0, n: 0 };
-  s.cmd[0].who = 'hero'; delete s.cmd[0].bench; { let n = 0; for (const c of s.cmd) if (!c.bench && ++n > CREW) c.bench = 1; } if (s.cmd[s.active].bench) s.active = 0;
+  s.cmd[0].who = 'hero'; s.cmd.forEach((c, i) => { if (!i) delete c.sex; else if (c.sex !== 'f' && c.sex !== 'm') c.sex = c.who === 'girl' ? 'f' : 'm'; });      // 고르기 전부터 함께한 동료는 보던 모습 그대로
+  delete s.cmd[0].bench; { let n = 0; for (const c of s.cmd) if (!c.bench && ++n > CREW) c.bench = 1; } if (s.cmd[s.active].bench) s.active = 0;
   for (const k of ['opt', 'tips', 'flags', 'seen', 'inv', 'eggs', 'story']) if (!s[k] || typeof s[k] !== 'object') s[k] = d[k];
   for (const k in d.opt) if (s.opt[k] === undefined) s.opt[k] = d.opt[k];
   if ((s.v | 0) < 4 && s.q.i >= 4) s.q.i = s.q.i >= 15 ? 16 : s.q.i + 1;      // 퀘스트 둘(초원의 폭군, 밤을 먹는 자)이 사이에 끼었다

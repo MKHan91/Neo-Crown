@@ -3,7 +3,7 @@
 const WV = { x: 0, y: 0, z: .5, sel: null, who: null, path: [], find: '' }, WEB_HUE = { inf: '#e07a5f', pike: '#7fb069', cav: '#6c8ebf', arc: '#d9b44a', mage: '#9b7fd1', priest: '#e8dcc0' };
 const _wg = {}, _wf = {};
 function webGlyph(ic, el) { return _wg[ic + el] || (_wg[ic + el] = (() => { const cv = mkCanvas(64, 64), g = cv.getContext('2d'), E = EL[el] || EL.steel; g.translate(32, 32); g.scale(2.4, 2.4); skGlyph(g, ic, E[0], E[1]); return cv; })()); }
-function webFace(cls) { const own = WV.who && WV.who.cls === cls ? WV.who : { cls, tier: 1 }, k = cls + own.tier + (own.who || ''); return _wf[k] || (_wf[k] = faceCanvas(own)); }
+function webFace(cls) { const own = WV.who && WV.who.cls === cls ? WV.who : { cls, tier: 1 }, k = cls + own.tier + (own.who || '') + (own.sex || ''); return _wf[k] || (_wf[k] = faceCanvas(own)); }
 function webWin(ci) {
   const c = G.s.cmd[ci], M0 = webMap(), N = M0.N; if (WV.who !== c) { WV.who = c; WV.sel = null; WV.path = []; WV.find = ''; const o = N[webHome(c)]; WV.x = o.x * 1.75; WV.y = o.y * 1.75; WV.z = .46; }
   let cv, g, info, sum, raf = 0, dead = false;
