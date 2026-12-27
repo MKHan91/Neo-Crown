@@ -3,4 +3,7 @@ const fs = require('fs'), path = require('path'), dir = process.argv[2] || path.
 const meta = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {};
 fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true }); for (const k in meta) fs.copyFileSync(path.join(dir, k + '.webp'), path.join(out, k + '.webp'));
 if (fs.existsSync(path.join(dir, 'title'))) fs.cpSync(path.join(dir, 'title'), path.join(out, 'title'), { recursive: true });      // 첫 화면 그림
+const talk = {}, td = path.join(dir, 'talk');      // 대화 장면의 큰 인물: talk/<이름>-<표정>.webp
+if (fs.existsSync(td)) for (const n of fs.readdirSync(td).sort()) { const m = n.match(/^(\w+)-(\w+)\.webp$/); if (!m) continue; (talk[m[1]] = talk[m[1]] || []).push(m[2]); fs.mkdirSync(path.join(out, 'talk'), { recursive: true }); fs.copyFileSync(path.join(td, n), path.join(out, 'talk', n)); }
+console.log('const TALK_ART = ' + JSON.stringify(talk) + ';');
 console.log('const ART_META = ' + JSON.stringify(meta) + ';');

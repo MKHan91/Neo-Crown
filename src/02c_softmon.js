@@ -230,7 +230,7 @@ function softMonCode(id) {
   };
   Object.defineProperty(sp, 'fr', { get: () => [sp.get('idle', 0)] }); return sp;
 }
-function softNpc(id) { return SNPC[id] ? picNpc(id, rigSprite(SNPC[id])) : undefined; }
+function softNpc(id, k) { return SNPC[id] ? picNpc(id, rigSprite(SNPC[id], k)) : undefined; }
 const _cmdSprS = {};
 function softCmd(cls, tier, who) {
   const k = cls + tier + (who || '');

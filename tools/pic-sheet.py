@@ -17,7 +17,7 @@ REF = json.load(open(os.path.join(HERE, 'ref', 'meta.json'))); MOVES = ['w1', 'w
 # 사람 꼴의 키(게임 단위). 아군은 30, 기병은 35
 TALL = dict(leafsw=24, gobS=23, gobP=23, gobM=24, gobchief=52, skelS=27, skelP=27, skelR=34, lizP=27, lizS=27, lizR=34, witch=30, dkS=29, dkP=29, dkA=28, dkH=28, dkR=36, dkcap=32, wraith=64, darklord=58, chief=28, shop=29, smith=30, trainer=30, pet=28, inn=29, kid=22, girl2=27, granpa=27)
 # 밑그림 없이 새로 그린 짐승(후보 1번부터)의 그림 높이. 나는 것은 발밑을 조금 띄운다
-NEWH = dict(blob=14, kingblob=33, slimelord=50, nox=50, rabbit=21, acorn=19, bee=17, bat=16, cbat=16, moth=17, garg=33, shroom=19, wolf=20, wolfking=40, golem=25, cgolem=46, wisp=20, toad=14, gtoad=28, marshlord=48); AIR = {'bee', 'bat', 'cbat', 'moth', 'garg', 'wisp', 'nox'}
+NEWH = dict(dog=14, blob=14, kingblob=33, slimelord=50, nox=50, rabbit=21, acorn=19, bee=17, bat=16, cbat=16, moth=17, garg=33, shroom=19, wolf=20, wolfking=40, golem=25, cgolem=46, wisp=20, toad=14, gtoad=28, marshlord=48); AIR = {'bee', 'bat', 'cbat', 'moth', 'garg', 'wisp', 'nox'}
 NEWO = dict(tree=31, tree2=30, treeD=32, pine=34, pine2=33, bush=13, bushD=13)      # 새로 그린 나무
 PX = {'idle': 340 / 30, 'move': 7.5, 'mon': 8, 'npc': 8, 'obj': 7}      # 게임 1단위를 몇 픽셀로 남기나
 
@@ -39,7 +39,8 @@ def refbox(k): r = cv2.imread(os.path.join(HERE, 'ref', k + '.webp'), cv2.IMREAD
 def fit(k, g):      # 밑그림과 같은 물건이므로 테두리 상자를 맞대어 크기와 발 자리를 옮긴다
     x0, y0, x1, y1 = refbox(k); px, fx, fy = REF[k][:3]; h, w = g.shape[:2]; r = (w / (x1 - x0) * h / (y1 - y0)) ** .5; return w * (fx - x0) / (x1 - x0), h * (fy - y0) / (y1 - y0), px * r
 def tile(f, n, size, unit):      # 가운데와 반 바퀴 민 그림을 섞어 네 변을 잇는다
-    im = cv2.imread(f).astype(np.float32); H, W = im.shape[:2]; r = np.roll(np.roll(im, H // 2, 0), W // 2, 1); e = lambda n: np.clip((np.minimum(np.arange(n), np.arange(n)[::-1]) / n - .015) / .1, 0, 1); w = np.minimum.outer(e(H), e(W)); w = (w * w * (3 - 2 * w))[..., None]; o = cv2.resize(np.clip(im * w + r * (1 - w), 0, 255), (size, size), interpolation=cv2.INTER_AREA).astype(np.uint8)
+    im = cv2.imread(f).astype(np.float32); H, W = im.shape[:2]; lo = cv2.GaussianBlur(im, (0, 0), W / 9, borderType=cv2.BORDER_REFLECT); im = im * (im.mean((0, 1)) / np.maximum(lo, 8)) ** .85      # 한쪽만 밝으면 이어 붙였을 때 얼룩이 되풀이된다
+    r = np.roll(np.roll(im, H // 2, 0), W // 2, 1); e = lambda n: np.clip((np.minimum(np.arange(n), np.arange(n)[::-1]) / n - .015) / .1, 0, 1); w = np.minimum.outer(e(H), e(W)); w = (w * w * (3 - 2 * w))[..., None]; o = cv2.resize(np.clip(im * w + r * (1 - w), 0, 255), (size, size), interpolation=cv2.INTER_AREA).astype(np.uint8)
     cv2.imwrite(os.path.join(a.out, n + '.webp'), o, [cv2.IMWRITE_WEBP_QUALITY, 84]); meta[n] = dict(u=unit); done.setdefault('floor', []).append(1)
 def pack(name, parts, **m): meta[name] = m; S.save(a.out, meta, name, parts)
 
@@ -62,7 +63,7 @@ for who in ['inf', 'pike', 'cav', 'arc', 'mage', 'priest', 'girl']:
             p = src(f'move/{n}', f'{s0}-{q}', 0)
             if os.path.exists(p): g2, *_ = read(p); ax2, f2, h2, _ = body(g2); P.append(part(q, g2, ax2, f2, px, PX['move']))
         pack(n, P, h=u, face=[round((hx - ax) / px, 1), round(-u * (.69 if who != 'cav' else .77), 1), round(u * (.215 if who != 'cav' else .16), 1)]); done.setdefault('char', []).append(len(P))
-for k in REF:
+for k in list(REF) + ['mon/dog']:      # 강아지는 밑그림이 없다
     kind, name = k.split('/'); tag = {'mon': 'mon', 'npc': 'npc', 'house': 'obj', 'obj': 'obj', 'floor': 'floor'}[kind]; f = src(kind, name)
     if not want(tag, name) or not os.path.exists(f): continue
     if kind == 'floor': tile(f, 'f_' + name, 512, 128); continue

@@ -394,6 +394,8 @@ html[data-gfx="soft"] .note{box-shadow:inset 0 0 0 1px var(--edge)}
 #st-l,#st-r{position:absolute;bottom:calc(150px + env(safe-area-inset-bottom));height:min(48%,66vw);max-height:420px;filter:brightness(.74) saturate(.8);transition:filter .16s,transform .16s;transform-origin:50% 100%}
 #st-l{left:max(-3%,calc(50% - 400px))} #st-r{right:max(-3%,calc(50% - 400px))}
 #st-l.on,#st-r.on{filter:none;transform:translateY(-6px)} #st-r.big{height:min(58%,86vw);max-height:520px}
+#st-l.talk,#st-r.talk{bottom:0;height:min(74%,152vw);max-height:none;filter:brightness(.5) saturate(.8)} #st-l.talk{left:-23%} #st-r.talk{right:-23%} #st-l.talk.on,#st-r.talk.on{filter:none;transform:none;z-index:1} #st-title,#st-skip,#st-box{z-index:2}
+@media (min-aspect-ratio:1/1){#st-l.talk,#st-r.talk{height:90%} #st-l.talk{left:max(2%,calc(50% - 560px))} #st-r.talk{right:max(2%,calc(50% - 560px))}}
 #st-title{position:absolute;left:12px;top:12px;max-width:66%;padding:4px 11px;border-radius:9px;background:rgba(255,248,236,.9);font:700 14px/1.4 var(--f-head)}
 #st-skip{position:absolute;right:10px;top:10px}
 #st-box{position:absolute;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:760px;margin:0 auto;min-height:128px;padding:16px 18px 20px;border-radius:14px;background:linear-gradient(170deg,rgba(255,252,244,.97),rgba(253,240,226,.97) 62%,rgba(245,230,239,.97));box-shadow:0 0 0 1px var(--edge),inset 0 0 0 3px rgba(255,255,255,.55),inset 0 0 0 4px rgba(217,162,74,.3),0 8px 22px rgba(74,48,84,.35)}

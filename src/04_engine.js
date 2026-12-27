@@ -873,8 +873,8 @@ function leaveScenario() {
 function ambInit() {
   W.amb = []; if (W.mode !== 'town') return;
   const put = (spr, x, y, o) => { const p = nearFree(x, y, 5); if (p) W.amb.push(mkUnit(Object.assign({ side: 'npc', kind: 'npc', spr, x: p.x, y: p.y, fx: p.x, fy: p.y, dir: 0, wait: Math.random() * 2, spd: .3, trail: [] }, o))); return W.amb[W.amb.length - 1]; };
-  const dog = put(G.spr.mon.dog, 16, 14, { spd: .17 }); put(rigSprite(SNPC.kid, .8), 13, 14, { spd: .19, lead: dog });
-  put(rigSprite(SNPC.girl2, .95), 9, 14, {}); put(rigSprite(SNPC.granpa, .95), 20, 15, { spd: .5 });
+  const dog = put(G.spr.mon.dog, 16, 14, { spd: .17 }); put(softNpc('kid', .8), 13, 14, { spd: .19, lead: dog });
+  put(softNpc('girl2', .95), 9, 14, {}); put(softNpc('granpa', .95), 20, 15, { spd: .5 });
 }
 function ambUpdate(dt) {
   for (const u of W.amb || []) {

@@ -18,5 +18,13 @@ const { open } = require('./lib');
     for (const z of ['town', 'meadow', 'forest', 'mine', 'marsh', 'citadel', 'abyss']) { await page.evaluate(z => { while (UI.stack.length) closeModal(); if (B.on) B.on = false; dbgParty(40, ['inf', 'priest', 'arc', 'mage']); G.s.tips = { battle: 1, srpg: 1, auto: 1 }; go(z); sim(.3); }, z); await sleep(500); await shot('7_' + z); if (z !== 'town') { await page.evaluate(() => fight({})); await sleep(1500); await shot('7_' + z + '_b'); } }
     return 'ok';
   });
+  await step('the story has a large portrait for every face it asks for', async () => {
+    const r = await page.evaluate(async () => {
+      const need = new Set(), miss = []; for (const sc of STORY) { let uni = false; for (const l of sc.lines) { if (l[0] === '%') uni = l === '%uni'; const m = l.match(/^(\w+)\.(\w+)\??\|/); if (m) need.add((m[1] === 'hero' && uni ? 'uni' : m[1]) + '-' + m[2]); } }
+      const have = Object.keys(TALK_ART).flatMap(n => TALK_ART[n].map(x => n + '-' + x)); have.forEach(talkFetch); for (let i = 0; i < 100 && have.some(k => !TALK[k].ok); i++) await new Promise(r => setTimeout(r, 100));
+      if (have.length) for (const k of need) if (!have.includes(k)) miss.push(k); return { need: need.size, have: have.length, miss, bad: have.filter(k => !TALK[k].ok) };
+    });
+    if (r.miss.length || r.bad.length) throw new Error(JSON.stringify(r)); return r;      // 그림을 하나도 넣지 않은 빌드에서는 작은 인물이 대신 선다
+  });
   await T.done();
 })();

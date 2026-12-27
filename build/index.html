@@ -394,6 +394,8 @@ html[data-gfx="soft"] .note{box-shadow:inset 0 0 0 1px var(--edge)}
 #st-l,#st-r{position:absolute;bottom:calc(150px + env(safe-area-inset-bottom));height:min(48%,66vw);max-height:420px;filter:brightness(.74) saturate(.8);transition:filter .16s,transform .16s;transform-origin:50% 100%}
 #st-l{left:max(-3%,calc(50% - 400px))} #st-r{right:max(-3%,calc(50% - 400px))}
 #st-l.on,#st-r.on{filter:none;transform:translateY(-6px)} #st-r.big{height:min(58%,86vw);max-height:520px}
+#st-l.talk,#st-r.talk{bottom:0;height:min(74%,152vw);max-height:none;filter:brightness(.5) saturate(.8)} #st-l.talk{left:-23%} #st-r.talk{right:-23%} #st-l.talk.on,#st-r.talk.on{filter:none;transform:none;z-index:1} #st-title,#st-skip,#st-box{z-index:2}
+@media (min-aspect-ratio:1/1){#st-l.talk,#st-r.talk{height:90%} #st-l.talk{left:max(2%,calc(50% - 560px))} #st-r.talk{right:max(2%,calc(50% - 560px))}}
 #st-title{position:absolute;left:12px;top:12px;max-width:66%;padding:4px 11px;border-radius:9px;background:rgba(255,248,236,.9);font:700 14px/1.4 var(--f-head)}
 #st-skip{position:absolute;right:10px;top:10px}
 #st-box{position:absolute;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));max-width:760px;margin:0 auto;min-height:128px;padding:16px 18px 20px;border-radius:14px;background:linear-gradient(170deg,rgba(255,252,244,.97),rgba(253,240,226,.97) 62%,rgba(245,230,239,.97));box-shadow:0 0 0 1px var(--edge),inset 0 0 0 3px rgba(255,255,255,.55),inset 0 0 0 4px rgba(217,162,74,.3),0 8px 22px rgba(74,48,84,.35)}
@@ -1494,6 +1496,7 @@ function calcStats(c) {
     maxTick: Math.round(100 + (c.tier >= 6 ? 10 : 0) + (c.tier >= 11 ? 10 : 0) + Math.min(20, Math.floor(st.dex / 12)) + Math.min(24, e.tick) + (w.tick || 0))      // 턴마다 받는 틱. 장비로는 24 까지
   };
 }
+const TALK_ART = {};
 const ART_META = {"inf1":{"h":29.9,"face":[0.2,-25.1,5.7],"f":{"idle":[0,0,196,332,92.5,329,10.85],"w1":[198,0,140,203,68,201,6.823],"w2":[340,0,133,208,55,206,6.823],"up":[475,0,168,237,84,236,6.823],"hit":[645,0,252,184,62.5,182,6.823]}},"inf2":{"h":29.9,"face":[0.3,-25.1,5.7],"f":{"idle":[0,0,204,332,94.5,329,10.85],"w1":[206,0,140,203,64.5,202,6.823],"w2":[348,0,133,208,56,206,6.823],"up":[483,0,166,237,82.5,235,6.823],"hit":[651,0,253,182,63.5,180,6.823]}},"inf3":{"h":30,"face":[0.3,-25.2,5.7],"f":{"idle":[0,0,216,332,96.5,330,10.85],"w1":[218,0,144,204,68.5,202,6.833],"w2":[364,0,138,209,57,207,6.833],"up":[504,0,164,237,83.5,235,6.833],"hit":[670,0,252,183,61,181,6.833]}},"inf4":{"h":30,"face":[0.5,-25.2,5.7],"f":{"idle":[0,0,239,334,117,331,10.85],"w1":[241,0,161,202,84,200,6.8],"w2":[404,0,157,208,74.5,206,6.8],"up":[563,0,165,238,85.5,236,6.8],"hit":[730,0,273,182,80.5,180,6.8]}},"inf5":{"h":30,"face":[0.4,-25.2,5.7],"f":{"idle":[0,0,281,335,158,331,10.85],"w1":[283,0,172,200,93,199,6.8],"w2":[457,0,172,207,91,205,6.8],"up":[631,0,170,235,96,233,6.8],"hit":[803,0,281,181,87.5,179,6.8]}},"inf6":{"h":30.1,"face":[0.4,-25.3,5.7],"f":{"idle":[0,0,305,334,170.5,332,10.85],"w1":[307,0,186,203,108.5,201,6.811],"w2":[495,0,181,209,94.5,207,6.811],"up":[678,0,175,237,101,235,6.811],"hit":[855,0,292,181,100.5,179,6.811]}},"inf7":{"h":29.9,"face":[-2.6,-25.1,5.7],"f":{"idle":[0,0,243,332,147,330,10.867],"w1":[245,0,170,206,102,204,6.823],"w2":[417,0,161,209,107.5,207,6.823],"up":[580,0,178,239,102.5,237,6.823],"hit":[760,0,274,183,81,181,6.823]}},"inf8":{"h":29.8,"face":[-3.4,-25,5.7],"f":{"idle":[0,0,269,332,162.5,329,10.867],"w1":[271,0,184,205,115,202,6.812],"w2":[457,0,188,207,91,205,6.812],"up":[647,0,170,239,96.5,237,6.812],"hit":[819,0,284,181,88,179,6.812]}},"inf9":{"h":29.9,"face":[0.3,-25.1,5.7],"f":{"idle":[0,0,302,332,166,330,10.867],"w1":[304,0,190,206,126,205,6.923],"w2":[496,0,190,210,97,209,6.923],"up":[688,0,176,240,98,238,6.923],"hit":[866,0,293,184,103.5,182,6.923]}},"inf10":{"h":30.6,"face":[0.4,-25.7,5.8],"f":{"idle":[0,0,247,341,126,339,10.867],"w1":[249,0,169,213,82.5,212,6.895],"w2":[420,0,162,217,77.5,216,6.895],"up":[584,0,168,241,85.5,239,6.895],"hit":[754,0,274,187,84,186,6.895]}},"inf11":{"h":30.1,"face":[0.6,-25.3,5.7],"f":{"idle":[0,0,283,340,156,337,10.867],"w1":[285,0,174,206,89,203,6.777],"w2":[461,0,178,211,90,209,6.777],"up":[641,0,169,237,94.5,235,6.777],"hit":[812,0,282,186,88.5,184,6.777]}},"inf12":{"h":30.1,"face":[0.3,-25.3,5.7],"f":{"idle":[0,0,353,349,193.5,346,10.867],"w1":[355,0,192,207,102.5,206,6.711],"w2":[549,0,190,209,98,207,6.711],"up":[741,0,196,238,101,236,6.711],"hit":[939,0,294,184,101,182,6.711]}},"pike1":{"h":30.1,"face":[0.1,-25.3,5.7],"f":{"idle":[0,0,355,328,119,327,10.733],"w1":[357,0,217,207,72,205,6.977],"w2":[576,0,214,214,65.5,212,6.977],"up":[792,0,253,199,92.5,197,6.977],"hit":[1047,0,270,186,63.5,185,6.977]}},"pike2":{"h":30.1,"face":[0.1,-25.3,5.7],"f":{"idle":[0,0,359,329,120,326,10.733],"w1":[361,0,219,208,69.5,207,6.944],"w2":[582,0,215,212,65.5,211,6.944],"up":[799,0,260,198,94,197,6.944],"hit":[1061,0,270,185,65,183,6.944]}},"pike3":{"h":30,"face":[0.1,-25.2,5.7],"f":{"idle":[0,0,364,328,121,326,10.733],"w1":[366,0,220,207,62.5,205,6.933],"w2":[588,0,219,211,56.5,209,6.933],"up":[809,0,267,198,94.5,196,6.933],"hit":[1078,0,274,186,59,184,6.933]}},"pike4":{"h":30,"face":[0.2,-25.2,5.7],"f":{"idle":[0,0,398,329,138.5,327,10.733]}},"pike5":{"h":30,"face":[0.6,-25.2,5.7],"f":{"idle":[0,0,411,329,146,327,10.733]}},"pike6":{"h":30,"face":[0.2,-25.2,5.7],"f":{"idle":[0,0,410,329,149.5,327,10.733]}},"pike7":{"h":30,"face":[0.2,-25.2,5.7],"f":{"idle":[0,0,400,329,144,327,10.767]}},"pike8":{"h":29.9,"face":[0.4,-25.1,5.7],"f":{"idle":[0,0,402,328,142,326,10.767]}},"pike9":{"h":30,"face":[0.2,-25.2,5.7],"f":{"idle":[0,0,414,333,150.5,330,10.767]}},"pike10":{"h":30.5,"face":[0.3,-25.6,5.8],"f":{"idle":[0,0,406,337,143.5,335,10.767]}},"pike11":{"h":29.9,"face":[0.2,-25.1,5.7],"f":{"idle":[0,0,413,337,153,334,10.767]}},"pike12":{"h":30,"face":[0.1,-25.2,5.7],"f":{"idle":[0,0,425,335,164.5,333,10.767]}},"cav1":{"h":34.7,"face":[0.4,-29.1,6.6],"f":{"idle":[0,0,296,330,115.5,327,9.371]}},"cav2":{"h":34.6,"face":[0.8,-29.1,6.6],"f":{"idle":[0,0,309,332,116.5,329,9.371]}},"cav3":{"h":34.7,"face":[0.4,-29.1,6.6],"f":{"idle":[0,0,306,330,115.5,327,9.371]}},"cav4":{"h":35.4,"face":[-0.2,-29.7,6.7],"f":{"idle":[0,0,314,338,131.5,336,9.371]}},"cav5":{"h":35.3,"face":[-0.2,-29.7,6.7],"f":{"idle":[0,0,338,342,140,339,9.371]}},"cav6":{"h":35.4,"face":[0.1,-29.7,6.7],"f":{"idle":[0,0,357,346,155.5,344,9.371]}},"cav7":{"h":34.6,"face":[0.4,-29.1,6.6],"f":{"idle":[0,0,334,330,131,327,9.371]}},"cav8":{"h":34.6,"face":[0.5,-29.1,6.6],"f":{"idle":[0,0,335,331,128.5,329,9.371]}},"cav9":{"h":34.5,"face":[0.8,-29,6.6],"f":{"idle":[0,0,349,336,140.5,332,9.371]}},"cav10":{"h":35.9,"face":[0.7,-30.2,6.8],"f":{"idle":[0,0,342,344,134,342,9.371]}},"cav11":{"h":35.4,"face":[1,-29.7,6.7],"f":{"idle":[0,0,346,346,133.5,344,9.371]}},"cav12":{"h":35.5,"face":[1.1,-29.8,6.7],"f":{"idle":[0,0,368,345,159,343,9.371]}},"arc1":{"h":30.1,"face":[0.1,-25.3,5.7],"f":{"idle":[0,0,254,329,91.5,328,10.767]}},"arc2":{"h":30,"face":[0.1,-25.2,5.7],"f":{"idle":[0,0,286,328,116.5,326,10.767]}},"arc3":{"h":30,"face":[0.2,-25.2,5.7],"f":{"idle":[0,0,301,342,122,340,10.767]}},"arc4":{"h":30,"face":[0.3,-25.2,5.7],"f":{"idle":[0,0,307,328,126,326,10.767]}},"arc5":{"h":30,"face":[0,-25.2,5.7],"f":{"idle":[0,0,307,338,127.5,335,10.767]}},"arc6":{"h":30,"face":[0.4,-25.2,5.7],"f":{"idle":[0,0,351,341,158,340,10.767]}},"arc7":{"h":30,"face":[0.4,-25.2,5.7],"f":{"idle":[0,0,300,329,119.5,327,10.783]}},"arc8":{"h":30,"face":[0.5,-25.2,5.7],"f":{"idle":[0,0,295,329,119.5,326,10.783]}},"arc9":{"h":30,"face":[0.1,-25.2,5.7],"f":{"idle":[0,0,358,331,168,329,10.783]}},"arc10":{"h":30.9,"face":[0.1,-26,5.9],"f":{"idle":[0,0,317,341,131.5,340,10.783]}},"arc11":{"h":30,"face":[0.3,-25.2,5.7],"f":{"idle":[0,0,309,338,125,336,10.783]}},"arc12":{"h":30.2,"face":[0.9,-25.4,5.7],"f":{"idle":[0,0,366,341,180.5,339,10.783]}},"mage1":{"h":30,"face":[0.4,-25.2,5.7],"f":{"idle":[0,0,210,332,98.5,330,10.883]}},"mage2":{"h":30,"face":[0.8,-25.2,5.7],"f":{"idle":[0,0,221,334,97.5,332,10.883]}},"mage3":{"h":29.9,"face":[0.6,-25.1,5.7],"f":{"idle":[0,0,233,332,101.5,329,10.883]}},"mage4":{"h":30.1,"face":[0.5,-25.3,5.7],"f":{"idle":[0,0,261,335,130.5,333,10.883]}},"mage5":{"h":30.1,"face":[1.1,-25.3,5.7],"f":{"idle":[0,0,268,340,134.5,338,10.883]}},"mage6":{"h":30,"face":[1.1,-25.2,5.7],"f":{"idle":[0,0,290,337,147.5,333,10.883]}},"mage7":{"h":30,"face":[0.6,-25.2,5.7],"f":{"idle":[0,0,251,333,126.5,332,10.9]}},"mage8":{"h":29.8,"face":[0.5,-25,5.7],"f":{"idle":[0,0,268,334,134.5,331,10.9]}},"mage9":{"h":29.8,"face":[1.2,-25,5.7],"f":{"idle":[0,0,295,332,143.5,329,10.9]}},"mage10":{"h":30,"face":[0.8,-25.2,5.7],"f":{"idle":[0,0,265,344,128,342,10.9]}},"mage11":{"h":30.2,"face":[0.7,-25.4,5.7],"f":{"idle":[0,0,267,340,133,338,10.9]}},"mage12":{"h":30.1,"face":[0.5,-25.3,5.7],"f":{"idle":[0,0,340,344,175.5,341,10.9]}},"girl1":{"h":30,"face":[0.1,-25.2,5.7],"f":{"idle":[0,0,195,325,83.5,322,10.717]}},"girl2":{"h":30,"face":[0.1,-25.2,5.7],"f":{"idle":[0,0,223,331,105.5,329,10.717]}},"girl3":{"h":29.9,"face":[0,-25.1,5.7],"f":{"idle":[0,0,233,324,103,321,10.717]}},"girl4":{"h":30,"face":[-0.1,-25.2,5.7],"f":{"idle":[0,0,243,327,122,323,10.717]}},"girl5":{"h":30,"face":[-0.1,-25.2,5.7],"f":{"idle":[0,0,255,326,120.5,323,10.717]}},"girl6":{"h":30,"face":[0.7,-25.2,5.7],"f":{"idle":[0,0,281,351,136,347,10.717]}},"girl7":{"h":29.9,"face":[0,-25.1,5.7],"f":{"idle":[0,0,235,325,112,322,10.733]}},"girl8":{"h":29.9,"face":[0.2,-25.1,5.7],"f":{"idle":[0,0,239,350,110.5,347,10.733]}},"girl9":{"h":29.8,"face":[0.1,-25,5.7],"f":{"idle":[0,0,255,324,122.5,321,10.733]}},"girl10":{"h":30.4,"face":[0.1,-25.5,5.8],"f":{"idle":[0,0,246,343,123,340,10.733]}},"girl11":{"h":30.1,"face":[0.1,-25.3,5.7],"f":{"idle":[0,0,247,343,121.5,339,10.733]}},"girl12":{"h":31.8,"face":[0.6,-26.7,6],"f":{"idle":[0,0,307,349,170,345,10.733]}},"priest1":{"h":30,"face":[0.4,-25.2,5.7],"f":{"idle":[0,0,181,328,61.5,326,10.783]}},"priest2":{"h":29.9,"face":[0.6,-25.1,5.7],"f":{"idle":[0,0,198,327,67,324,10.783]}},"priest3":{"h":29.9,"face":[0.4,-25.1,5.7],"f":{"idle":[0,0,212,328,69,325,10.783]}},"priest4":{"h":30.1,"face":[0.6,-25.3,5.7],"f":{"idle":[0,0,264,329,129,327,10.783]}},"priest5":{"h":30,"face":[0.9,-25.2,5.7],"f":{"idle":[0,0,280,331,123.5,328,10.783]}},"priest6":{"h":30.1,"face":[1.3,-25.3,5.7],"f":{"idle":[0,0,299,353,136,350,10.783]}},"priest7":{"h":30,"face":[0.5,-25.2,5.7],"f":{"idle":[0,0,268,327,129,325,10.783]}},"priest8":{"h":29.9,"face":[0.5,-25.1,5.7],"f":{"idle":[0,0,264,347,130,345,10.783]}},"priest9":{"h":29.9,"face":[0.8,-25.1,5.7],"f":{"idle":[0,0,279,326,131,324,10.783]}},"priest10":{"h":30,"face":[0.6,-25.2,5.7],"f":{"idle":[0,0,265,346,128,344,10.783]}},"priest11":{"h":30,"face":[0.8,-25.2,5.7],"f":{"idle":[0,0,265,339,123,337,10.783]}},"priest12":{"h":30,"face":[0.5,-25.2,5.7],"f":{"idle":[0,0,413,351,201.5,347,10.783]}},"uni":{"h":29.9,"face":[0.2,-25.1,5.7],"f":{"idle":[0,0,190,334,100.5,329,10.85],"smile":[192,0,190,334,100.5,329,10.85],"sad":[384,0,190,334,100.5,329,10.85],"wow":[576,0,190,334,100.5,329,10.85],"scared":[768,0,190,334,100.5,329,10.85],"shut":[960,0,190,334,100.5,329,10.85],"brave":[1152,0,190,334,100.5,329,10.85],"blush":[1344,0,190,334,100.5,329,10.85]}}};
 /* ================= 02 looks · 지휘관의 차림 (병종 6 × 전직 12단) =================
    그림은 모두 코드로 그린다. 여기서는 단마다 무엇을 걸치는지만 정하고, 실제 그리기는 02b 가 한다. */
@@ -2049,7 +2052,7 @@ function artReady(k) {      // 뒤늦게 온 그림: 이미 서 있는 사람과
   for (const n in _cmdSprS) if (n.startsWith(k.replace('girl', 'priest'))) delete _cmdSprS[n];
   for (const u of W.units || []) if (u.c) u.spr = cmdSprite(u.c.cls, u.c.tier, u.c.who); HUD.pk = ''; if (HUD.faceKey) { HUD.faceKey = null; hudDirty(); }
   if (!G.started && R.cv) { if (ART_TITLE.includes(k) && !$('title').classList.contains('key')) paintTitleBg(); if (UI.stack.length && !/INPUT/.test((document.activeElement || {}).tagName)) UI.stack[UI.stack.length - 1].refresh(); }      // 이름을 적는 중이면 건드리지 않는다
-  if (k === 'uni' && STY.on && STY.uni && !$('st-l').hidden) storyPic('l', rigBig(storyLook('hero', STY.ex || 'calm'), 14));
+  if (k === 'uni' && STY.on && STY.uni && !$('st-l').hidden) storyWho('l', 'hero', STY.ex || 'calm');
 }
 function artParty(s) { const L = []; for (const c of (s && s.cmd) || []) for (const t of [c.tier, c.tier + 1]) L.push(artName(c.cls, t, c.who)); return L; }
 const ART_TITLE = ['pike5', 'girl8', 'inf9'];      // 풍경을 못 받았을 때 코드로 그리는 첫 화면의 세 사람
@@ -2346,7 +2349,7 @@ function softMonCode(id) {
   };
   Object.defineProperty(sp, 'fr', { get: () => [sp.get('idle', 0)] }); return sp;
 }
-function softNpc(id) { return SNPC[id] ? picNpc(id, rigSprite(SNPC[id])) : undefined; }
+function softNpc(id, k) { return SNPC[id] ? picNpc(id, rigSprite(SNPC[id], k)) : undefined; }
 const _cmdSprS = {};
 function softCmd(cls, tier, who) {
   const k = cls + tier + (who || '');
@@ -2789,7 +2792,7 @@ function picFloor(g, theme, kind) { return PIC_FLOOR[kind] ? picTile(g, 'f_' + t
 function picTile(g, key) { const a = picOf(key); if (!a) return null; const p = g.createPattern(a.im, 'repeat'), k = a.u / a.im.width; p.setTransform(new DOMMatrix([k, 0, 0, k, 0, 0])); return p; }
 function picFloors(theme) { return Object.keys(ART_META).filter(k => k.startsWith('f_' + theme + '-') || k === 'c_' + theme); }
 function picPreload(m) {      // 지역에 들어설 때 그곳에 나올 그림을 미리 받는다
-  const L = new Set(picFloors(m.def.theme)); for (const row of m.objs) for (const o of row) L.add('o_' + o.k); for (const n of m.npcs) L.add(n.obj ? 'o_' + n.obj : 'n_' + n.id); for (const g of m.def.spawns || []) L.add('m_' + ((MON[g[0]] || {}).look || g[0])); L.forEach(artFetch);
+  const L = new Set(picFloors(m.def.theme)); if (m.id === 'town') for (const k of ['n_kid', 'n_girl2', 'n_granpa', 'm_dog']) L.add(k); for (const row of m.objs) for (const o of row) L.add('o_' + o.k); for (const n of m.npcs) L.add(n.obj ? 'o_' + n.obj : 'n_' + n.id); for (const g of m.def.spawns || []) L.add('m_' + ((MON[g[0]] || {}).look || g[0])); L.forEach(artFetch);
 }
 function picReady(k) {      // 뒤늦게 온 그림: 구워 둔 옛 모습을 버린다
   if (k.startsWith('o_')) { const n = k.slice(2); if (G.spr.obj) { delete G.spr.obj[n]; for (const u of W.units || []) if (u.nobj === n) { const o = G.spr.obj[n], q = Array.isArray(o) ? o[0] : o; u.spr = { fr: [q], mode: 'one', h: q.h }; } } }
@@ -3970,8 +3973,8 @@ function leaveScenario() {
 function ambInit() {
   W.amb = []; if (W.mode !== 'town') return;
   const put = (spr, x, y, o) => { const p = nearFree(x, y, 5); if (p) W.amb.push(mkUnit(Object.assign({ side: 'npc', kind: 'npc', spr, x: p.x, y: p.y, fx: p.x, fy: p.y, dir: 0, wait: Math.random() * 2, spd: .3, trail: [] }, o))); return W.amb[W.amb.length - 1]; };
-  const dog = put(G.spr.mon.dog, 16, 14, { spd: .17 }); put(rigSprite(SNPC.kid, .8), 13, 14, { spd: .19, lead: dog });
-  put(rigSprite(SNPC.girl2, .95), 9, 14, {}); put(rigSprite(SNPC.granpa, .95), 20, 15, { spd: .5 });
+  const dog = put(G.spr.mon.dog, 16, 14, { spd: .17 }); put(softNpc('kid', .8), 13, 14, { spd: .19, lead: dog });
+  put(softNpc('girl2', .95), 9, 14, {}); put(softNpc('granpa', .95), 20, 15, { spd: .5 });
 }
 function ambUpdate(dt) {
   for (const u of W.amb || []) {
@@ -6898,8 +6901,25 @@ function storyLook(who, ex) {      // 대화할 때는 투구를 벗고 말에�
   else o = Object.assign({}, SNPC[who]);
   if (who === 'hero') STY.ex = ex; o.expr = ex; return o;
 }
+/* 대화할 때는 전투용 작은 인물 대신 실제 비율로 그린 큰 인물(art/talk/<이름>-<표정>.webp, 허벅지 위까지)이 나온다. 아래쪽은 대화 상자가 가린다.
+   그 표정이 없으면 calm, 그 인물의 그림이 아예 없거나 아직 안 왔으면 작은 인물을 대신 세운다. */
+const TALK = {};
+function talkKey(who, ex) { const n = who === 'hero' && STY.uni ? 'uni' : who, L = TALK_ART[n]; return L ? n + '-' + (L.includes(ex) ? ex : 'calm') : ''; }
+function talkFetch(k) {
+  if (!k || TALK[k]) return; const im = TALK[k] = new Image();
+  im.onload = () => { im.ok = true; for (const q of ['l', 'r']) if (STY.on && STY['k' + q] === k && !$('st-' + q).hidden) storyBody(q, k); }; im.src = 'art/talk/' + k + '.webp';
+}
+function storyBody(side, k) {
+  const im = TALK[k], cv = $('st-' + side), g = cv.getContext('2d'); cv.width = im.width; cv.height = im.height; cv.classList.add('talk');
+  if (side === 'r') g.setTransform(-1, 0, 0, 1, cv.width, 0);      // 그림은 모두 오른쪽을 본다. 오른쪽에 설 때만 뒤집는다
+  g.drawImage(im, 0, 0); cv.hidden = false;
+}
+function storyWho(side, who, ex) {
+  const k = STY['k' + side] = talkKey(who, ex), sp = storyLook(who, ex); talkFetch(k);
+  if (k && TALK[k].ok) storyBody(side, k); else storyPic(side, rigBig(sp, 14));
+}
 function storyPic(side, sp) {
-  const cv = $('st-' + side), k = Math.min(cv.width / sp.w, cv.height / sp.h), g = cv.getContext('2d');
+  const cv = $('st-' + side); cv.width = 448; cv.height = 518; cv.classList.remove('talk'); const k = Math.min(cv.width / sp.w, cv.height / sp.h), g = cv.getContext('2d');
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); if (side === 'r') g.setTransform(-1, 0, 0, 1, cv.width, 0);      // 오른쪽 인물은 왼쪽을 본다
   g.drawImage(sp.c, (cv.width - sp.w * k) / 2, cv.height - sp.h * k, sp.w * k, sp.h * k); cv.hidden = false;
 }
@@ -6909,21 +6929,22 @@ function storyBg(id) {
   cv.width = Math.round(el.clientWidth * d); cv.height = Math.round(el.clientHeight * d); BG[id](cv.getContext('2d'), cv.width, cv.height);
 }
 function storyPlay(sc, done) {
-  Object.assign(STY, { on: true, sc, i: -1, uni: false, done: done || null }); G.paused++; W.intent = null; IN.down = false;
+  Object.assign(STY, { on: true, sc, i: -1, uni: false, kl: '', kr: '', done: done || null });
+  for (const l of sc.lines) { const m = l.match(/^(\w+)\.(\w+)\??\|/); if (l[0] === '%') STY.uni = l === '%uni'; else if (m) talkFetch(talkKey(m[1], m[2])); } STY.uni = false;      // 이 장면에 나올 그림을 미리 받는다 G.paused++; W.intent = null; IN.down = false;
   $('st-title').textContent = sc.title; $('story').hidden = false; $('hud').style.visibility = 'hidden'; $('turnb').hidden = true; if (sc.bgm) bgmPlay(sc.bgm); storyNext();
 }
 function storyNext() {
   if (!STY.on) return;
   if (STY.n < STY.txt.length) { STY.n = STY.txt.length; storyType(); return; }      // 글자가 나오는 중이면 한꺼번에 보여 준다
   let l; while ((l = STY.sc.lines[++STY.i]) != null) {
-    if (l[0] === '@') storyBg(l.slice(1)); else if (l[0] === '!') sfx(l.slice(1)); else if (l[0] === '%') { STY.uni = l === '%uni'; if (!$('st-l').hidden) storyPic('l', rigBig(storyLook('hero', 'calm'), 14)); } else break;
+    if (l[0] === '@') storyBg(l.slice(1)); else if (l[0] === '!') sfx(l.slice(1)); else if (l[0] === '%') { STY.uni = l === '%uni'; if (!$('st-l').hidden) storyWho('l', 'hero', 'calm'); } else break;
   }
   if (l == null) { storyEnd(); return; }
   const p = l.indexOf('|'), tag = l.slice(0, p); let name = '', side = '';
   if (tag[0] === '=') name = tag.slice(1);
-  else if (tag[0] === '*') { const id = tag.slice(1); name = MON[id].name; side = 'r'; storyPic(side, softMon(id).fr[0]); }
+  else if (tag[0] === '*') { const id = tag.slice(1); name = MON[id].name; side = 'r'; STY.kr = ''; storyPic(side, softMon(id).fr[0]); }
   else if (tag) {
-    const m = tag.match(/^(\w+)\.(\w+)(\??)$/), who = m[1]; side = who === 'hero' ? 'l' : 'r'; storyPic(side, rigBig(storyLook(who, m[2]), 14));
+    const m = tag.match(/^(\w+)\.(\w+)(\??)$/), who = m[1]; side = who === 'hero' ? 'l' : 'r'; storyWho(side, who, m[2]);
     name = m[3] ? '???' : (who === 'hero' ? G.s.cmd[0].name : (CAST[who] || NPCS[who]).name);
   }
   if (side === 'r') $('st-r').classList.toggle('big', tag[0] === '*');

@@ -13,7 +13,7 @@ function artReady(k) {      // 뒤늦게 온 그림: 이미 서 있는 사람과
   for (const n in _cmdSprS) if (n.startsWith(k.replace('girl', 'priest'))) delete _cmdSprS[n];
   for (const u of W.units || []) if (u.c) u.spr = cmdSprite(u.c.cls, u.c.tier, u.c.who); HUD.pk = ''; if (HUD.faceKey) { HUD.faceKey = null; hudDirty(); }
   if (!G.started && R.cv) { if (ART_TITLE.includes(k) && !$('title').classList.contains('key')) paintTitleBg(); if (UI.stack.length && !/INPUT/.test((document.activeElement || {}).tagName)) UI.stack[UI.stack.length - 1].refresh(); }      // 이름을 적는 중이면 건드리지 않는다
-  if (k === 'uni' && STY.on && STY.uni && !$('st-l').hidden) storyPic('l', rigBig(storyLook('hero', STY.ex || 'calm'), 14));
+  if (k === 'uni' && STY.on && STY.uni && !$('st-l').hidden) storyWho('l', 'hero', STY.ex || 'calm');
 }
 function artParty(s) { const L = []; for (const c of (s && s.cmd) || []) for (const t of [c.tier, c.tier + 1]) L.push(artName(c.cls, t, c.who)); return L; }
 const ART_TITLE = ['pike5', 'girl8', 'inf9'];      // 풍경을 못 받았을 때 코드로 그리는 첫 화면의 세 사람
