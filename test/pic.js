@@ -18,6 +18,14 @@ const { open } = require('./lib');
     for (const z of ['town', 'meadow', 'forest', 'mine', 'marsh', 'citadel', 'abyss']) { await page.evaluate(z => { while (UI.stack.length) closeModal(); if (B.on) B.on = false; dbgParty(40, ['inf', 'priest', 'arc', 'mage']); G.s.tips = { battle: 1, srpg: 1, auto: 1 }; go(z); sim(.3); }, z); await sleep(500); await shot('7_' + z); if (z !== 'town') { await page.evaluate(() => fight({})); await sleep(1500); await shot('7_' + z + '_b'); } }
     return 'ok';
   });
+  await step('every story place has its picture, and a meeting shows it behind the talk', async () => {
+    const r = await page.evaluate(async () => { const ids = [...new Set(STORY.flatMap(s => s.lines.filter(l => /^@\w/.test(l)).map(l => l.slice(1))))], pics = ids.filter(k => ART_META['b_' + k]); pics.forEach(k => artFetch('b_' + k)); for (let i = 0; i < 100 && pics.some(k => !ART['b_' + k].ok); i++) await new Promise(r => setTimeout(r, 100)); return { ids, miss: pics.length ? ids.filter(k => !pics.includes(k)) : [], none: !pics.length }; });
+    for (const [id, map] of [['kai', 'forest'], ['fin', 'mine'], ['noa', 'marsh'], ['leon', 'citadel'], ['siel', 'abyss']]) {
+      const s = await page.evaluate(([id, map]) => { while (UI.stack.length) closeModal(); if (B.on) B.on = false; dbgParty(60, ['inf', 'priest', 'pike']); G.s.cmd[1].who = 'girl'; go(map); storyPlay(Object.assign({}, STORY.find(x => x.id === id), { after: null })); storyNext(); storyNext(); storyNext(); return { map: document.getElementById('story').classList.contains('map'), hid: document.getElementById('st-bg').hidden }; }, [id, map]);
+      if (s.map !== r.none || s.hid !== r.none) throw new Error(id + JSON.stringify([s, r])); await sleep(500); await shot('8_meet_' + id); await page.evaluate(() => storyEnd());
+    }
+    if (r.miss.length) throw new Error('no picture ' + r.miss); return r;
+  });
   await step('the story has a large portrait for every face it asks for', async () => {
     const r = await page.evaluate(async () => {
       const need = new Set(), miss = []; for (const sc of STORY) { let uni = false; for (const l of sc.lines) { if (l[0] === '%') uni = l === '%uni'; const m = l.match(/^(\w+)\.(\w+)\??\|/); if (m) for (const n of m[1] === 'hero' && uni ? ['uni'] : CAST[m[1]] ? [talkName(m[1], 'f'), talkName(m[1], 'm')] : [m[1]]) need.add(n + '-' + m[2]); } }      // 동료는 두 성별 모두

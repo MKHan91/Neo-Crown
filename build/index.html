@@ -2804,11 +2804,12 @@ function picFloor(g, theme, kind) { return PIC_FLOOR[kind] ? picTile(g, 'f_' + t
 function picTile(g, key, ox, oy) { const a = picOf(key); if (!a) return null; const p = g.createPattern(a.im, 'repeat'), k = a.u / a.im.width; p.setTransform(new DOMMatrix([k, 0, 0, k, ox || 0, oy || 0])); return p; }
 function picFloors(theme) { return Object.keys(ART_META).filter(k => k.startsWith('f_' + theme + '-') || k === 'c_' + theme); }
 function picPreload(m) {      // 지역에 들어설 때 그곳에 나올 그림을 미리 받는다
-  const L = new Set(picFloors(m.def.theme)); if (m.id === 'town') for (const k of ['n_kid', 'n_girl2', 'n_granpa', 'm_dog']) L.add(k); for (const row of m.objs) for (const o of row) L.add('o_' + o.k); for (const n of m.npcs) L.add(n.obj ? 'o_' + n.obj : 'n_' + n.id); for (const g of m.def.spawns || []) L.add('m_' + ((MON[g[0]] || {}).look || g[0])); L.forEach(artFetch);
+  const L = new Set(picFloors(m.def.theme)), meet = { forest: 'grove', mine: 'tunnel', marsh: 'snare', citadel: 'gate', abyss: 'hall' }[m.id]; if (meet) L.add('b_' + meet);      // 새 동료를 만나는 자리
+  if (m.id === 'town') for (const k of ['n_kid', 'n_girl2', 'n_granpa', 'm_dog']) L.add(k); for (const row of m.objs) for (const o of row) L.add('o_' + o.k); for (const n of m.npcs) L.add(n.obj ? 'o_' + n.obj : 'n_' + n.id); for (const g of m.def.spawns || []) L.add('m_' + ((MON[g[0]] || {}).look || g[0])); L.forEach(artFetch);
 }
 function picReady(k) {      // 뒤늦게 온 그림: 구워 둔 옛 모습을 버린다
   if (k.startsWith('o_')) { const n = k.slice(2); if (G.spr.obj) { delete G.spr.obj[n]; for (const u of W.units || []) if (u.nobj === n) { const o = G.spr.obj[n], q = Array.isArray(o) ? o[0] : o; u.spr = { fr: [q], mode: 'one', h: q.h }; } } }
-  else if (k.startsWith('b_')) { if (STY.on && STY.bg === k.slice(2) && !$('st-bg').hidden) storyBg(STY.bg, true); }
+  else if (k.startsWith('b_')) { if (STY.on && STY.bg === k.slice(2)) storyBg(STY.bg, true); }
   else if (k.startsWith('p_')) { if (G.spr.pet) delete G.spr.pet[k.slice(2, -1)]; }
   else if (/^[fc]_/.test(k) && W.map) { const th = W.map.def.theme; if (picFloors(th).includes(k) && picFloors(th).every(n => !ART[n] || ART[n].ok)) { W.map.groundS = null; ISO.rect = null; ISO.rockOf = null; } }
 }
@@ -6669,7 +6670,7 @@ const STORY = [
   },
   {
     id: 'kai', title: '제2장 · 숲의 친구', when: s => !!s.seen.forest, at: inField, after: () => storyMeet('kai'), lines: [
-      '@', '|숲 안쪽에서 비명이 들렸다. 아니, 자세히 들으니 웃음소리였다.',
+      '@grove', '|숲 안쪽에서 비명이 들렸다. 아니, 자세히 들으니 웃음소리였다.',
       'kai.joy?|어이, 거기 둘! 뛰어! 뒤에 고블린이, 하하, 엄청 많아!',
       'hero.scared|왜 웃으면서 도망쳐요?!',
       'kai.joy?|울면서 뛰면 숨차잖아!',
@@ -6712,7 +6713,7 @@ const STORY = [
   },
   {
     id: 'fin', title: '제3장 · 어둠 속의 화살', when: s => !!s.seen.mine, at: inField, after: () => storyMeet('fin'), lines: [
-      '@', '|갱도 안쪽에서 무언가 날아와, {n의} 귀 옆 기둥에 꽂혔다. 화살이었다.',
+      '@tunnel', '|갱도 안쪽에서 무언가 날아와, {n의} 귀 옆 기둥에 꽂혔다. 화살이었다.',
       'fin.calm?|움직이지 마. 네 어깨에 동굴박쥐가 앉아 있었어.',
       'hero.scared|어, 어, 어깨에요?!',
       'fin.smile?|지금은 없어. 화살이 데려갔으니까.',
@@ -6754,7 +6755,7 @@ const STORY = [
   },
   {
     id: 'noa', title: '제4장 · 거꾸로 매달린 마법사', when: s => !!s.seen.marsh, at: inField, after: () => storyMeet('noa'), lines: [
-      '@', '|안개 속 나무에 누군가 거꾸로 매달려 있었다. 책을 읽으면서.',
+      '@snare', '|안개 속 나무에 누군가 거꾸로 매달려 있었다. 책을 읽으면서.',
       'noa.calm?|아, 마침 잘 왔어. 다음 장 좀 넘겨 줄래? 손이 안 닿아서.',
       'hero.wow|…내려 달라는 게 먼저 아니에요?',
       'noa.smile?|덫에 걸린 지 이틀째야. 급한 순서대로 하는 거지.',
@@ -6810,7 +6811,7 @@ const STORY = [
   },
   {
     id: 'leon', title: '제5장 · 창을 내린 기사', when: s => !!s.seen.citadel, at: inField, after: () => storyMeet('leon'), lines: [
-      '@', '|성문 앞에 검은 갑옷의 {leon?소녀가:소년이} 서 있었다. 혼자였고, 창끝이 떨리고 있었다.',
+      '@gate', '|성문 앞에 검은 갑옷의 {leon?소녀가:소년이} 서 있었다. 혼자였고, 창끝이 떨리고 있었다.',
       'leon.brave?|멈춰라! 더 다가오면… 다가오면, 찌른다!',
       'hero.calm|떨고 있네요.',
       'leon.sad?|…안 떤다.',
@@ -6862,7 +6863,7 @@ const STORY = [
   },
   {
     id: 'siel', title: '제6장 · 심연의 등불지기', when: s => !!s.seen.abyss, at: inField, after: () => storyMeet('siel'), lines: [
-      '@', '|끝없는 회랑에 작은 등불 하나가 떠 있었다. 등불 아래, 하얀 머리의 {siel?소녀가:소년이} 앉아 있었다.',
+      '@hall', '|끝없는 회랑에 작은 등불 하나가 떠 있었다. 등불 아래, 하얀 머리의 {siel?소녀가:소년이} 앉아 있었다.',
       'siel.calm?|손님이네요. 백 년 만이에요.',
       'hero.wow|여기서, 백 년을 혼자 있었어요?',
       'siel.smile|시엘이라고 해요. 이 불이 꺼지면 녹스가 깨어나거든요. 누군가는 지켜야 했어요.',
@@ -7015,8 +7016,8 @@ function storyPic(side, sp) {
 }
 function storyBg(id, late) {      // late: 그림이 뒤늦게 왔다. 서 있는 인물은 그대로
   if (!late) $('st-l').hidden = $('st-r').hidden = true;      // 자리가 바뀌면 인물도 새로 등장한다
-  const cv = $('st-bg'), el = $('story'), d = Math.min(window.devicePixelRatio || 1, 2); el.classList.toggle('map', !id); cv.hidden = !id; if (!id) return;
-  STY.bg = id; cv.width = Math.round(el.clientWidth * d); cv.height = Math.round(el.clientHeight * d); const g = cv.getContext('2d'), a = picOf('b_' + id); if (!a) { BG[id](g, cv.width, cv.height); return; }
+  const cv = $('st-bg'), el = $('story'), d = Math.min(window.devicePixelRatio || 1, 2), a = id && picOf('b_' + id), on = !!(a || BG[id]); STY.bg = id; el.classList.toggle('map', !on); cv.hidden = !on; if (!on) return;      // 그림도 코드 그림도 없으면 지금 지도 위에서
+  cv.width = Math.round(el.clientWidth * d); cv.height = Math.round(el.clientHeight * d); const g = cv.getContext('2d'); if (!a) { BG[id](g, cv.width, cv.height); return; }
   const w = a.im.width, h = a.im.height, k = Math.max(cv.width / w, cv.height / h); g.imageSmoothingQuality = 'high'; g.drawImage(a.im, (cv.width - w * k) / 2, (cv.height - h * k) * .42, w * k, h * k);      // 화면을 꽉 채운다
 }
 function storyPlay(sc, done) {
