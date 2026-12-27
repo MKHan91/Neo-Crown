@@ -666,8 +666,8 @@ function sexCards(c, pick) {      // c: { cls, tier, who, sex }
       L ? h('img', { class: 'talk', alt: '', src: 'art/talk/' + n + '-' + (L.includes('smile') ? 'smile' : 'calm') + '.webp' }) : null, h('div', { class: 'pic' }, unitPic(cmdSprite(c.cls, c.tier, c.who, x), 72)), h('b', null, x === 'f' ? '여자' : '남자'));
   }));
 }
-function sexWin(c, after) {
-  openModal({ title: c.name + '의 모습', cls: 'small', body: M => h('div', null, h('p', { class: 'small muted' }, '함께 다닐 모습을 골라 주세요. 능력은 똑같고, 메뉴 ▶ 지휘관에서 언제든 바꿀 수 있습니다.'),
+function sexWin(c, after, title) {
+  openModal({ title: title || c.name + '의 모습', cls: 'small', body: M => h('div', null, h('p', { class: 'small muted' }, '함께 다닐 모습을 골라 주세요. 능력은 똑같고, 메뉴 ▶ 지휘관에서 언제든 바꿀 수 있습니다.'),
     sexCards(c, x => { c.sex = x; refreshCmdUnits(); G.dirty = true; M.refresh(); }), h('div', { class: 'm-foot' }, h('button', { class: 'btn gold', id: 'btn-sex-ok', onclick: () => { closeModal(); saveGame(true); sfx('ui'); if (after) after(); } }, '이 모습으로'))) });
 }
 function classNote(k) {

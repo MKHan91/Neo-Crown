@@ -10,12 +10,12 @@ const CAST = {      // 이야기마다 만나는 동료. 주인공과 직업이 
   leon: { name: '레온', cls: m => m.cls === 'cav' || m.cls === 'pike' ? 'inf' : 'cav', ch: 5 },
   siel: { name: '시엘', cls: m => m.cls === 'priest' ? 'inf' : 'priest', ch: 6 },
 };
-function storyJoin(who) {      // 새 동료는 주인공의 레벨과 상관없이 레벨 1에서 시작한다
+function storyJoin(who, quiet) {      // 새 동료는 주인공의 레벨과 상관없이 레벨 1에서 시작한다
   const s = G.s, d = CAST[who]; if (s.cmd.length >= ROSTER || s.cmd.some(c => c.who === who)) return null;
   const c = freshCmd(d.name, d.cls(s.cmd[0]), 1); c.who = who; c.sex = SEX_OF(c.cls); joinParty(c);
-  uiBanner(josa(d.name, '이', '가') + ' 동료가 되었다!', CLASSES[c.cls].name + ' · Lv.1'); uiLog(josa(d.name, '이', '가') + ' 동료가 되었습니다. (' + CLASSES[c.cls].name + ' Lv.1)', 'gold'); sfx('level'); return c;
+  if (!quiet) uiBanner(josa(d.name, '이', '가') + ' 동료가 되었다!', CLASSES[c.cls].name + ' · Lv.1'); uiLog(josa(d.name, '이', '가') + ' 동료가 되었습니다. (' + CLASSES[c.cls].name + ' Lv.1)', 'gold'); sfx('level'); return c;
 }
-function storyMeet(who) { const c = storyJoin(who); if (c) sexWin(c); }      // 먼저 합류시키고 모습을 묻는다: 묻는 사이에 창을 닫아도 동료를 잃지 않게
+function storyMeet(who) { const c = storyJoin(who, true); if (c) sexWin(c, null, josa(c.name, '이', '가') + ' 동료가 되었다!'); }      // 먼저 합류시키고 모습을 묻는다: 묻는 사이에 창을 닫아도 동료를 잃지 않게
 const storySex = who => { if (!CAST[who]) return undefined; const c = G.s.cmd.find(x => x.who === who); return c ? c.sex : SEX_OF(CAST[who].cls(G.s.cmd[0])); };
 const talkName = (who, sex) => who + (who === 'girl' ? (sex === 'm' ? 'm' : '') : (sex === 'f' ? 'f' : ''));      // 큰 인물 그림의 이름
 const inTown = () => W.mode === 'town', inField = () => W.mode === 'field';
