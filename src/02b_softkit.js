@@ -14,6 +14,13 @@ function sprS(x0, y0, x1, y1, draw, k, res) {
   draw(g);
   return { c, w: (x1 - x0) * k, h: (y1 - y0) * k, ax: -x0 * k, ay: -y0 * k, soft: 1 };
 }
+const FRM = { m: new Map(), n: 0, max: 64e6 };      // 구운 동작 그림 전체. 64MB 를 넘으면 오래 안 쓴 것부터 버린다(다시 필요하면 다시 굽는다)
+function frameOf(cache, key, bake) {
+  let f = cache[key]; if (f) { FRM.m.delete(f); FRM.m.set(f, cache); return f; }
+  f = cache[key] = bake(); f.key = key; f.n = f.c.width * f.c.height * 4; FRM.m.set(f, cache); FRM.n += f.n;
+  for (const [o, c] of FRM.m) { if (FRM.n <= FRM.max || o === f) break; FRM.m.delete(o); FRM.n -= o.n; if (c[o.key] === o) delete c[o.key]; }
+  return f;
+}
 function sEll(g, x, y, rx, ry, rot) { g.beginPath(); g.ellipse(x, y, rx, ry, rot || 0, 0, 6.2832); }
 function sPoly(g, p, r) {      // 다각형. r 을 주면 모서리를 둥글린다
   const n = p.length / 2; g.beginPath();

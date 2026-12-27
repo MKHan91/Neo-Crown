@@ -109,6 +109,14 @@ const path = require('path');
     });
     if (r.txt.join('|') !== 'Lv.18 Exp 0%|Lv.18 Exp 48%|Lv.18 Exp 0%' || !r.kept || r.on !== 1 || r.away !== 2 || r.back !== 3) throw new Error(JSON.stringify(r)); return r;
   });
+  await step('baked pictures sit in ordinary memory, under a limit', async () => {      // 그래픽 메모리에 두면 장치가 초기화될 때 지워져 캐릭터가 사라진다
+    const r = await page.evaluate(() => {
+      dbgParty(60, ['inf', 'priest', 'mage', 'cav']); go('marsh', 8, 20); fight(); settle(20); render(); hudRebuild();
+      const safe = c => c.getContext('2d').getContextAttributes().willReadFrequently === true, L = [W.map.groundS, ...W.units.map(u => unitFrame(u).c), ...document.querySelectorAll('.pm canvas, .sk canvas')], o = { n: L.length > 15, safe: L.every(safe), main: safe(R.cv) }, max = FRM.max;
+      const u = W.ctrl, a = unitFrame(u); FRM.max = 6e6; for (const st in ART_N) for (let i = 0; i < ART_N[st]; i++) u.spr.get(st, i); o.kept = FRM.n <= 6e6 && FRM.m.size > 3; o.again = u.spr.get('idle', 0).c.width > 50; FRM.max = max; bFlee(); return o;
+    });
+    if (JSON.stringify(r) !== '{"n":true,"safe":true,"main":false,"kept":true,"again":true}') throw new Error(JSON.stringify(r)); return r;
+  });
   await step('slow phones: picture quality steps down only when it stays slow, and is kept', async () => {
     const r = await page.evaluate(() => {
       const o = {}, run = (dt, sec) => { for (let t = 0; t < sec; t += dt) quality(dt); return R.q; }, f = frame; frame = () => { };

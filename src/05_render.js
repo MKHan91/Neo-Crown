@@ -309,7 +309,7 @@ function houseFx(c, F, X, Y, s) {      // 집의 살아 있는 부분: 창과 �
 }
 function softLight(c, ox, oy) {
   const cw = R.cv.width, ch = R.cv.height, S = R.S, q = 6, lw = Math.ceil(cw / q), lh = Math.ceil(ch / q);
-  if (!R.lightS || R.lightS.width !== lw || R.lightS.height !== lh) R.lightS = mkCanvas(lw, lh);
+  if (!R.lightS || R.lightS.width !== lw || R.lightS.height !== lh) { R.lightS = document.createElement('canvas'); R.lightS.width = lw; R.lightS.height = lh; }      // 매번 새로 그리는 것이라 그래픽 메모리에 둔다
   const L = R.lightS.getContext('2d'), m = W.map, k = S / q;
   L.globalCompositeOperation = 'source-over'; L.clearRect(0, 0, lw, lh); L.fillStyle = 'rgba(8,6,18,0.74)'; L.fillRect(0, 0, lw, lh);
   L.globalCompositeOperation = 'destination-out';

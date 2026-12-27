@@ -365,9 +365,9 @@ function rigSprite(o, k) {
   const sp = {
     rig: 1, n: RIG_N, mode: R ? 'ride' : 'walk', big: k > 1, h: (R ? 33 : (tall ? 28.5 : 25)) * k, face: R ? [0, -23.4 * k, 7.4 * k] : [1, -17 * k, 7.6 * k], bow: o.weapon === 'bow',
     get(st, i) {
-      const key = st + i; if (cache[key]) return cache[key];
+      return frameOf(cache, st + i, () => {
       const wide = st === 'atk' || st === 'cast' || st === 'win' || st === 'weak' || st === 'hurt', b = BX[(R ? 'r' : '') + (wide ? 'a' : 'n')];
-      return cache[key] = sprS(b[0], b[1], b[2], b[3], g => { if (R) drawRider(g, o, st, i); else drawRig(g, o, poseOf(o, st, i)); }, k);
+      return sprS(b[0], b[1], b[2], b[3], g => { if (R) drawRider(g, o, st, i); else drawRig(g, o, poseOf(o, st, i)); }, k); });
     },
     drop() { for (const n in cache) delete cache[n]; }
   };

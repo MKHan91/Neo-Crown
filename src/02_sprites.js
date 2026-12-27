@@ -1,6 +1,8 @@
 /* ================= 02 looks · 지휘관의 차림 (병종 6 × 전직 12단) =================
    그림은 모두 코드로 그린다. 여기서는 단마다 무엇을 걸치는지만 정하고, 실제 그리기는 02b 가 한다. */
-function mkCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function mkCanvas(w, h) {      // 구워 두고 다시 쓰는 그림판. 일반 메모리에 둔다(willReadFrequently): 그래픽 메모리에 두면 브라우저가 그래픽 장치를 초기화할 때 내용이 지워져 캐릭터가 사라진다
+  const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d', { willReadFrequently: true }); return c;
+}
 function shade(hex, f) {
   if (f == null) f = 0.72;
   const n = parseInt(hex.slice(1, 7), 16); let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;

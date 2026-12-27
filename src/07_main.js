@@ -458,7 +458,7 @@ function boot(d) {
   G.spr = buildSoftSprites();
   try { R.q = clamp((localStorage.getItem(QKEY) | 0) - 1, 0, QCAP.length - 1); } catch (e) { }      // 지난번보다 한 단계 좋은 화질로 시작해 본다: 한때 느렸다고 내내 흐려지지 않게
   R.cap = QCAP[R.q];
-  hudInit(); resize(); bindInput();
+  hudInit(); resize(); bindInput(); R.cv.addEventListener('contextrestored', resize);      // 그래픽 장치가 초기화된 뒤에도 이어서 그린다
   SAVE.local = loadLocal(); cloudInit();
   loadFont();
   let sv = null; try { if (d && d.save) sv = migrate(JSON.parse(d.save)); } catch (e) { sv = null; }

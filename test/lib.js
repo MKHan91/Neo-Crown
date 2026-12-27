@@ -45,7 +45,7 @@ async function open(opts) {
     window.fight = (o) => {
       const u = W.ctrl, m = W.units.filter(v => v.kind === 'mon' && !v.dead).sort((a, b) => cheb(a.x, a.y, u.x, u.y) - cheb(b.x, b.y, u.x, u.y))[0];
       const p = nearFree(m.x - 2, m.y, 3); freeOcc(u); place(u, p.x, p.y); battleStart(m, o || {});
-      let t = 0; while (t < 12 && B.on && (B.phase === 'intro' || battleBusy())) t += sim(0.1);
+      let t = 0; while (t < 12 && B.on && (B.phase === 'intro' || battleBusy())) { const d = sim(0.1); if (!d) break; t += d; }
       return m;
     };
     window.settle = (max) => { let t = 0; while (t < (max || 10) && B.on && (battleBusy() || B.phase !== 'player')) { const d = sim(0.1); if (!d) break; t += d; } return +t.toFixed(1); };

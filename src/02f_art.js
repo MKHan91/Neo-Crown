@@ -11,11 +11,14 @@ function artOf(cls, tier, who) { const k = artName(cls, tier, who); artFetch(k);
 function artReady(k) {      // 뒤늦게 온 그림: 이미 서 있는 사람과 얼굴 칸도 새 그림으로
   for (const n in _cmdSprS) if (n.startsWith(k.replace('girl', 'priest'))) delete _cmdSprS[n];
   for (const u of W.units || []) if (u.c) u.spr = cmdSprite(u.c.cls, u.c.tier, u.c.who); HUD.pk = ''; if (HUD.faceKey) { HUD.faceKey = null; hudDirty(); }
+  if (!G.started && R.cv) { if (ART_TITLE.includes(k)) paintTitleBg(); if (UI.stack.length && !/INPUT/.test((document.activeElement || {}).tagName)) UI.stack[UI.stack.length - 1].refresh(); }      // 이름을 적는 중이면 건드리지 않는다
   if (k === 'uni' && STY.on && STY.uni && !$('st-l').hidden) storyPic('l', rigBig(storyLook('hero', STY.ex || 'calm'), 14));
 }
 function artParty(s) { const L = []; for (const c of (s && s.cmd) || []) for (const t of [c.tier, c.tier + 1]) L.push(artName(c.cls, t, c.who)); return L; }
-function artLoad(s) {      // 첫 화면·주인공 정하기·지금 부대에 필요한 것만 먼저. 느린 연결에서는 4초만 기다린다
-  const L = CLASS_ORDER.map(k => k + 1).concat('girl1', 'pike5', 'girl8', 'inf9', 'uni', artParty(s)); return Promise.race([Promise.all(L.map(artFetch)), new Promise(ok => setTimeout(ok, 4000))]);
+const ART_TITLE = ['pike5', 'girl8', 'inf9'];
+function artLoad(s) {      // 첫 화면에 나오는 셋만 기다린다(길어도 1.5초). 나머지는 첫 화면이 뜬 뒤에 받고, 늦게 온 그림은 artReady 가 바꿔 끼운다
+  const rest = () => artParty(s).concat(CLASS_ORDER.map(k => k + 1), 'girl1', 'uni').forEach(artFetch), first = Promise.all(ART_TITLE.map(artFetch)); first.then(rest);
+  return Promise.race([first, new Promise(ok => setTimeout(ok, 1500))]);
 }
 /* 스킬마다 어울리는 몸짓(01b_skills 의 mv). slam 뛰어올라 내려치기 · spin 돌며 베기 · dash 길게 파고들기 · flurry 잇달아 찌르기 · back 물러나며 쏘기 · guard 웅크려 막기 · raise 무기를 높이 들기 · double 두 번 쏘기 · sky 하늘로 쏘기 · snipe 오래 겨누기 */
 const ART_N = Object.assign({ slam: 11, spin: 11, dash: 11, guard: 11, raise: 11, double: 11, sky: 11, snipe: 11, flurry: 11, back: 11 }, RIG_N);
@@ -69,7 +72,7 @@ function artBox(a, k) { const [, , w, h, ax, ay, px] = a.f[k] || a.f.idle; retur
 function artSprite(a, wp, rider, col) {      // rigSprite 와 같은 모양이라 화면 코드는 둘을 구별하지 않는다
   if (rider) wp = 'lance'; const cache = {}, sp = {
     rig: 1, n: ART_N, mode: rider ? 'ride' : 'walk', big: false, h: a.h, face: a.face, bow: wp === 'bow',
-    get(st, i) { const s = st === 'blink' ? 'idle' : st, key = s + i; if (cache[key]) return cache[key]; const P = artPose(s, i, a), b = artBox(a, P.k); if (P.hit > .05) b[2] = Math.max(b[2], 40); if (P.flip) [b[0], b[2]] = [-b[2], -b[0]]; if (P.rot < -.2 || P.dx > 7 || P.dy < -5) { b[0] -= 10; b[1] -= 14; b[2] += 10; b[3] += 6; } if (P.glow > .05) { b[0] = Math.min(b[0], -a.h * .8); b[2] = Math.max(b[2], a.h * .8); } return cache[key] = sprS(b[0], b[1], b[2], b[3], g => artDraw(g, a, P, wp, col)); },
+    get(st, i) { const s = st === 'blink' ? 'idle' : st; return frameOf(cache, s + i, () => { const P = artPose(s, i, a), b = artBox(a, P.k); if (P.hit > .05) b[2] = Math.max(b[2], 40); if (P.flip) [b[0], b[2]] = [-b[2], -b[0]]; if (P.rot < -.2 || P.dx > 7 || P.dy < -5) { b[0] -= 10; b[1] -= 14; b[2] += 10; b[3] += 6; } if (P.glow > .05) { b[0] = Math.min(b[0], -a.h * .8); b[2] = Math.max(b[2], a.h * .8); } return sprS(b[0], b[1], b[2], b[3], g => artDraw(g, a, P, wp, col)); }); },
     drop() { for (const n in cache) delete cache[n]; }
   };
   Object.defineProperty(sp, 'fr', { get: () => [sp.get('idle', 0)] }); return sp;
