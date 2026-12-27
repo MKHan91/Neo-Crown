@@ -1,5 +1,5 @@
 /* ================= 02e pic · 그림 파일로 된 몬스터·마을 사람·건물·사물·바닥 =================
-   art/ 의 p_<펫><단계> m_<몬스터> n_<주민> o_<사물> f_<지역>-<바닥>.webp 를 쓴다(만드는 도구는 tools/pic-sheet.py). 자리표는 전직 모습과 같은 ART_META.
+   art/ 의 b_<이야기 배경> p_<펫><단계> m_<몬스터> n_<주민> o_<사물> f_<지역>-<바닥>.webp 를 쓴다(만드는 도구는 tools/pic-sheet.py). 자리표는 전직 모습과 같은 ART_META.
    처음 쓰일 때 내려받고, 아직 안 왔거나 그림이 없는 것은 코드로 그린 것(02c·02d)이 그대로 나온다. */
 function picOf(k) { if (!ART_META[k]) return null; artFetch(k); const a = ART[k]; return a.ok ? a : null; }
 function picWrap(key, base, make) {      // 코드로 그린 몸(base)과 그림을 하나로 묶는다. 화면 코드는 어느 쪽인지 모른다
@@ -40,6 +40,7 @@ function picPreload(m) {      // 지역에 들어설 때 그곳에 나올 그림
 }
 function picReady(k) {      // 뒤늦게 온 그림: 구워 둔 옛 모습을 버린다
   if (k.startsWith('o_')) { const n = k.slice(2); if (G.spr.obj) { delete G.spr.obj[n]; for (const u of W.units || []) if (u.nobj === n) { const o = G.spr.obj[n], q = Array.isArray(o) ? o[0] : o; u.spr = { fr: [q], mode: 'one', h: q.h }; } } }
+  else if (k.startsWith('b_')) { if (STY.on && STY.bg === k.slice(2) && !$('st-bg').hidden) storyBg(STY.bg, true); }
   else if (k.startsWith('p_')) { if (G.spr.pet) delete G.spr.pet[k.slice(2, -1)]; }
   else if (/^[fc]_/.test(k) && W.map) { const th = W.map.def.theme; if (picFloors(th).includes(k) && picFloors(th).every(n => !ART[n] || ART[n].ok)) { W.map.groundS = null; ISO.rect = null; ISO.rockOf = null; } }
 }

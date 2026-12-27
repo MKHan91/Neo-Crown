@@ -394,7 +394,7 @@ html[data-gfx="soft"] .note{box-shadow:inset 0 0 0 1px var(--edge)}
 #st-l,#st-r{position:absolute;bottom:calc(150px + env(safe-area-inset-bottom));height:min(48%,66vw);max-height:420px;filter:brightness(.74) saturate(.8);transition:filter .16s,transform .16s;transform-origin:50% 100%}
 #st-l{left:max(-3%,calc(50% - 400px))} #st-r{right:max(-3%,calc(50% - 400px))}
 #st-l.on,#st-r.on{filter:none;transform:translateY(-6px)} #st-r.big{height:min(58%,86vw);max-height:520px}
-#st-l.talk,#st-r.talk{bottom:0;height:min(74%,152vw);max-height:none;filter:brightness(.5) saturate(.8)} #st-l.talk{left:-23%} #st-r.talk{right:-23%} #st-l.talk.on,#st-r.talk.on{filter:none;transform:none;z-index:1} #st-title,#st-skip,#st-box{z-index:2}
+#st-l.talk,#st-r.talk{bottom:0;height:min(84%,176vw);max-height:none;filter:brightness(.5) saturate(.8)} #st-l.talk{left:-41%} #st-r.talk{right:-41%} #st-l.talk.on,#st-r.talk.on{filter:none;transform:none;z-index:1} #st-title,#st-skip,#st-box{z-index:2}
 @media (min-aspect-ratio:1/1){#st-l.talk,#st-r.talk{height:90%} #st-l.talk{left:max(2%,calc(50% - 560px))} #st-r.talk{right:max(2%,calc(50% - 560px))}}
 #st-title{position:absolute;left:12px;top:12px;max-width:66%;padding:4px 11px;border-radius:9px;background:rgba(255,248,236,.9);font:700 14px/1.4 var(--f-head)}
 #st-skip{position:absolute;right:10px;top:10px}
@@ -2755,7 +2755,7 @@ function bakeGroundSoft(m) {
   m.groundS = c;
 }
 /* ================= 02e pic · 그림 파일로 된 몬스터·마을 사람·건물·사물·바닥 =================
-   art/ 의 p_<펫><단계> m_<몬스터> n_<주민> o_<사물> f_<지역>-<바닥>.webp 를 쓴다(만드는 도구는 tools/pic-sheet.py). 자리표는 전직 모습과 같은 ART_META.
+   art/ 의 b_<이야기 배경> p_<펫><단계> m_<몬스터> n_<주민> o_<사물> f_<지역>-<바닥>.webp 를 쓴다(만드는 도구는 tools/pic-sheet.py). 자리표는 전직 모습과 같은 ART_META.
    처음 쓰일 때 내려받고, 아직 안 왔거나 그림이 없는 것은 코드로 그린 것(02c·02d)이 그대로 나온다. */
 function picOf(k) { if (!ART_META[k]) return null; artFetch(k); const a = ART[k]; return a.ok ? a : null; }
 function picWrap(key, base, make) {      // 코드로 그린 몸(base)과 그림을 하나로 묶는다. 화면 코드는 어느 쪽인지 모른다
@@ -2796,6 +2796,7 @@ function picPreload(m) {      // 지역에 들어설 때 그곳에 나올 그림
 }
 function picReady(k) {      // 뒤늦게 온 그림: 구워 둔 옛 모습을 버린다
   if (k.startsWith('o_')) { const n = k.slice(2); if (G.spr.obj) { delete G.spr.obj[n]; for (const u of W.units || []) if (u.nobj === n) { const o = G.spr.obj[n], q = Array.isArray(o) ? o[0] : o; u.spr = { fr: [q], mode: 'one', h: q.h }; } } }
+  else if (k.startsWith('b_')) { if (STY.on && STY.bg === k.slice(2) && !$('st-bg').hidden) storyBg(STY.bg, true); }
   else if (k.startsWith('p_')) { if (G.spr.pet) delete G.spr.pet[k.slice(2, -1)]; }
   else if (/^[fc]_/.test(k) && W.map) { const th = W.map.def.theme; if (picFloors(th).includes(k) && picFloors(th).every(n => !ART[n] || ART[n].ok)) { W.map.groundS = null; ISO.rect = null; ISO.rockOf = null; } }
 }
@@ -6923,14 +6924,15 @@ function storyPic(side, sp) {
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); if (side === 'r') g.setTransform(-1, 0, 0, 1, cv.width, 0);      // 오른쪽 인물은 왼쪽을 본다
   g.drawImage(sp.c, (cv.width - sp.w * k) / 2, cv.height - sp.h * k, sp.w * k, sp.h * k); cv.hidden = false;
 }
-function storyBg(id) {
-  $('st-l').hidden = $('st-r').hidden = true;      // 자리가 바뀌면 인물도 새로 등장한다
+function storyBg(id, late) {      // late: 그림이 뒤늦게 왔다. 서 있는 인물은 그대로
+  if (!late) $('st-l').hidden = $('st-r').hidden = true;      // 자리가 바뀌면 인물도 새로 등장한다
   const cv = $('st-bg'), el = $('story'), d = Math.min(window.devicePixelRatio || 1, 2); el.classList.toggle('map', !id); cv.hidden = !id; if (!id) return;
-  cv.width = Math.round(el.clientWidth * d); cv.height = Math.round(el.clientHeight * d); BG[id](cv.getContext('2d'), cv.width, cv.height);
+  STY.bg = id; cv.width = Math.round(el.clientWidth * d); cv.height = Math.round(el.clientHeight * d); const g = cv.getContext('2d'), a = picOf('b_' + id); if (!a) { BG[id](g, cv.width, cv.height); return; }
+  const w = a.im.width, h = a.im.height, k = Math.max(cv.width / w, cv.height / h); g.imageSmoothingQuality = 'high'; g.drawImage(a.im, (cv.width - w * k) / 2, (cv.height - h * k) * .42, w * k, h * k);      // 화면을 꽉 채운다
 }
 function storyPlay(sc, done) {
   Object.assign(STY, { on: true, sc, i: -1, uni: false, kl: '', kr: '', done: done || null });
-  for (const l of sc.lines) { const m = l.match(/^(\w+)\.(\w+)\??\|/); if (l[0] === '%') STY.uni = l === '%uni'; else if (m) talkFetch(talkKey(m[1], m[2])); } STY.uni = false;      // 이 장면에 나올 그림을 미리 받는다 G.paused++; W.intent = null; IN.down = false;
+  for (const l of sc.lines) { if (l[0] === '@' && l[1]) picOf('b_' + l.slice(1)); const m = l.match(/^(\w+)\.(\w+)\??\|/); if (l[0] === '%') STY.uni = l === '%uni'; else if (m) talkFetch(talkKey(m[1], m[2])); } STY.uni = false;      // 이 장면에 나올 그림을 미리 받는다 G.paused++; W.intent = null; IN.down = false;
   $('st-title').textContent = sc.title; $('story').hidden = false; $('hud').style.visibility = 'hidden'; $('turnb').hidden = true; if (sc.bgm) bgmPlay(sc.bgm); storyNext();
 }
 function storyNext() {

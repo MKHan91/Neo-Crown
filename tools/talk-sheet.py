@@ -12,10 +12,12 @@ def key(x):      # 배경색이 얼마나 섞였나로 투명도를 정하고, �
     e = np.concatenate([x[:40, :60].reshape(-1, 3), x[:40, -60:].reshape(-1, 3), x[200:600, :12].reshape(-1, 3)]); b = np.median(e, 0); green = b[1] > max(b[0], b[2]); r, g, u = x[..., 0], x[..., 1], x[..., 2]
     s = g - np.maximum(r, u) if green else np.minimum(r, u) - g; s0 = float(b[1] - max(b[0], b[2]) if green else min(b[0], b[2]) - b[1]); al = np.clip(1 - (s - s0 * .16) / (s0 * .62), 0, 1)
     d = np.abs(x - b).max(-1); al = np.where(d < 26, 0, al)
-    n, lab, st, _ = cv2.connectedComponentsWithStats((al > .5).astype(np.uint8)); keep = np.isin(lab, [i for i in range(1, n) if st[i, 4] > 1500]); near = cv2.dilate(keep.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0; al = np.where(near, al, 0)
+    n, lab, st, _ = cv2.connectedComponentsWithStats((al > .5).astype(np.uint8)); keep = np.isin(lab, [i for i in range(1, n) if st[i, 4] > 9000]); near = cv2.dilate(keep.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0; al = np.where(near, al, 0)
     a = al[..., None]; y = np.where(a > .02, (x - b * (1 - a)) / np.maximum(a, .02), x); lim = np.maximum(y[..., 0], y[..., 2]) + 6 if green else None      # 배경색을 덜어 낸 제 색
     if green: y[..., 1] = np.where(al < .995, np.minimum(y[..., 1], lim), y[..., 1])
     else: m = y[..., 1] + 26; edge = al < .995; y[..., 0] = np.where(edge & (np.minimum(y[..., 0], y[..., 2]) > m), m, y[..., 0]); y[..., 2] = np.where(edge & (y[..., 2] > m), m, y[..., 2])
+    if green:      # 마법 빛무리: 초록 배경이 배어 청록 원판이 되므로 푸른빛으로 바꾸고 옅게 푼다
+        q = (al < .97) & (al > .02) & (u > r + 45) & (g > r + 45) & (np.minimum(g, u) > 95); q = cv2.GaussianBlur(q.astype(np.float32), (0, 0), 3) * (al < .97); w = q[..., None]; y = y * (1 - w) + np.array([150, 225, 255]) * w; al = al * (1 - q) + np.clip(al, 0, 1) ** 1.8 * .75 * q
     return np.clip(y, 0, 255), al
 def tone(x):
     x = x / 255; l = (x * [.3, .59, .11]).sum(-1, keepdims=True); x = l + (x - l) * .86; d = np.clip(1 - l / .62, 0, 1) ** 1.25; x = x + np.array([.335, .235, .25]) * d * (1 - x) * .92

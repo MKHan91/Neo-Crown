@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """A100 서버에서 뽑은 그림(1024×1024 한 장에 하나)을 게임 크기로 줄여 art/ 에 넣는다. 원본은 <gen>/<종류>/<이름>/<번호>.png
-  python3 tools/pic-sheet.py <gen 폴더> [char mon npc obj floor] [--only 이름,이름] [--out art]
+  python3 tools/pic-sheet.py <gen 폴더> [char mon npc obj floor bg] [--only 이름,이름] [--out art]
   char  inf1.webp ...        기본 자세 + 동작 여섯(w1 w2 up mid hit hurt)
   mon   m_wolf.webp ...      서 있는 자세 + 공격 자세
         p_ember1.webp ...    펫 셋 × 세 단계
   npc   n_chief.webp ...     서 있는 자세
   obj   o_tree.webp, o_house_shop.webp ...
+  bg    b_temple.webp        이야기 배경
   floor f_town-grass.webp    8×8칸을 덮는 바닥, c_meadow.webp 전투 땅의 절벽. 네 변이 이어지게 다듬는다
 고른 번호는 <gen>/../../keep/all.json 의 pick 을 따른다(없으면 0). 필요: opencv-python-headless numpy"""
 import argparse, concurrent.futures, glob, json, os, sys
@@ -85,4 +86,7 @@ for pet in PETH:
     for i, u in enumerate(PETH[pet]):
         n = pet + str(i + 1); f = src('pet', n)
         if want('mon', n) and os.path.exists(f): g, *_ = read(f); h, w = g.shape[:2]; pack('p_' + n, [part('idle', g, w / 2, h * .98, h / u, 8)]); done.setdefault('pet', []).append(1)
+for f in sorted(glob.glob(os.path.join(a.gen, 'bg', '*'))):      # 이야기 배경: 화면을 꽉 채우게 잘라 쓴다
+    n = os.path.basename(f); f = src('bg', n)
+    if want('bg', n) and os.path.exists(f): cv2.imwrite(os.path.join(a.out, 'b_' + n + '.webp'), cv2.resize(cv2.imread(f), (1100, 1100), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_WEBP_QUALITY, 80]); meta['b_' + n] = {}; done.setdefault('bg', []).append(1)
 json.dump(meta, open(F, 'w'), separators=(',', ':'), default=float); print({k: f'{len(v)}개 {sum(v)}장' for k, v in done.items()}, round(sum(os.path.getsize(os.path.join(a.out, f)) for f in os.listdir(a.out) if f.endswith('.webp')) / 1e6, 1), 'MB')

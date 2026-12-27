@@ -451,14 +451,15 @@ function storyPic(side, sp) {
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); if (side === 'r') g.setTransform(-1, 0, 0, 1, cv.width, 0);      // 오른쪽 인물은 왼쪽을 본다
   g.drawImage(sp.c, (cv.width - sp.w * k) / 2, cv.height - sp.h * k, sp.w * k, sp.h * k); cv.hidden = false;
 }
-function storyBg(id) {
-  $('st-l').hidden = $('st-r').hidden = true;      // 자리가 바뀌면 인물도 새로 등장한다
+function storyBg(id, late) {      // late: 그림이 뒤늦게 왔다. 서 있는 인물은 그대로
+  if (!late) $('st-l').hidden = $('st-r').hidden = true;      // 자리가 바뀌면 인물도 새로 등장한다
   const cv = $('st-bg'), el = $('story'), d = Math.min(window.devicePixelRatio || 1, 2); el.classList.toggle('map', !id); cv.hidden = !id; if (!id) return;
-  cv.width = Math.round(el.clientWidth * d); cv.height = Math.round(el.clientHeight * d); BG[id](cv.getContext('2d'), cv.width, cv.height);
+  STY.bg = id; cv.width = Math.round(el.clientWidth * d); cv.height = Math.round(el.clientHeight * d); const g = cv.getContext('2d'), a = picOf('b_' + id); if (!a) { BG[id](g, cv.width, cv.height); return; }
+  const w = a.im.width, h = a.im.height, k = Math.max(cv.width / w, cv.height / h); g.imageSmoothingQuality = 'high'; g.drawImage(a.im, (cv.width - w * k) / 2, (cv.height - h * k) * .42, w * k, h * k);      // 화면을 꽉 채운다
 }
 function storyPlay(sc, done) {
   Object.assign(STY, { on: true, sc, i: -1, uni: false, kl: '', kr: '', done: done || null });
-  for (const l of sc.lines) { const m = l.match(/^(\w+)\.(\w+)\??\|/); if (l[0] === '%') STY.uni = l === '%uni'; else if (m) talkFetch(talkKey(m[1], m[2])); } STY.uni = false;      // 이 장면에 나올 그림을 미리 받는다 G.paused++; W.intent = null; IN.down = false;
+  for (const l of sc.lines) { if (l[0] === '@' && l[1]) picOf('b_' + l.slice(1)); const m = l.match(/^(\w+)\.(\w+)\??\|/); if (l[0] === '%') STY.uni = l === '%uni'; else if (m) talkFetch(talkKey(m[1], m[2])); } STY.uni = false;      // 이 장면에 나올 그림을 미리 받는다 G.paused++; W.intent = null; IN.down = false;
   $('st-title').textContent = sc.title; $('story').hidden = false; $('hud').style.visibility = 'hidden'; $('turnb').hidden = true; if (sc.bgm) bgmPlay(sc.bgm); storyNext();
 }
 function storyNext() {
