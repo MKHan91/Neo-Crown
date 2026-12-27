@@ -806,10 +806,10 @@ function buildTitleMenu() {
   const el = $('t-menu'), sv = bestSave(), kids = [];
   if (sv) {
     const c = sv.cmd[0];
-    kids.push(h('button', { class: 'btn gold', id: 'btn-continue', onclick: () => { auInit(); continueGame(sv); } }, '이어하기',
+    kids.push(h('button', { class: 't-item on', id: 'btn-continue', onclick: () => { auInit(); continueGame(sv); } }, h('span', null, '이어하기'),
       h('small', null, c.name + ' · Lv.' + c.lv + ' ' + CLASSES[c.cls].tiers[c.tier - 1] + ' · ' + fmtTime(sv.play || 0))));
   }
-  kids.push(h('button', { class: 'btn' + (sv ? '' : ' gold'), id: 'btn-new', onclick: () => { auInit(); if (sv) uiConfirm('새로 시작', '이어 하던 모험 기록을 지우고 처음부터 시작할까요?', '새로 시작', openCreate); else openCreate(); } }, '새로 시작'));
+  kids.push(h('button', { class: 't-item' + (sv ? '' : ' on'), id: 'btn-new', onclick: () => { auInit(); if (sv) uiConfirm('새로 시작', '이어 하던 모험 기록을 지우고 처음부터 시작할까요?', '새로 시작', openCreate); else openCreate(); } }, h('span', null, '새로 시작')));
   el.replaceChildren(...kids);
 }
 function titleKey() {      // 첫 화면 풍경(세로·가로 한 장씩). 다 오면 코드로 그린 배경 위에 서서히 나타나고, 못 받으면 지금 배경 그대로

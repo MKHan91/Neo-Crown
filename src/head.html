@@ -207,8 +207,18 @@ canvas{image-rendering:crisp-edges;image-rendering:pixelated}
   text-shadow:3px 0 0 #2a1630,-3px 0 0 #2a1630,0 3px 0 #2a1630,0 -3px 0 #2a1630,3px 3px 0 #2a1630,-3px 3px 0 #2a1630,3px -3px 0 #2a1630,-3px -3px 0 #2a1630,0 7px 0 #b0482a,3px 7px 0 #2a1630,-3px 7px 0 #2a1630,0 10px 0 #2a1630}
 .t-sub{margin-top:14px;font:14px/1.5 var(--f-body);color:#fff;text-shadow:1px 1px 0 #2a1630,-1px -1px 0 #2a1630,1px -1px 0 #2a1630,-1px 1px 0 #2a1630}
 .t-bottom{display:flex;flex-direction:column;align-items:center;gap:14px;width:100%}
-.t-menu{display:flex;flex-direction:column;gap:12px;width:min(280px,86%)}
-.t-menu .btn{min-height:48px;font-size:14px} .t-menu small{display:block;font:11px/1.3 var(--f-small);opacity:.85}
+.t-menu{display:flex;flex-direction:column;align-items:center;gap:4px;width:min(280px,86%)}
+/* 글자 메뉴: 상자 없이, 고른 항목만 양옆 별과 가는 밑줄. 글꼴은 고운바탕(SIL OFL 1.1, Copyright 2021 The Gowun Batang Project Authors)에서 쓰는 글자만 추린 것 */
+@font-face{font-family:"NC Title";font-display:block;src:url(data:font/woff2;base64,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) format("woff2")}
+.t-item{border:0;background:none;padding:4px 30px;min-height:44px;cursor:pointer;color:#f6ecd8;text-shadow:0 1px 2px rgba(26,16,38,.95),0 0 10px rgba(26,16,38,.8);transition:color .2s}
+.t-item span{position:relative;display:inline-block;padding:0 2px 7px 8px;font:700 21px/1.25 "NC Title",serif;letter-spacing:6px}
+.t-item span::before,.t-item span::after{content:"";position:absolute;top:8px;width:12px;height:12px;background:#ffe2a0;clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);opacity:0;transform:scale(.4);transition:.25s}
+.t-item span::before{left:-18px} .t-item span::after{right:-18px}
+.t-item small{display:block;font:12px/1.3 var(--f-body)}
+.t-menu:not(:hover) .t-item.on,.t-item:hover,.t-item:focus-visible{color:#fff8e2;outline:0}
+.t-menu:not(:hover) .t-item.on span,.t-item:hover span,.t-item:focus-visible span{background:linear-gradient(90deg,transparent,#ffe2a0 28% 72%,transparent) bottom/100% 1.5px no-repeat}
+.t-menu:not(:hover) .t-item.on span::before,.t-menu:not(:hover) .t-item.on span::after,.t-item:hover span::before,.t-item:hover span::after,.t-item:focus-visible span::before,.t-item:focus-visible span::after{opacity:1;transform:none}
+.t-item:active span{transform:translateY(1px)}
 .t-foot{font:11px/1.4 var(--f-small);color:#e9dfc4;text-shadow:1px 1px 0 #2a1630}
 @media (min-aspect-ratio:5/4){
   #title{flex-direction:row;align-items:center;padding:0 5%;gap:24px}
@@ -216,14 +226,13 @@ canvas{image-rendering:crisp-edges;image-rendering:pixelated}
 }
 @media (max-height:480px){.logo{font-size:33px}}
 #title-bg,#t-key{z-index:-1} #t-key{position:absolute!important;inset:0;overflow:hidden;opacity:0;transition:opacity .6s} #title.key #t-key{opacity:1} #t-key img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-#t-key::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(40,28,56,0) 76%,rgba(40,28,56,.5))}
+#t-key::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(34,24,48,0) 68%,rgba(34,24,48,.5) 84%,rgba(34,24,48,.72))}
 #title.key .eyebrow{font-size:19px;letter-spacing:7px;text-indent:7px} #title.key .eyebrow,#title.key .t-sub{color:#5a3552;text-shadow:0 0 3px #fff8ec,0 0 8px #fff8ec,0 0 14px rgba(255,248,236,.9)} #title.key .t-foot{color:#fff8ec;text-shadow:0 1px 3px rgba(30,20,44,.9)}
-#title.key .t-menu{flex-direction:row;gap:8px;width:min(350px,96%)} #title.key .t-menu .btn{flex:1;padding-left:8px;padding-right:8px} #title.key #btn-continue{flex:1.7}      /* 나란히 놓아 세 친구를 가리지 않는다 */
 @media (min-aspect-ratio:5/4){
-  #title.key{flex-direction:column;align-items:flex-start;justify-content:center;gap:6%;padding:0 5%} #title.key .t-head,#title.key .t-bottom{flex:none;width:min(400px,34%)} #title.key .t-menu{flex-direction:column;gap:12px;width:min(280px,100%)}
-  #title.key .t-foot{color:#5a3552;text-shadow:0 0 3px #fff8ec,0 0 8px #fff8ec} #title.key .t-bottom{position:static!important}
+  #title.key{flex-direction:column;align-items:flex-start;justify-content:center;gap:6%;padding:0 5%} #title.key .t-head,#title.key .t-bottom{flex:none;width:min(400px,34%)} #title.key .t-item{color:#5a3552;text-shadow:0 0 3px #fff8ec,0 0 8px #fff8ec,0 0 14px #fff8ec} #title.key .t-item span::before,#title.key .t-item span::after{background:#b5722c} #title.key .t-menu:not(:hover) .t-item.on span,#title.key .t-item:hover span,#title.key .t-item:focus-visible span{background-image:linear-gradient(90deg,transparent,#b5722c 28% 72%,transparent)}
+  #title.key .t-foot{color:#5a3552;text-shadow:0 0 3px #fff8ec,0 0 8px #fff8ec} #title.key .t-bottom{position:static!important;background:radial-gradient(closest-side,rgba(255,248,236,.88),rgba(255,248,236,.6) 55%,rgba(255,248,236,0));margin:-24px -40px;padding:24px 40px;box-sizing:content-box}
 }
-@media (min-width:900px) and (min-height:620px){.logo{font-size:66px} .t-head{flex-basis:480px} .t-menu .btn{min-height:54px}}
+@media (min-width:900px) and (min-height:620px){.logo{font-size:66px} .t-head{flex-basis:480px} .t-item span{font-size:26px} .t-item span::before,.t-item span::after{top:10px;width:14px;height:14px} .t-item small{font-size:14px}}
 </style>
 <div id="title">
   <canvas id="title-bg" width="320" height="320"></canvas>
@@ -340,7 +349,6 @@ html[data-gfx="soft"] #banner{animation-timing-function:cubic-bezier(.2,1.5,.5,1
 html[data-gfx="soft"] .eyebrow{font:400 12px/1 var(--f-head);letter-spacing:6px;text-shadow:0 1px 3px rgba(40,20,10,.85)}
 html[data-gfx="soft"] .logo{font:400 54px/1.05 var(--f-head);letter-spacing:0;color:#fff3c8;text-shadow:0 2px 0 #d9783a,0 4px 0 #8a3a1c,2px 2px 0 #3a1c30,-2px 2px 0 #3a1c30,2px -2px 0 #3a1c30,-2px -2px 0 #3a1c30,0 6px 0 #3a1c30,0 10px 16px rgba(30,10,40,.6)}
 html[data-gfx="soft"] .t-sub{font:400 16px/1.5 var(--f-head);text-shadow:0 1px 4px rgba(30,10,40,.95),0 0 2px rgba(30,10,40,.9)}
-html[data-gfx="soft"] .t-menu .btn{font-size:18px;border-radius:14px} html[data-gfx="soft"] .t-menu small{font:11px/1.4 var(--f-body);opacity:.9}
 html[data-gfx="soft"] .t-foot{text-shadow:0 1px 3px rgba(30,10,40,.95)}
 html[data-gfx="soft"] .modal{overflow:hidden} html[data-gfx="soft"] .modal-wrap{background:rgba(12,9,28,.62)}
 html[data-gfx="soft"] .m-head{background:linear-gradient(180deg,#4c4784,#3a3568);box-shadow:0 1px 0 rgba(0,0,0,.35)} html[data-gfx="soft"] .m-head h2{font:400 22px/1.2 var(--f-head)}
