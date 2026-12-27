@@ -202,7 +202,7 @@ canvas{image-rendering:crisp-edges;image-rendering:pixelated}
 #title-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #title>*:not(#title-bg){position:relative}
 .t-top{position:absolute!important;right:10px;top:8px;display:flex;gap:6px;align-items:center;--claude-color:#f4ead2;--claude-background:rgba(13,11,24,.55)}
-.eyebrow{font:700 11px/1 var(--f-small);letter-spacing:5px;color:#ffe9a0;text-shadow:1px 1px 0 #2a1c05}
+.eyebrow{font:700 15px/1 var(--f-small);letter-spacing:6px;text-indent:6px;color:#ffe9a0;text-shadow:1px 1px 0 #2a1c05}
 .logo{margin:10px 0 0;font:700 44px/1.08 var(--f-small);letter-spacing:1px;color:#fff1c2;
   text-shadow:3px 0 0 #2a1630,-3px 0 0 #2a1630,0 3px 0 #2a1630,0 -3px 0 #2a1630,3px 3px 0 #2a1630,-3px 3px 0 #2a1630,3px -3px 0 #2a1630,-3px -3px 0 #2a1630,0 7px 0 #b0482a,3px 7px 0 #2a1630,-3px 7px 0 #2a1630,0 10px 0 #2a1630}
 .t-sub{margin-top:14px;font:14px/1.5 var(--f-body);color:#fff;text-shadow:1px 1px 0 #2a1630,-1px -1px 0 #2a1630,1px -1px 0 #2a1630,-1px 1px 0 #2a1630}
@@ -210,18 +210,19 @@ canvas{image-rendering:crisp-edges;image-rendering:pixelated}
 .t-menu{display:flex;flex-direction:column;gap:12px;width:min(280px,86%)}
 .t-menu .btn{min-height:48px;font-size:14px} .t-menu small{display:block;font:11px/1.3 var(--f-small);opacity:.85}
 .t-foot{font:11px/1.4 var(--f-small);color:#e9dfc4;text-shadow:1px 1px 0 #2a1630}
+.t-phase{font:17px/1.3 var(--f-head);letter-spacing:1.5px;color:#fff1c2;text-shadow:0 1px 2px rgba(30,16,40,.95),0 0 10px rgba(30,16,40,.7)}
 @media (min-aspect-ratio:5/4){
   #title{flex-direction:row;align-items:center;padding:0 5%;gap:24px}
   .t-head{flex:0 1 360px} .t-bottom{flex:0 1 280px} .t-menu{width:100%}
 }
 @media (max-height:480px){.t-sub{display:none} .logo{font-size:33px}}
-#t-key{position:absolute!important;inset:0;overflow:hidden;opacity:0;transition:opacity .6s} #title.key #t-key{opacity:1} #t-key img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#title-bg,#t-key{z-index:-1} #t-key{position:absolute!important;inset:0;overflow:hidden;opacity:0;transition:opacity .6s} #title.key #t-key{opacity:1} #t-key img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #t-key::after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(40,28,56,0) 76%,rgba(40,28,56,.5))}
-#title.key .eyebrow,#title.key .t-sub{color:#5a3552;text-shadow:0 0 3px #fff8ec,0 0 8px #fff8ec,0 0 14px rgba(255,248,236,.9)} #title.key .t-foot{color:#fff8ec;text-shadow:0 1px 3px rgba(30,20,44,.9)}
+#title.key .eyebrow{font-size:19px;letter-spacing:7px;text-indent:7px} #title.key .eyebrow,#title.key .t-sub{color:#5a3552;text-shadow:0 0 3px #fff8ec,0 0 8px #fff8ec,0 0 14px rgba(255,248,236,.9)} #title.key .t-foot{color:#fff8ec;text-shadow:0 1px 3px rgba(30,20,44,.9)}
 #title.key .t-menu{flex-direction:row;gap:8px;width:min(350px,96%)} #title.key .t-menu .btn{flex:1;padding-left:8px;padding-right:8px} #title.key #btn-continue{flex:1.7}      /* 나란히 놓아 세 친구를 가리지 않는다 */
 @media (min-aspect-ratio:5/4){
   #title.key{flex-direction:column;align-items:flex-start;justify-content:center;gap:6%;padding:0 5%} #title.key .t-head,#title.key .t-bottom{flex:none;width:min(400px,34%)} #title.key .t-menu{flex-direction:column;gap:12px;width:min(280px,100%)}
-  #title.key .t-foot{color:#5a3552;text-shadow:0 0 3px #fff8ec,0 0 8px #fff8ec}
+  #title.key .t-foot{color:#5a3552;text-shadow:0 0 3px #fff8ec,0 0 8px #fff8ec} #title.key .t-bottom{position:static!important} #title.key .t-phase{position:absolute;left:5%;bottom:14px;width:min(400px,34%)}
 }
 @media (min-width:900px) and (min-height:620px){.logo{font-size:66px} .t-head{flex-basis:480px} .t-menu .btn{min-height:54px}}
 </style>
@@ -230,13 +231,14 @@ canvas{image-rendering:crisp-edges;image-rendering:pixelated}
   <div id="t-key"></div>
   <div class="t-top"><claude-people></claude-people><claude-comment></claude-comment><claude-share></claude-share></div>
   <div class="t-head">
-    <div class="eyebrow">TICK TACTICS RPG</div>
+    <div class="eyebrow">SRPG</div>
     <h1 class="logo">NeoCrown</h1>
     <p class="t-sub">틱을 나눠 써서, 한 턴을 지휘하라.</p>
   </div>
   <div class="t-bottom">
     <div class="t-menu" id="t-menu"></div>
     <div class="t-foot">모든 인물·지명·그림은 이 게임을 위해 새로 만든 것입니다.</div>
+    <div class="t-phase">Phase 1. 이어지는 역사</div>
   </div>
 </div>
 
