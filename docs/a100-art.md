@@ -24,7 +24,7 @@ mkdir -p $DATA/hf $DATA/gen
 export HF_HOME=$DATA/hf PIP_CACHE_DIR=$DATA/pip      # 새 셸마다 필요하다
 python3 -m venv $DATA/venv && . $DATA/venv/bin/activate
 ln -s $DATA/gen gen                                  # 레포 맨 위에서. gen 이 이미 있으면 내용을 옮기고 지운 뒤에
-pip install torch transformers accelerate pillow opencv-python-headless numpy git+https://github.com/huggingface/diffusers
+pip install torch torchvision transformers accelerate pillow opencv-python-headless numpy git+https://github.com/huggingface/diffusers
 git config user.name MKHan91
 git config user.email 35263213+MKHan91@users.noreply.github.com
 python3 test/art-gen.py                              # GPU 없이 도구가 도는지 확인. ok 가 일곱 줄 나온다

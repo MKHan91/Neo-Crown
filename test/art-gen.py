@@ -11,7 +11,7 @@ class Fake:
     def from_pretrained(cls, *a, **k): return cls()
     def to(self, d): return self
     def set_progress_bar_config(self, **k): pass
-    def __call__(self, image, prompt, **k): calls.append((len(image), prompt)); return types.SimpleNamespace(images=[image[0].resize((k['width'], k['height']))])
+    def __call__(self, image, prompt, **k): assert ('no sword' in prompt) == ('sword' in k['negative_prompt']); calls.append((len(image), prompt)); return types.SimpleNamespace(images=[image[0].resize((k['width'], k['height']))])
 
 
 sys.modules['torch'] = types.SimpleNamespace(bfloat16=0, inference_mode=nullcontext, manual_seed=int)
@@ -27,7 +27,7 @@ def run(*a): sys.argv = [TOOL, *a, '--art', art, '--gen', os.path.join(tmp, 'gen
 
 
 try:
-    for name, refs in [('cav', 0), ('arc', 12), ('mage', 24), ('pike', 24), ('girl', 24)]:      # 견본이 붙어야 하는 장수: 기병은 없음, 궁병은 걷기만
+    for name, refs in [('cav', 0), ('arc', 12), ('mage', 12), ('pike', 24), ('girl', 12)]:      # 견본이 붙어야 하는 장수: 기병은 없음, 궁병과 지팡이를 든 셋은 걷기만
         calls.clear(); run('gen', name, '10', '--seeds', '2'); assert len(calls) == 24, (name, len(calls)); assert sum(n == 2 for n, _ in calls) == refs, (name, calls)
         assert all(('Picture 2' in p) == (n == 2) for n, p in calls); assert os.path.exists(os.path.join(tmp, 'gen', name + '12.jpg'))
         os.remove(os.path.join(tmp, 'gen', name + '11', 'up-1.png')); calls.clear(); run('gen', name, '10', '--seeds', '2'); assert len(calls) == 1, '이어 뽑기'

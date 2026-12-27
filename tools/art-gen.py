@@ -9,7 +9,7 @@
   python3 tools/art-gen.py look mon                    # 묶음 전체: mon npc house obj floor
   python3 tools/art-gen.py look mon/wolf 'mon/gob*'    # 골라서. --style 그림.png 로 화풍 견본, --say '영어' 로 덧붙일 말
   python3 tools/art-gen.py take mon/wolf=3 mon/gobS=0  # gen/look-*.jpg 를 보고 고른 후보를 gen/take/ 에 모은다
-필요: pip install torch transformers accelerate pillow opencv-python-headless numpy git+https://github.com/huggingface/diffusers
+필요: pip install torch torchvision transformers accelerate pillow opencv-python-headless numpy git+https://github.com/huggingface/diffusers
 """
 import argparse, fnmatch, json, os, shutil, subprocess, sys, time
 import numpy as np
@@ -23,7 +23,7 @@ KEYS = [('#00ff00', 'pure green (#00FF00)'), ('#ff00ff', 'pure magenta (#FF00FF)
 REF = os.path.join(HERE, 'ref')
 GREEN = {'mage', 'priest', 'girl'}      # 보라·분홍 옷은 마젠타 배경과 섞인다
 WALK = ['walking, wide step: front leg far forward with the heel down, back leg stretched behind', 'walking, passing step: legs close together, back knee lifted and bent']
-STAFF = ['casting wind-up: feet planted, the staff raised high overhead in one hand', 'casting: leaning forward, arm fully extended, the staff thrust forward to the right']
+STAFF = ['casting wind-up: feet planted, one arm raised high, holding the staff upright overhead with its head at the top', 'casting: leaning forward, arm fully extended, the staff thrust forward to the right']
 POSES = {
     'inf': WALK + ['attack wind-up: feet planted, torso twisted back, sword raised high above and behind the head', 'attack strike: deep lunge forward, arm fully extended, sword slashed forward to the right'],
     'pike': WALK + ['thrust wind-up: feet planted wide, body leaning back, polearm pulled far back at waist height, held horizontally, its head pointing right', 'thrust: deep lunge forward, both arms extended, polearm driven straight forward to the right'],
@@ -41,19 +41,19 @@ def place(a, meta, k, pose, bg):      # 그림 한 장을 발 자리에 맞춰 �
 
 def pose_from(meta, name, tier, pose):      # 자세 견본으로 쓸 그림
     same = [k for k in meta if k.rstrip('0123456789') == name]
-    other = [] if name == 'cav' or (name == 'arc' and pose in ('up', 'hit')) else ['inf1']
+    other = [] if name == 'cav' or (name in ('arc', *GREEN) and pose in ('up', 'hit')) else ['inf1']      # 보병의 공격 견본을 주면 지팡이 대신 칼을 든다
     return next((k for k in [f'{name}{tier}', *same, *other] if pose in meta[k]['f']), None)
 
 
-def draw(a, jobs):      # jobs: (저장할 곳, 후보 번호, 넣을 그림들, 시킬 말). 이미 있는 것은 건너뛴다
+def draw(a, jobs):      # jobs: (저장할 곳, 후보 번호, 넣을 그림들, 시킬 말, 빼라고 할 것). 이미 있는 것은 건너뛴다
     import torch
     from diffusers import QwenImageEditPlusPipeline
     todo = [j for j in jobs if not os.path.exists(j[0])]
     if todo: pipe = QwenImageEditPlusPipeline.from_pretrained(a.model, torch_dtype=torch.bfloat16).to('cuda'); pipe.set_progress_bar_config(disable=True)
     t0 = time.time()
-    for n, (f, s, images, prompt) in enumerate(todo, 1):
+    for n, (f, s, images, prompt, avoid) in enumerate(todo, 1):
         with torch.inference_mode():
-            im = pipe(image=images, prompt=prompt, negative_prompt=' ', true_cfg_scale=4.0, guidance_scale=1.0, num_inference_steps=40, height=SIZE, width=SIZE, generator=torch.manual_seed(s)).images[0]
+            im = pipe(image=images, prompt=prompt, negative_prompt=avoid, true_cfg_scale=4.0, guidance_scale=1.0, num_inference_steps=40, height=SIZE, width=SIZE, generator=torch.manual_seed(s)).images[0]
         os.makedirs(os.path.dirname(f), exist_ok=True); im.save(f + '.tmp', 'PNG'); os.replace(f + '.tmp', f)
         print(f'{n}/{len(todo)} {os.path.relpath(f, a.gen)}  남은 시간 약 {(time.time() - t0) / n * (len(todo) - n) / 60:.0f}분', flush=True)
 
@@ -73,9 +73,11 @@ def gen(a, meta):
         for i, pose in enumerate(MOVES):
             ref = pose_from(meta, a.name, t, pose); images = [base]
             prompt = f'Redraw the character of Picture 1 in a new pose: {POSES[a.name][i]}. Keep exactly the same face, hair, costume, colors, weapon, body proportions, body size, ground level and painterly art style, facing right. The whole figure and the whole weapon stay inside the picture. Flat solid {color} background, no shadow, no text, no motion lines, no effects.'
+            avoid = 'shadow on the ground, glow, magic effects, sparks'
             if ref:      # 흑백으로 넣어 견본의 옷 색이 옮지 않게 한다
                 images = [base, place(a, meta, ref, pose, '#808080').convert('L').convert('RGB')]; prompt += ' Picture 2 shows only the body pose to copy; ignore its face, clothes and weapon.'
-            jobs += [(path(t, pose, s), s, images, prompt) for s in range(a.seeds)]
+                if ref.startswith('inf') and a.name != 'inf': prompt += ' The character holds only the weapon of Picture 1, no sword, no shield, and both arms keep the sleeves of Picture 1.'; avoid += ', sword, shield, bracers'
+            jobs += [(path(t, pose, s), s, images, prompt, avoid) for s in range(a.seeds)]
     draw(a, jobs)
     for t in tiers: board(a, f'{a.name}{t}', [(p, place(a, meta, f'{a.name}{t}', 'idle', bg), [path(t, p, s) for s in range(a.seeds)]) for p in MOVES])
 
@@ -93,7 +95,7 @@ def look(a, meta):
         if a.style: images = [base, Image.open(a.style).convert('RGB')]
         elif group in ('mon', 'npc'): images = [base, place(a, meta, 'inf5', 'idle', '#808080')]
         if len(images) == 2: prompt += ' Picture 2 shows only the art style: copy its brushwork, outlines and shading, not its subject or colors.'
-        files = [os.path.join(a.gen, 'look', k, f'{s}.png') for s in range(a.seeds)]; jobs += [(f, s, images, f'{prompt} {a.say}'.strip()) for s, f in enumerate(files)]; rows.append((k.split('/')[1], base, files))
+        files = [os.path.join(a.gen, 'look', k, f'{s}.png') for s in range(a.seeds)]; jobs += [(f, s, images, f'{prompt} {a.say}'.strip(), ' ') for s, f in enumerate(files)]; rows.append((k.split('/')[1], base, files))
     draw(a, jobs)
     for n in range(0, len(rows), 6): board(a, f"look-{ids[n].replace('/', '-')}", rows[n:n + 6])
 
