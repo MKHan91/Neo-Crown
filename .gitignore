@@ -4,3 +4,4 @@ build/art.js
 test/out/
 test/env.local.js
 gen
+build/iso/

@@ -147,6 +147,7 @@ npm test
 | `test/story.js` | 모든 장면을 끝까지 넘기고, 새 게임의 흐름과 예전 저장의 밀린 장면을 확인 |
 | `test/autoend.js` | 차례가 저절로 넘어가는 조건, HP·MP가 저절로 차지 않는지 |
 | `test/art.js` | 모든 인물·몬스터의 모든 동작 프레임이 그려지는지, 모든 단의 그림과 스킬별 몸짓이 제대로 나오는지, 마을 주민이 걸을 수 있는 칸으로만 다니는지 |
+| `proto/iso/test.js` | 사선 시점 시험판(`sh proto/iso/build.sh` → `build/iso/`, 본편에는 들어가지 않음)의 칸 누르기, 전투 한 판, 다시 시작 (`npm test`에는 없음) |
 | `python3 test/art-gen.py` | GPU 없이 가짜 모델로 `tools/art-gen.py`의 뽑기·이어 뽑기·고르기·디자인 (`npm test`에는 없음) |
 | `test/bot.js` | 자동으로만 처음부터 끝까지 플레이하며 성장 속도와 골드 흐름을 잼 |
 | `test/scn.js` | 보스전을 권장 레벨 부대로 여러 번 돌려 승률을 잼 |
