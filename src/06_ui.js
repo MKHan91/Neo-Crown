@@ -812,9 +812,10 @@ function buildTitleMenu() {
   kids.push(h('button', { class: 'btn' + (sv ? '' : ' gold'), id: 'btn-new', onclick: () => { auInit(); if (sv) uiConfirm('새로 시작', '이어 하던 모험 기록을 지우고 처음부터 시작할까요?', '새로 시작', openCreate); else openCreate(); } }, '새로 시작'));
   el.replaceChildren(...kids);
 }
-function titleKey() {      // 첫 화면 그림(들판, 도트 주인공, 큰 주인공)이 다 오면 코드로 그린 배경을 덮는다. 못 받으면 지금 배경 그대로
-  const el = $('t-key'), ims = ['field', 'mini', 'hero'].map(k => h('img', { class: 'k-' + k, src: 'art/title/' + k + '.webp', alt: '' })); if (el.childElementCount) return;
-  Promise.all(ims.map(i => i.decode())).then(() => { if (el.childElementCount) return; el.replaceChildren(...ims); $('title').classList.add('key'); }, () => {});
+function titleKey() {      // 첫 화면 풍경(세로·가로 한 장씩). 다 오면 코드로 그린 배경 위에 서서히 나타나고, 못 받으면 지금 배경 그대로
+  const el = $('t-key'); if (el.firstChild) return;
+  el.innerHTML = '<picture><source media="(min-aspect-ratio:1/1)" srcset="art/title/land.webp"><img src="art/title/port.webp" alt=""></picture>';
+  el.querySelector('img').decode().then(() => $('title').classList.add('key'), () => {});
 }
 function showTitle() {
   G.started = false; $('hud').hidden = true; $('title').hidden = false; paintTitleBg(); titleKey(); buildTitleMenu();
