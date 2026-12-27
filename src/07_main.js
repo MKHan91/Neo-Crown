@@ -173,7 +173,9 @@ function bgmStep(tr, step, t) {      // 여덟분음표 한 칸에 울릴 소리
 }
 
 /* ---------- 저장 ---------- */
-const SAVE = { local: null, cloud: null, ref: null, ready: false, blocked: false, writing: false, last: 0, dirty: false, localOk: true };
+/* 저장 칸 셋. slot 이 지금 하는 모험의 칸이고, 칸마다 이 기기(loc)와 계정(cld, refs)에 따로 남는다. 첫 칸은 칸이 하나이던 때의 자리 그대로라 예전 저장이 1번이 된다 */
+const SAVES = 3, SAVE = { slot: 0, loc: [null, null, null], cld: [null, null, null], refs: [null, null, null], ready: false, blocked: false, writing: false, last: 0, dirty: false, localOk: true };
+const saveKey = i => SAVE_KEY + (i ? '.s' + (i + 1) : '');
 function oldGearId(id) { const p = String(id).split('_'); if ((p[0] === 'w' || p[0] === 'a') && p.length === 3) p[2] = [0, 1, 1, 2, 2][+p[2]] || 0; return p.join('_'); }      // 예전 5단 장비 → 12단 체계
 function migrate(s) {
   if (!s || typeof s !== 'object' || !Array.isArray(s.cmd)) return null;
@@ -221,47 +223,58 @@ function serialize() {
   if (B.on && !B.scn) s.cmd.forEach(c => { if (c.hp <= 0) c.hp = 1; });      // 전투 도중에 닫아도 다시 열면 필드에서 이어진다
   s.savedAt = Date.now(); return s;
 }
-function loadLocal() { try { const t = localStorage.getItem(SAVE_KEY) || localStorage.getItem(SAVE_KEY_OLD); return t ? migrate(JSON.parse(t)) : null; } catch (e) { return null; } }
+function loadLocal(i) { try { const t = localStorage.getItem(saveKey(i)) || (i ? null : localStorage.getItem(SAVE_KEY_OLD)); return t ? migrate(JSON.parse(t)) : null; } catch (e) { return null; } }
+function readSlots() { SAVE.loc = SAVE.loc.map((old, i) => loadLocal(i) || (SAVE.localOk ? null : old)); }
 function saveGame(force, localOnly) {
   if (!G.s || !G.started) return;
   serialize();
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(G.s)); SAVE.localOk = true; } catch (e) { SAVE.localOk = false; }
+  try { localStorage.setItem(saveKey(SAVE.slot), JSON.stringify(G.s)); SAVE.localOk = true; } catch (e) { SAVE.localOk = false; }
   G.dirty = false; if (localOnly) return;
   SAVE.dirty = true; cloudPush(!!force);
 }
-function bestSave() {
-  const a = SAVE.local, b = SAVE.cloud; if (a && b) return (b.savedAt || 0) > (a.savedAt || 0) ? b : a;
-  return a || b || null;
+function slotSave(i) { const a = SAVE.loc[i], b = SAVE.cld[i]; return a && b ? ((b.savedAt || 0) > (a.savedAt || 0) ? b : a) : a || b || null; }
+function lastSlot() { let k = -1, t = -1; for (let i = 0; i < SAVES; i++) { const s = slotSave(i); if (s && (s.savedAt || 0) > t) { t = s.savedAt || 0; k = i; } } return k; }      // 가장 나중에 하던 칸
+const freeSlot = () => SAVE.loc.findIndex((_, i) => !slotSave(i) && !(G.started && i === SAVE.slot));
+function putSlot(i, s) {      // 지금 하는 칸이 아닌 곳에 기록을 적는다
+  const t = JSON.stringify(s); try { localStorage.setItem(saveKey(i), t); } catch (e) { SAVE.localOk = false; } SAVE.loc[i] = migrate(JSON.parse(t));
+  if (SAVE.refs[i] && SAVE.ready) { try { Promise.resolve(SAVE.refs[i].set({ v: 1, at: s.savedAt, lv: s.cmd[0].lv, json: t })).catch(() => { }); } catch (e) { } }
+}
+function dropSlot(i) {
+  try { localStorage.removeItem(saveKey(i)); if (!i) localStorage.removeItem(SAVE_KEY_OLD); } catch (e) { } SAVE.loc[i] = SAVE.cld[i] = null;
+  if (SAVE.refs[i] && SAVE.ready) { try { Promise.resolve(SAVE.refs[i].delete()).catch(() => { }); } catch (e) { } }
+}
+function loadSlot(i) {      // 하던 모험은 제 칸에 저장해 두고 넘어간다
+  if (G.started) { saveGame(true); if (SAVE.dirty) putSlot(SAVE.slot, G.s); } readSlots(); const sv = slotSave(i); if (!sv) return; SAVE.slot = i; SAVE.dirty = false; SAVE.last = 0; continueGame(sv);
 }
 function saveStatusText() {
-  let t = SAVE.localOk ? '20초마다, 그리고 지역을 옮길 때 이 기기에 자동 저장됩니다.' : '이 브라우저에서는 저장소를 쓸 수 없어, 창을 닫으면 기록이 사라질 수 있습니다.';
-  if (SAVE.ref && SAVE.ready && !SAVE.blocked) t += ' 계정에도 함께 저장되어 다른 기기에서 이어 할 수 있습니다.';
+  let t = SAVE.localOk ? '20초마다, 그리고 지역을 옮길 때 이 기기의 ' + (SAVE.slot + 1) + '번 칸에 자동 저장됩니다.' : '이 브라우저에서는 저장소를 쓸 수 없어, 창을 닫으면 기록이 사라질 수 있습니다.';
+  if (SAVE.refs[SAVE.slot] && SAVE.ready && !SAVE.blocked) t += ' 계정에도 함께 저장되어 다른 기기에서 이어 할 수 있습니다.';
   return t;
 }
 function cloudPush(force) {
-  if (!SAVE.ref || !SAVE.ready || SAVE.blocked || SAVE.writing || !SAVE.dirty || !G.s || !G.started) return;
+  const at = SAVE.slot, ref = SAVE.refs[at]; if (!ref || !SAVE.ready || SAVE.blocked || SAVE.writing || !SAVE.dirty || !G.s || !G.started) return;
   const now = Date.now(); if (now - SAVE.last < (force ? 8000 : 45000)) return;
   SAVE.writing = true; SAVE.dirty = false; SAVE.last = now;
   const s = G.s;
-  let p; try { p = SAVE.ref.set({ v: 1, at: s.savedAt, lv: s.cmd[0].lv, json: JSON.stringify(s) }); } catch (e) { SAVE.writing = false; SAVE.ref = null; return; }
+  let p; try { p = ref.set({ v: 1, at: s.savedAt, lv: s.cmd[0].lv, json: JSON.stringify(s) }); } catch (e) { SAVE.writing = false; SAVE.refs[at] = null; return; }
   Promise.resolve(p).then(() => { SAVE.writing = false; }, e => {
     SAVE.writing = false; const code = e && e.code;
-    if (code === 'unavailable' || code === 'resource_exhausted') SAVE.dirty = true; else SAVE.ref = null;
+    if (code === 'unavailable' || code === 'resource_exhausted') SAVE.dirty = true; else SAVE.refs[at] = null;
   });
 }
-function cloudArrived(sv) {
-  SAVE.cloud = sv; SAVE.ready = true;
-  if (!G.started) { if (sv) buildTitleMenu(); return; }
-  const cur = G.s, newer = sv && ((sv.savedAt || 0) > (cur.savedAt || 0) + 3000 || G.fresh);
+function cloudArrived(L) {      // 칸마다 하나씩, 없으면 null
+  SAVE.cld = L; SAVE.ready = true;
+  if (!G.started) { if (L.some(Boolean)) buildTitleMenu(); return; }
+  const sv = L[SAVE.slot], cur = G.s, newer = sv && ((sv.savedAt || 0) > (cur.savedAt || 0) + 3000 || G.fresh);
   G.fresh = false;
   if (!newer) { SAVE.dirty = true; cloudPush(true); return; }
   SAVE.blocked = true;
-  const c = sv.cmd[0];
+  readSlots(); const c = sv.cmd[0], free = freeSlot();
   openModal({
     title: '저장된 모험이 있습니다', cls: 'small', noClose: true, body: () => h('div', null,
       h('p', null, '계정에 더 앞선 기록이 남아 있습니다.'), h('div', { class: 'note' }, c.name + ' · Lv.' + c.lv + ' ' + CLASSES[c.cls].tiers[c.tier - 1] + ' · ' + fmtTime(sv.play || 0)),
-      h('p', { class: 'small muted' }, '지금 진행을 이어 가면, 계정의 기록은 지금 것으로 바뀝니다.'),
-      h('div', { class: 'm-foot' }, h('button', { class: 'btn', onclick: () => { closeModal(); SAVE.blocked = false; SAVE.dirty = true; cloudPush(true); } }, '지금 진행 유지'),
+      h('p', { class: 'small muted' }, free < 0 ? '지금 진행을 이어 가면, 계정의 기록은 지금 것으로 바뀝니다.' : '지금 진행을 이어 가면, 지금 것은 ' + (free + 1) + '번 칸으로 옮기고 계정의 기록도 그대로 둡니다.'),
+      h('div', { class: 'm-foot' }, h('button', { class: 'btn', onclick: () => { closeModal(); SAVE.blocked = false; if (free >= 0) { const was = SAVE.slot; SAVE.slot = free; putSlot(was, sv); } saveGame(true); } }, '지금 진행 유지'),
         h('button', { class: 'btn gold', onclick: () => { closeModal(); SAVE.blocked = false; continueGame(sv); } }, '그 기록 불러오기')))
   });
 }
@@ -271,18 +284,18 @@ async function cloudInit() {
     const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
     if (!db || !user) return;
     const uid = await user.id(); if (!uid) return;
-    const ref = db.doc('data/users/' + uid + '/save'); SAVE.ref = ref;
-    let done = false, unsub = null;
-    const stop = () => { if (unsub) { try { unsub(); } catch (e) { } unsub = null; } };
-    unsub = ref.onSnapshot(snap => {
-      if (done || (snap.metadata && snap.metadata.fromCache)) return;
-      done = true; stop();
-      let sv = null;
-      if (snap.exists) { try { const d = snap.data(); sv = migrate(JSON.parse(d.json)); } catch (e) { sv = null; } }
-      try { cloudArrived(sv); } catch (e) { console.error(e); }
-    }, () => { done = true; SAVE.ref = null; });
-    if (done) stop();
-  } catch (e) { SAVE.ref = null; }
+    const one = i => new Promise(got => {      // 칸 하나의 기록을 한 번 읽는다
+      const ref = db.doc('data/users/' + uid + '/save' + (i ? i + 1 : '')); let done = false, unsub = null; SAVE.refs[i] = ref;
+      const stop = () => { if (unsub) { try { unsub(); } catch (e) { } unsub = null; } };
+      unsub = ref.onSnapshot(snap => {
+        if (done || (snap.metadata && snap.metadata.fromCache)) return;
+        done = true; stop(); let sv = null; if (snap.exists) { try { sv = migrate(JSON.parse(snap.data().json)); } catch (e) { sv = null; } } got(sv);
+      }, () => { done = true; SAVE.refs[i] = null; got(null); });
+      if (done) stop();
+    });
+    const L = await Promise.all([0, 1, 2].map(i => one(i).catch(() => { SAVE.refs[i] = null; return null; }))); if (!SAVE.refs.some(Boolean)) return;
+    try { cloudArrived(L); } catch (e) { console.error(e); }
+  } catch (e) { SAVE.refs = [null, null, null]; }
 }
 
 /* ---------- 게임 시작·종료 ---------- */
@@ -295,14 +308,12 @@ function startGame(isNew) {
   if (isNew) { W.grace = 0; storyCheck(); }
   saveGame(true, !isNew);
 }
-function newGame(name, cls) { G.s = freshSave(name, cls); G.fresh = !SAVE.ready; UI.cr = null; startGame(true); }
-function continueGame(sv) { G.s = migrate(JSON.parse(JSON.stringify(sv))); G.fresh = false; W.units = []; startGame(false); }
-function resetGame() {
-  try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(SAVE_KEY_OLD); } catch (e) { }
-  SAVE.local = null; SAVE.cloud = null;
-  if (SAVE.ref && SAVE.ready) { try { Promise.resolve(SAVE.ref.delete()).catch(() => { }); } catch (e) { } }
+function newGame(name, cls, slot) { SAVE.slot = slot || 0; SAVE.dirty = false; SAVE.last = 0; G.s = freshSave(name, cls); G.fresh = !SAVE.ready; UI.cr = null; startGame(true); }
+function continueGame(sv) { G.s = migrate(JSON.parse(JSON.stringify(sv))); G.fresh = false; if (B.on) { B.on = false; uiBattle(false); } W.scn = null; W.units = []; startGame(false); }
+function resetGame() { dropSlot(SAVE.slot); toTitle(); }      // 지금 하는 칸만 지운다
+function toTitle() {
   while (UI.stack.length) { const M = UI.stack.pop(); M.wrap.remove(); }
-  G.paused = 0; G.s = null; W.map = null; W.units = []; W.ctrl = null; bgmStop(); showTitle();
+  if (B.on) { B.on = false; uiBattle(false); } W.scn = null; G.started = false; G.paused = 0; G.s = null; W.map = null; W.units = []; W.ctrl = null; bgmStop(); showTitle();
 }
 function cycleCmd() {
   if (B.on) { if (B.phase === 'player' && !W.auto && !battleBusy() && !B.q.length) { bSelectNext(); sfx('ui'); } return; }
@@ -456,15 +467,15 @@ function boot(d) {
   try { R.q = clamp((localStorage.getItem(QKEY) | 0) - 1, 0, QCAP.length - 1); } catch (e) { }      // 지난번보다 한 단계 좋은 화질로 시작해 본다: 한때 느렸다고 내내 흐려지지 않게
   R.cap = QCAP[R.q];
   hudInit(); resize(); bindInput(); R.cv.addEventListener('contextrestored', resize);      // 그래픽 장치가 초기화된 뒤에도 이어서 그린다
-  SAVE.local = loadLocal(); cloudInit();
+  readSlots(); cloudInit();
   loadFont();
   let sv = null; try { if (d && d.save) sv = migrate(JSON.parse(d.save)); } catch (e) { sv = null; }
-  if (sv) { G.s = sv; startGame(false); } else showTitle();
+  if (sv) { G.s = sv; SAVE.slot = clamp(d.slot | 0, 0, SAVES - 1); startGame(false); } else showTitle();
   requestAnimationFrame(frame);
 }
 {
   const hot = window.claude && window.claude.hot;
-  try { if (hot && hot.snapshot) hot.snapshot(() => ({ save: (G.started && G.s) ? JSON.stringify(serialize()) : null })); } catch (e) { }
-  const start = d => { let s = null; try { s = d && d.save ? JSON.parse(d.save) : loadLocal(); } catch (e) { } const art = artLoad(s); if (d && d.save) art.then(() => boot(d)); else boot(d); };      // 첫 화면은 기다리지 않고 바로, 하던 판으로 곧장 돌아갈 때만 그림을 기다린다
+  try { if (hot && hot.snapshot) hot.snapshot(() => ({ save: (G.started && G.s) ? JSON.stringify(serialize()) : null, slot: SAVE.slot })); } catch (e) { }
+  const start = d => { let s = null; try { s = d && d.save ? JSON.parse(d.save) : (readSlots(), slotSave(Math.max(0, lastSlot()))); } catch (e) { } const art = artLoad(s); if (d && d.save) art.then(() => boot(d)); else boot(d); };      // 첫 화면은 기다리지 않고 바로, 하던 판으로 곧장 돌아갈 때만 그림을 기다린다
   if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
 }

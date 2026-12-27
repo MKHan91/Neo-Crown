@@ -221,6 +221,7 @@ canvas{image-rendering:crisp-edges;image-rendering:pixelated}
 .t-item span{position:relative;display:inline-block;padding:0 2px 7px 8px;font:700 21px/1.25 "NC Title",serif;letter-spacing:6px}
 .t-item span::before,.t-item span::after{content:"";position:absolute;top:8px;width:12px;height:12px;background:#ffe2a0;clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);opacity:0;transform:scale(.4);transition:.25s}
 .t-item span::before{left:-18px} .t-item span::after{right:-18px}
+.slot-b{display:flex;flex-direction:column;gap:5px;align-items:stretch} .slot-no{font:700 17px var(--f-head);opacity:.45}
 .t-item small{display:block;font:12px/1.3 var(--f-body)}
 .t-menu:not(:hover) .t-item.on,.t-item:hover,.t-item:focus-visible{color:#fff8e2;outline:0}
 .t-menu:not(:hover) .t-item.on span,.t-item:hover span,.t-item:focus-visible span{background:linear-gradient(90deg,transparent,#ffe2a0 28% 72%,transparent) bottom/100% 1.5px no-repeat}
@@ -4286,11 +4287,46 @@ function deployTile(cx, cy, ref, back, foe) {      // 전장 안 빈칸 가운�
   }
   return best;
 }
+/* 진영: 우리 편은 화면 왼쪽 아래(y 가 큰 쪽), 적은 오른쪽 위에 줄지어 선다. 앞줄 근접, 두 칸 뒤 원거리, 한 사람 건너 한 칸을 비운다.
+   ax 'y' 가 기본이고, 물이나 벽 때문에 자리가 나쁘면 'x'(우리 편 오른쪽 아래)로 돌린다. */
+const isRear = u => u.kind === 'cmd' ? /^(arc|mage|priest)$/.test(u.c.cls) : u.range > 2;
+function linkedTiles(r, at) {      // 전장 안에서 at 까지 걸어서 닿는 칸. 유닛은 비켜 설 것이므로 막힌 것으로 치지 않는다
+  const m = W.map, w = m.w, ok = new Set(), q = [], add = (x, y) => { const i = y * w + x; if (x < r.x0 || x > r.x1 || y < r.y0 || y > r.y1 || ok.has(i) || m.solid[i]) return; ok.add(i); q.push([x, y]); };
+  add(at.x, at.y); for (let k = 0; k < q.length; k++) for (let j = 0; j < 4; j++) add(q[k][0] + DX[j], q[k][1] + DY[j]); return ok;
+}
+function lineUp(us, r, ax, foe, ok, mid) {      // 자리를 정하기만 한다: [유닛, x, y] 목록과 줄에서 벗어난 정도. 자리가 모자라면 null
+  const m = W.map, V = ax === 'y', d0 = V ? r.y0 : r.x0, d1 = V ? r.y1 : r.x1, half = (d0 + d1) / 2, a0 = V ? r.x0 : r.y0, a1 = V ? r.x1 : r.y1; if (mid == null) mid = Math.round((a0 + a1) / 2);
+  let front = us.filter(u => !isRear(u)), rear = us.filter(isRear); if (!front.length) { front = rear; rear = []; } while (front.length > 4) rear.push(front.pop()); while (rear.length > 4 && front.length < 4) front.push(rear.pop());
+  const out = [], used = []; let cost = 0;
+  for (const [row, depth] of [[front, foe ? d0 + 2 : d1 - 2], [rear, foe ? d0 : d1]]) {
+    const off = row.map((_, i) => i * 2 - row.length + 1).sort((p, q) => Math.abs(p) - Math.abs(q));      // 앞에 적힌 사람(선두, 대장)이 가운데
+    for (let i = 0; i < row.length; i++) {
+      let best = null, bs = 1e9;
+      for (const k of ok) {
+        const x = k % m.w, y = (k / m.w) | 0, d = V ? y : x, a = V ? x : y; if ((foe ? d > half - 1 : d < half + 1) || portalAt(x, y) || (m.reach && !m.reach[k]) || used.includes(k) || (W.occ[k] && !W.occ[k].side)) continue; const who = W.occ[k]; if (who && (who.kind === 'npc' || who.off)) continue;
+        const sc = Math.abs(a - mid - off[i]) + Math.abs(d - depth) * 1.3 + (used.some(j => cheb(j % m.w, (j / m.w) | 0, x, y) <= 1) ? .9 : 0); if (sc < bs) { bs = sc; best = k; }
+      }
+      if (best === null) return null; used.push(best); cost += bs; out.push([row[i], best % m.w, (best / m.w) | 0]);
+    }
+  }
+  out.cost = cost; return out;
+}
+function takePlaces(L) { for (const [u] of L) freeOcc(u); for (const [u, x, y] of L) { place(u, x, y); fxPuff(x, y, u.side === 'ally' ? '#ffe9a0' : '#e6e1f0'); } }
+function fieldFor(lead, sym, na, nf) {      // 두 진영이 가장 반듯하게 서는 전장과 방향을 고른다. 부딪친 자리에서 세 칸까지 옮겨 본다
+  const cx = Math.round((lead.x + sym.x) / 2), cy = Math.round((lead.y + sym.y) / 2), A = Array.from({ length: na }, (_, i) => ({ kind: 'mon', range: i > 1 ? 3 : 1 })), F = Array.from({ length: nf }, (_, i) => ({ kind: 'mon', range: i > 2 ? 3 : 1 })); let best = null, bs = 1e9;
+  for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+    const r = arenaRect(cx + dx, cy + dy, 9, 9), ok = linkedTiles(r, lead); if (ok.size < 24) continue;
+    for (const ax of ['y', 'x']) { const a = lineUp(A, r, ax, false, ok), f = a && lineUp(F, r, ax, true, ok); if (!f) continue; const c = a.cost + f.cost + (Math.abs(dx) + Math.abs(dy)) * .35 + (ax === 'x' ? 5 : 0) - ok.size * .03; if (c < bs) { bs = c; best = { r, ax }; } }
+  }
+  return best;
+}
 function battleStart(sym, o) {
   if (B.on || !W.ctrl || W.ctrl.dead) return; o = o || {};
   const s = G.s, lead = W.ctrl, m = W.map;
   W.intent = null; setTarget(null); s.battles = (s.battles | 0) + 1;
-  const rect = o.rect || arenaRect(Math.round((lead.x + sym.x) / 2), Math.round((lead.y + sym.y) / 2), 9, 9);
+  const alive = crew().filter(c => c.hp > 0).length, top = Math.max(...crew().map(c => c.lv));
+  const want = !sym ? 0 : sym.d.elite ? Math.max(2, alive) : (alive === 1 ? (top < 4 ? 1 : ri(1, 2)) : clamp(alive + ri(0, alive >= 3 ? 2 : 1), 2, 6));
+  const spot = o.rect || !sym ? null : fieldFor(lead, sym, alive, want), rect = o.rect || (spot ? spot.r : arenaRect(Math.round((lead.x + sym.x) / 2), Math.round((lead.y + sym.y) / 2), 9, 9));
   Object.assign(B, { on: true, phase: 'intro', t: 0, turn: 0, rect, sel: null, mode: '', sk: null, ski: -1, skT: null, skTiles: null, reach: null, hl: null, q: [], wait: 0, cur: null, sym: sym || null, scn: !!o.scn, ambush: !!o.ambush, undo: null, endKey: '', endMax: 0, endLeft: 0, fallen: [], threat: null, dirty: false, sum: { exp: 0, gold: 0, kills: 0, items: [] } });
   B.focus = o.scn ? { x: lead.x + .5, y: lead.y - 2 } : null;
   const inR = u => u.x >= rect.x0 && u.x <= rect.x1 && u.y >= rect.y0 && u.y <= rect.y1;
@@ -4300,8 +4336,7 @@ function battleStart(sym, o) {
     if (u.off && u.mv) { u.mv = null; u.fx = u.x; u.fy = u.y; }
   }
   if (!o.scn) {      // 닿은 몬스터가 무리를 이끌고 나온다. 머릿수는 우리 부대에 맞춘다
-    const alive = crew().filter(c => c.hp > 0).length, sp = m.def.spawns || [], top = Math.max(...crew().map(c => c.lv));
-    const want = sym.d.elite ? Math.max(2, alive) : (alive === 1 ? (top < 4 ? 1 : ri(1, 2)) : clamp(alive + ri(0, alive >= 3 ? 2 : 1), 2, 6));
+    const sp = m.def.spawns || [];
     const near = foes().filter(u => u !== sym).sort((a, b) => cheb(a.x, a.y, sym.x, sym.y) - cheb(b.x, b.y, sym.x, sym.y));
     near.slice(Math.max(0, want - 1)).forEach(u => {      // 자리가 없는 구경꾼은 전장 밖으로 비킨다
       let best = null, bd = 1e9;
@@ -4314,7 +4349,7 @@ function battleStart(sym, o) {
       if (!id || chance(.35)) { const g = sp[clamp((sym.grp >= 0 ? sym.grp : sp.length - 1) + ri(-1, sym.d.elite ? 0 : 1), 0, sp.length - 1)]; if (g) id = g[0]; }
       if (!id) id = sym.mid;
       const p = deployTile(sym.x, sym.y, lead, false, true); if (!p) break;
-      const u = monUnit(id, Math.max(1, Math.min(sym.lv, MON[id].lv + ri(0, 2)))); place(u, p.x, p.y); u.ai.home = { x: p.x, y: p.y }; u.gen = true; u.grp = -1; W.units.push(u); fxPuff(p.x, p.y, '#e6e1f0');
+      const u = monUnit(id, Math.max(1, Math.min(sym.lv, MON[id].lv + ri(0, 2)))); place(u, p.x, p.y); u.ai.home = { x: p.x, y: p.y }; u.gen = true; u.grp = -1; W.units.push(u);
     }
   }
   lead.buffs = {}; lead.cd = {}; lead.chg = 0; lead.tick = 0; lead.done = false; lead.route = null; if (lead.mv) { lead.mv = null; lead.fx = lead.x; lead.fy = lead.y; }
@@ -4322,9 +4357,12 @@ function battleStart(sym, o) {
   s.cmd.forEach((c, i) => {      // 나머지 지휘관이 선두 곁으로 나온다
     if (i === lead.ci || c.hp <= 0 || c.bench) return;
     const back = c.cls === 'arc' || c.cls === 'mage' || c.cls === 'priest', p = deployTile(lead.x, lead.y, ref, back, false); if (!p) return;
-    const u = cmdUnit(i); u.tick = 0; place(u, p.x, p.y); if (ref) faceTo(u, ref); W.units.push(u); fxPuff(p.x, p.y, '#ffe9a0');
+    const u = cmdUnit(i); u.tick = 0; place(u, p.x, p.y); W.units.push(u);
   });
-  if (ref) faceTo(lead, ref);
+  const ok = linkedTiles(rect, lead), ax = spot ? spot.ax : 'y', ours = [lead, ...allies().filter(u => u !== lead)], theirs = o.scn ? [] : [sym, ...foes().filter(u => u !== sym)];
+  const A = lineUp(ours, rect, ax, false, ok, o.scn ? lead.x : null), F = theirs.length ? lineUp(theirs, rect, ax, true, ok) : null;
+  if (A && (F || o.scn)) { takePlaces(A); if (F) takePlaces(F); } else for (const u of ours.concat(theirs)) if (u !== lead && u !== sym) fxPuff(u.x, u.y, '#ffe9a0');      // 터가 너무 좁으면 부딪친 자리 둘레에 선 그대로
+  if (ref) { ours.forEach(u => faceTo(u, ref)); theirs.forEach(u => faceTo(u, lead)); }
   setupPet(); uiBattle(true);
   uiTurnBanner(o.title || (o.ambush ? '기습!' : '전투 개시'), o.sub || (sym.name + ' 무리 · Lv.' + sym.lv), 'start');
   FEEL.punch = 1; if (sym) sfx(sym.d.elite ? 'boss' : 'engage');
@@ -6072,7 +6110,9 @@ function tabSys(M) {
   frag.append(h('h3', null, '저장'), h('p', { class: 'small muted' }, saveStatusText()),
     h('div', { class: 'm-foot', style: 'justify-content:flex-start;margin:0 0 6px' },
       h('button', { class: 'btn sm gold', onclick: () => { saveGame(true); M.refresh(); uiLog('저장했습니다.', 'good'); } }, '지금 저장'),
+      h('button', { class: 'btn sm', onclick: () => { saveGame(true); toTitle(); } }, '저장하고 첫 화면으로'),
       W.mode === 'field' ? h('button', { class: 'btn sm', onclick: () => { if ((s.inv.scroll || 0) > 0) { closeModal(); useItem('scroll'); } else uiDeny('귀환 주문서가 없습니다'); } }, '마을로 귀환 (주문서 ' + (s.inv.scroll || 0) + ')') : null));
+  frag.append(h('h3', null, '저장 칸'), ...slotRows('sys', () => M.refresh()));
   frag.append(h('h3', null, '소리와 편의'), tog('효과음', 'sfx'), tog('배경 음악', 'bgm', () => bgmPlay(W.map && W.map.def.bgm)), tog('타격 때 화면 흔들림', 'shake'), tog('타격 때 번쩍임', 'flash'), tog('전투 2배속', 'fast'));
   frag.append(h('h3', null, '조작법'), helpBlock());
   // 공유·댓글 단추는 뷰어가 내어 줄 때만 그려진다. 그려졌을 때만 제목을 보여서 빈 칸이 남지 않게 한다
@@ -6084,7 +6124,7 @@ function tabSys(M) {
     for (const e of shareRow.children) UI.shareRO.observe(e);
   } catch (e) { shareHead.hidden = false; }
   frag.append(h('h3', null, '처음부터'), h('div', { class: 'm-foot', style: 'justify-content:flex-start;margin:0' },
-    h('button', { class: 'btn sm red', onclick: () => uiConfirm('처음부터 다시', '지금까지의 모험 기록이 모두 지워집니다. 정말 처음으로 돌아갈까요?', '기록 지우기', () => resetGame()) }, '기록 지우고 처음으로')));
+    h('button', { class: 'btn sm red', onclick: () => uiConfirm('처음부터 다시', (SAVE.slot + 1) + '번 칸에 있는 지금 모험의 기록이 지워집니다. 다른 칸은 그대로 남습니다. 정말 지울까요?', '기록 지우기', () => resetGame()) }, '기록 지우고 처음으로')));
   return frag;
 }
 
@@ -6453,23 +6493,41 @@ function paintTitleSoft() {      // 타이틀 그림: 새벽 하늘, 검은 성�
 }
 function paintTitleBg() { paintTitleSoft(); }
 function buildTitleMenu() {
-  const el = $('t-menu'), sv = bestSave(), kids = [];
+  const el = $('t-menu'), at = lastSlot(), sv = at < 0 ? null : slotSave(at), kids = [];
   if (sv) {
     const c = sv.cmd[0];
-    kids.push(h('button', { class: 't-item on', id: 'btn-continue', onclick: () => { auInit(); continueGame(sv); } }, h('span', null, '이어하기'),
+    kids.push(h('button', { class: 't-item on', id: 'btn-continue', onclick: () => { auInit(); loadSlot(at); } }, h('span', null, '이어하기'),
       h('small', null, c.name + ' · Lv.' + c.lv + ' ' + CLASSES[c.cls].tiers[c.tier - 1] + ' · ' + fmtTime(sv.play || 0))));
+    kids.push(h('button', { class: 't-item', id: 'btn-load', onclick: () => { auInit(); slotWin('load'); } }, h('span', null, '불러오기')));
   }
-  kids.push(h('button', { class: 't-item' + (sv ? '' : ' on'), id: 'btn-new', onclick: () => { auInit(); if (sv) uiConfirm('새로 시작', '이어 하던 모험 기록을 지우고 처음부터 시작할까요?', '새로 시작', openCreate); else openCreate(); } }, h('span', null, '새로 시작')));
+  kids.push(h('button', { class: 't-item' + (sv ? '' : ' on'), id: 'btn-new', onclick: () => { auInit(); const k = freeSlot(); if (k < 0) slotWin('new'); else openCreate(k); } }, h('span', null, '새로 시작')));
   el.replaceChildren(...kids);
+}
+function slotRows(mode, redo) {      // load: 첫 화면에서 고르기 · new: 셋 다 찼을 때 덮어쓸 칸 고르기 · sys: 게임 안 설정
+  readSlots();
+  return Array.from({ length: SAVES }, (_, i) => {
+    const mine = mode === 'sys' && i === SAVE.slot, sv = mine ? G.s : slotSave(i), no = (i + 1) + '번 칸', c = sv && sv.cmd[0], B1 = (t, cls, fn) => h('button', { class: 'btn sm' + cls, onclick: fn }, t), acts = [];
+    const load = () => { const go = () => { while (UI.stack.length) closeModal(); loadSlot(i); }; if (mode === 'sys') uiConfirm('불러오기', '지금 모험은 ' + (SAVE.slot + 1) + '번 칸에 저장하고, ' + no + ' ' + c.name + '의 모험을 이어 합니다.', '불러오기', go); else go(); };
+    if (mode === 'sys' && !mine) acts.push(B1('여기에 복사', '', () => { const go = () => { saveGame(true); putSlot(i, Object.assign({}, G.s, { savedAt: G.s.savedAt - 1 })); sfx('ui'); uiLog(no + '에 지금 모험을 복사해 두었습니다.', 'good'); redo(); }; if (sv) uiConfirm('덮어쓸까요?', no + '에 있는 ' + c.name + ' · Lv.' + c.lv + ' 기록이 지금 모험으로 바뀝니다.', '덮어쓰기', go); else go(); }));
+    if (mode === 'new') acts.push(B1('여기서 새로 시작', ' red', () => uiConfirm('새로 시작', no + '에 있는 ' + c.name + ' · Lv.' + c.lv + ' 기록을 지우고 처음부터 시작할까요?', '지우고 시작', () => { closeModal(); openCreate(i); })));
+    else if (sv && !mine) acts.push(B1('불러오기', ' gold', load));
+    if (mode === 'load' && sv) acts.push(B1('지우기', '', () => uiConfirm('기록 지우기', no + '에 있는 ' + c.name + ' · Lv.' + c.lv + ' 기록을 지울까요? 되돌릴 수 없습니다.', '지우기', () => { dropSlot(i); buildTitleMenu(); if (lastSlot() < 0) closeModal(); else redo(); })));
+    const when = sv && new Date(sv.savedAt || 0), el = rowEl(sv ? faceCanvas(c, 32) : h('span', { class: 'slot-no' }, String(i + 1)), [no, sv ? ' · ' + c.name + ' Lv.' + c.lv : '', mine ? ' ' : '', mine ? h('span', { class: 'tag' }, '지금') : ''],
+      sv ? CLASSES[c.cls].tiers[c.tier - 1] + ' · ' + (ZONES[sv.map] || ZONES.town).name + ' · ' + fmtTime(sv.play || 0) + (mine ? '' : ' · ' + (when.getMonth() + 1) + '월 ' + when.getDate() + '일 ' + String(when.getHours()).padStart(2, '0') + ':' + String(when.getMinutes()).padStart(2, '0')) : '비어 있음', h('div', { class: 'slot-b' }, acts), !sv);
+    el.dataset.slot = i; return el;
+  });
+}
+function slotWin(mode) {
+  openModal({ title: mode === 'new' ? '어느 칸에서 시작할까요?' : '불러오기', cls: 'small', body: M => h('div', null, h('p', { class: 'small muted' }, mode === 'new' ? '저장 칸 셋이 모두 찼습니다. 고른 칸의 기록만 지워집니다.' : '모험은 세 칸까지 따로 저장됩니다.'), slotRows(mode, () => M.refresh())) });
 }
 function titleKey() {      // 첫 화면 풍경(세로·가로 한 장씩). head.html 이 흐린 미리보기를 먼저 깔고, 다 오면 선명해진다. 못 받았을 때만 코드로 그린 배경이 나온다
   const im = $('t-key').querySelector('img'), ok = () => { im.classList.add('on'); $('title').classList.add('key'); }, bad = () => { $('title').classList.remove('key'); paintTitleBg(); };
   im.onload = ok; im.onerror = bad; if (im.complete) (im.naturalWidth ? ok : bad)();
 }
 function showTitle() {
-  G.started = false; $('hud').hidden = true; $('title').hidden = false; titleKey(); buildTitleMenu();
+  G.started = false; readSlots(); $('hud').hidden = true; $('title').hidden = false; titleKey(); buildTitleMenu();
 }
-function openCreate() {
+function openCreate(slot) {
   if (!UI.cr) UI.cr = { cls: 'inf', name: '' };
   const st = UI.cr;
   openModal({
@@ -6477,7 +6535,7 @@ function openCreate() {
       h('div', { class: 'field' }, h('label', { for: 'cmd-name' }, '이름 (성은 빼고)'), h('input', { id: 'cmd-name', type: 'text', maxlength: '8', placeholder: '한별', autocomplete: 'off', value: st.name, oninput: e => { st.name = e.target.value; } })),
       h('p', { class: 'small muted' }, '열일곱 살, 고등학교 2학년. 겁이 많고 목소리가 작은 소년입니다.'), h('h3', null, '이세계에서 쥐게 될 무기'), classCards(st.cls, k => { st.cls = k; M.refresh(); }), classNote(st.cls),
       h('p', { class: 'small muted' }, '이야기마다 동료가 한 명씩 합류하고, 한 명은 직접 골라 영입할 수 있습니다. 새 동료는 모두 레벨 1에서 시작합니다.'),
-      h('div', { class: 'm-foot' }, h('button', { class: 'btn gold', id: 'btn-start', onclick: () => { const nm = (st.name || '').trim().slice(0, 8) || '한별'; closeModal(); newGame(nm, st.cls); } }, '모험 시작')))
+      h('div', { class: 'm-foot' }, h('button', { class: 'btn gold', id: 'btn-start', onclick: () => { const nm = (st.name || '').trim().slice(0, 8) || '한별'; closeModal(); newGame(nm, st.cls, slot); } }, '모험 시작')))
   });
 }
 /* ================= 06b story · 이야기: 대본, 배경, 대화 장면 =================
@@ -7216,7 +7274,9 @@ function bgmStep(tr, step, t) {      // 여덟분음표 한 칸에 울릴 소리
 }
 
 /* ---------- 저장 ---------- */
-const SAVE = { local: null, cloud: null, ref: null, ready: false, blocked: false, writing: false, last: 0, dirty: false, localOk: true };
+/* 저장 칸 셋. slot 이 지금 하는 모험의 칸이고, 칸마다 이 기기(loc)와 계정(cld, refs)에 따로 남는다. 첫 칸은 칸이 하나이던 때의 자리 그대로라 예전 저장이 1번이 된다 */
+const SAVES = 3, SAVE = { slot: 0, loc: [null, null, null], cld: [null, null, null], refs: [null, null, null], ready: false, blocked: false, writing: false, last: 0, dirty: false, localOk: true };
+const saveKey = i => SAVE_KEY + (i ? '.s' + (i + 1) : '');
 function oldGearId(id) { const p = String(id).split('_'); if ((p[0] === 'w' || p[0] === 'a') && p.length === 3) p[2] = [0, 1, 1, 2, 2][+p[2]] || 0; return p.join('_'); }      // 예전 5단 장비 → 12단 체계
 function migrate(s) {
   if (!s || typeof s !== 'object' || !Array.isArray(s.cmd)) return null;
@@ -7264,47 +7324,58 @@ function serialize() {
   if (B.on && !B.scn) s.cmd.forEach(c => { if (c.hp <= 0) c.hp = 1; });      // 전투 도중에 닫아도 다시 열면 필드에서 이어진다
   s.savedAt = Date.now(); return s;
 }
-function loadLocal() { try { const t = localStorage.getItem(SAVE_KEY) || localStorage.getItem(SAVE_KEY_OLD); return t ? migrate(JSON.parse(t)) : null; } catch (e) { return null; } }
+function loadLocal(i) { try { const t = localStorage.getItem(saveKey(i)) || (i ? null : localStorage.getItem(SAVE_KEY_OLD)); return t ? migrate(JSON.parse(t)) : null; } catch (e) { return null; } }
+function readSlots() { SAVE.loc = SAVE.loc.map((old, i) => loadLocal(i) || (SAVE.localOk ? null : old)); }
 function saveGame(force, localOnly) {
   if (!G.s || !G.started) return;
   serialize();
-  try { localStorage.setItem(SAVE_KEY, JSON.stringify(G.s)); SAVE.localOk = true; } catch (e) { SAVE.localOk = false; }
+  try { localStorage.setItem(saveKey(SAVE.slot), JSON.stringify(G.s)); SAVE.localOk = true; } catch (e) { SAVE.localOk = false; }
   G.dirty = false; if (localOnly) return;
   SAVE.dirty = true; cloudPush(!!force);
 }
-function bestSave() {
-  const a = SAVE.local, b = SAVE.cloud; if (a && b) return (b.savedAt || 0) > (a.savedAt || 0) ? b : a;
-  return a || b || null;
+function slotSave(i) { const a = SAVE.loc[i], b = SAVE.cld[i]; return a && b ? ((b.savedAt || 0) > (a.savedAt || 0) ? b : a) : a || b || null; }
+function lastSlot() { let k = -1, t = -1; for (let i = 0; i < SAVES; i++) { const s = slotSave(i); if (s && (s.savedAt || 0) > t) { t = s.savedAt || 0; k = i; } } return k; }      // 가장 나중에 하던 칸
+const freeSlot = () => SAVE.loc.findIndex((_, i) => !slotSave(i) && !(G.started && i === SAVE.slot));
+function putSlot(i, s) {      // 지금 하는 칸이 아닌 곳에 기록을 적는다
+  const t = JSON.stringify(s); try { localStorage.setItem(saveKey(i), t); } catch (e) { SAVE.localOk = false; } SAVE.loc[i] = migrate(JSON.parse(t));
+  if (SAVE.refs[i] && SAVE.ready) { try { Promise.resolve(SAVE.refs[i].set({ v: 1, at: s.savedAt, lv: s.cmd[0].lv, json: t })).catch(() => { }); } catch (e) { } }
+}
+function dropSlot(i) {
+  try { localStorage.removeItem(saveKey(i)); if (!i) localStorage.removeItem(SAVE_KEY_OLD); } catch (e) { } SAVE.loc[i] = SAVE.cld[i] = null;
+  if (SAVE.refs[i] && SAVE.ready) { try { Promise.resolve(SAVE.refs[i].delete()).catch(() => { }); } catch (e) { } }
+}
+function loadSlot(i) {      // 하던 모험은 제 칸에 저장해 두고 넘어간다
+  if (G.started) { saveGame(true); if (SAVE.dirty) putSlot(SAVE.slot, G.s); } readSlots(); const sv = slotSave(i); if (!sv) return; SAVE.slot = i; SAVE.dirty = false; SAVE.last = 0; continueGame(sv);
 }
 function saveStatusText() {
-  let t = SAVE.localOk ? '20초마다, 그리고 지역을 옮길 때 이 기기에 자동 저장됩니다.' : '이 브라우저에서는 저장소를 쓸 수 없어, 창을 닫으면 기록이 사라질 수 있습니다.';
-  if (SAVE.ref && SAVE.ready && !SAVE.blocked) t += ' 계정에도 함께 저장되어 다른 기기에서 이어 할 수 있습니다.';
+  let t = SAVE.localOk ? '20초마다, 그리고 지역을 옮길 때 이 기기의 ' + (SAVE.slot + 1) + '번 칸에 자동 저장됩니다.' : '이 브라우저에서는 저장소를 쓸 수 없어, 창을 닫으면 기록이 사라질 수 있습니다.';
+  if (SAVE.refs[SAVE.slot] && SAVE.ready && !SAVE.blocked) t += ' 계정에도 함께 저장되어 다른 기기에서 이어 할 수 있습니다.';
   return t;
 }
 function cloudPush(force) {
-  if (!SAVE.ref || !SAVE.ready || SAVE.blocked || SAVE.writing || !SAVE.dirty || !G.s || !G.started) return;
+  const at = SAVE.slot, ref = SAVE.refs[at]; if (!ref || !SAVE.ready || SAVE.blocked || SAVE.writing || !SAVE.dirty || !G.s || !G.started) return;
   const now = Date.now(); if (now - SAVE.last < (force ? 8000 : 45000)) return;
   SAVE.writing = true; SAVE.dirty = false; SAVE.last = now;
   const s = G.s;
-  let p; try { p = SAVE.ref.set({ v: 1, at: s.savedAt, lv: s.cmd[0].lv, json: JSON.stringify(s) }); } catch (e) { SAVE.writing = false; SAVE.ref = null; return; }
+  let p; try { p = ref.set({ v: 1, at: s.savedAt, lv: s.cmd[0].lv, json: JSON.stringify(s) }); } catch (e) { SAVE.writing = false; SAVE.refs[at] = null; return; }
   Promise.resolve(p).then(() => { SAVE.writing = false; }, e => {
     SAVE.writing = false; const code = e && e.code;
-    if (code === 'unavailable' || code === 'resource_exhausted') SAVE.dirty = true; else SAVE.ref = null;
+    if (code === 'unavailable' || code === 'resource_exhausted') SAVE.dirty = true; else SAVE.refs[at] = null;
   });
 }
-function cloudArrived(sv) {
-  SAVE.cloud = sv; SAVE.ready = true;
-  if (!G.started) { if (sv) buildTitleMenu(); return; }
-  const cur = G.s, newer = sv && ((sv.savedAt || 0) > (cur.savedAt || 0) + 3000 || G.fresh);
+function cloudArrived(L) {      // 칸마다 하나씩, 없으면 null
+  SAVE.cld = L; SAVE.ready = true;
+  if (!G.started) { if (L.some(Boolean)) buildTitleMenu(); return; }
+  const sv = L[SAVE.slot], cur = G.s, newer = sv && ((sv.savedAt || 0) > (cur.savedAt || 0) + 3000 || G.fresh);
   G.fresh = false;
   if (!newer) { SAVE.dirty = true; cloudPush(true); return; }
   SAVE.blocked = true;
-  const c = sv.cmd[0];
+  readSlots(); const c = sv.cmd[0], free = freeSlot();
   openModal({
     title: '저장된 모험이 있습니다', cls: 'small', noClose: true, body: () => h('div', null,
       h('p', null, '계정에 더 앞선 기록이 남아 있습니다.'), h('div', { class: 'note' }, c.name + ' · Lv.' + c.lv + ' ' + CLASSES[c.cls].tiers[c.tier - 1] + ' · ' + fmtTime(sv.play || 0)),
-      h('p', { class: 'small muted' }, '지금 진행을 이어 가면, 계정의 기록은 지금 것으로 바뀝니다.'),
-      h('div', { class: 'm-foot' }, h('button', { class: 'btn', onclick: () => { closeModal(); SAVE.blocked = false; SAVE.dirty = true; cloudPush(true); } }, '지금 진행 유지'),
+      h('p', { class: 'small muted' }, free < 0 ? '지금 진행을 이어 가면, 계정의 기록은 지금 것으로 바뀝니다.' : '지금 진행을 이어 가면, 지금 것은 ' + (free + 1) + '번 칸으로 옮기고 계정의 기록도 그대로 둡니다.'),
+      h('div', { class: 'm-foot' }, h('button', { class: 'btn', onclick: () => { closeModal(); SAVE.blocked = false; if (free >= 0) { const was = SAVE.slot; SAVE.slot = free; putSlot(was, sv); } saveGame(true); } }, '지금 진행 유지'),
         h('button', { class: 'btn gold', onclick: () => { closeModal(); SAVE.blocked = false; continueGame(sv); } }, '그 기록 불러오기')))
   });
 }
@@ -7314,18 +7385,18 @@ async function cloudInit() {
     const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
     if (!db || !user) return;
     const uid = await user.id(); if (!uid) return;
-    const ref = db.doc('data/users/' + uid + '/save'); SAVE.ref = ref;
-    let done = false, unsub = null;
-    const stop = () => { if (unsub) { try { unsub(); } catch (e) { } unsub = null; } };
-    unsub = ref.onSnapshot(snap => {
-      if (done || (snap.metadata && snap.metadata.fromCache)) return;
-      done = true; stop();
-      let sv = null;
-      if (snap.exists) { try { const d = snap.data(); sv = migrate(JSON.parse(d.json)); } catch (e) { sv = null; } }
-      try { cloudArrived(sv); } catch (e) { console.error(e); }
-    }, () => { done = true; SAVE.ref = null; });
-    if (done) stop();
-  } catch (e) { SAVE.ref = null; }
+    const one = i => new Promise(got => {      // 칸 하나의 기록을 한 번 읽는다
+      const ref = db.doc('data/users/' + uid + '/save' + (i ? i + 1 : '')); let done = false, unsub = null; SAVE.refs[i] = ref;
+      const stop = () => { if (unsub) { try { unsub(); } catch (e) { } unsub = null; } };
+      unsub = ref.onSnapshot(snap => {
+        if (done || (snap.metadata && snap.metadata.fromCache)) return;
+        done = true; stop(); let sv = null; if (snap.exists) { try { sv = migrate(JSON.parse(snap.data().json)); } catch (e) { sv = null; } } got(sv);
+      }, () => { done = true; SAVE.refs[i] = null; got(null); });
+      if (done) stop();
+    });
+    const L = await Promise.all([0, 1, 2].map(i => one(i).catch(() => { SAVE.refs[i] = null; return null; }))); if (!SAVE.refs.some(Boolean)) return;
+    try { cloudArrived(L); } catch (e) { console.error(e); }
+  } catch (e) { SAVE.refs = [null, null, null]; }
 }
 
 /* ---------- 게임 시작·종료 ---------- */
@@ -7338,14 +7409,12 @@ function startGame(isNew) {
   if (isNew) { W.grace = 0; storyCheck(); }
   saveGame(true, !isNew);
 }
-function newGame(name, cls) { G.s = freshSave(name, cls); G.fresh = !SAVE.ready; UI.cr = null; startGame(true); }
-function continueGame(sv) { G.s = migrate(JSON.parse(JSON.stringify(sv))); G.fresh = false; W.units = []; startGame(false); }
-function resetGame() {
-  try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(SAVE_KEY_OLD); } catch (e) { }
-  SAVE.local = null; SAVE.cloud = null;
-  if (SAVE.ref && SAVE.ready) { try { Promise.resolve(SAVE.ref.delete()).catch(() => { }); } catch (e) { } }
+function newGame(name, cls, slot) { SAVE.slot = slot || 0; SAVE.dirty = false; SAVE.last = 0; G.s = freshSave(name, cls); G.fresh = !SAVE.ready; UI.cr = null; startGame(true); }
+function continueGame(sv) { G.s = migrate(JSON.parse(JSON.stringify(sv))); G.fresh = false; if (B.on) { B.on = false; uiBattle(false); } W.scn = null; W.units = []; startGame(false); }
+function resetGame() { dropSlot(SAVE.slot); toTitle(); }      // 지금 하는 칸만 지운다
+function toTitle() {
   while (UI.stack.length) { const M = UI.stack.pop(); M.wrap.remove(); }
-  G.paused = 0; G.s = null; W.map = null; W.units = []; W.ctrl = null; bgmStop(); showTitle();
+  if (B.on) { B.on = false; uiBattle(false); } W.scn = null; G.started = false; G.paused = 0; G.s = null; W.map = null; W.units = []; W.ctrl = null; bgmStop(); showTitle();
 }
 function cycleCmd() {
   if (B.on) { if (B.phase === 'player' && !W.auto && !battleBusy() && !B.q.length) { bSelectNext(); sfx('ui'); } return; }
@@ -7499,16 +7568,16 @@ function boot(d) {
   try { R.q = clamp((localStorage.getItem(QKEY) | 0) - 1, 0, QCAP.length - 1); } catch (e) { }      // 지난번보다 한 단계 좋은 화질로 시작해 본다: 한때 느렸다고 내내 흐려지지 않게
   R.cap = QCAP[R.q];
   hudInit(); resize(); bindInput(); R.cv.addEventListener('contextrestored', resize);      // 그래픽 장치가 초기화된 뒤에도 이어서 그린다
-  SAVE.local = loadLocal(); cloudInit();
+  readSlots(); cloudInit();
   loadFont();
   let sv = null; try { if (d && d.save) sv = migrate(JSON.parse(d.save)); } catch (e) { sv = null; }
-  if (sv) { G.s = sv; startGame(false); } else showTitle();
+  if (sv) { G.s = sv; SAVE.slot = clamp(d.slot | 0, 0, SAVES - 1); startGame(false); } else showTitle();
   requestAnimationFrame(frame);
 }
 {
   const hot = window.claude && window.claude.hot;
-  try { if (hot && hot.snapshot) hot.snapshot(() => ({ save: (G.started && G.s) ? JSON.stringify(serialize()) : null })); } catch (e) { }
-  const start = d => { let s = null; try { s = d && d.save ? JSON.parse(d.save) : loadLocal(); } catch (e) { } const art = artLoad(s); if (d && d.save) art.then(() => boot(d)); else boot(d); };      // 첫 화면은 기다리지 않고 바로, 하던 판으로 곧장 돌아갈 때만 그림을 기다린다
+  try { if (hot && hot.snapshot) hot.snapshot(() => ({ save: (G.started && G.s) ? JSON.stringify(serialize()) : null, slot: SAVE.slot })); } catch (e) { }
+  const start = d => { let s = null; try { s = d && d.save ? JSON.parse(d.save) : (readSlots(), slotSave(Math.max(0, lastSlot()))); } catch (e) { } const art = artLoad(s); if (d && d.save) art.then(() => boot(d)); else boot(d); };      // 첫 화면은 기다리지 않고 바로, 하던 판으로 곧장 돌아갈 때만 그림을 기다린다
   if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
 }
 </script>

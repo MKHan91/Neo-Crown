@@ -423,7 +423,9 @@ function tabSys(M) {
   frag.append(h('h3', null, '저장'), h('p', { class: 'small muted' }, saveStatusText()),
     h('div', { class: 'm-foot', style: 'justify-content:flex-start;margin:0 0 6px' },
       h('button', { class: 'btn sm gold', onclick: () => { saveGame(true); M.refresh(); uiLog('저장했습니다.', 'good'); } }, '지금 저장'),
+      h('button', { class: 'btn sm', onclick: () => { saveGame(true); toTitle(); } }, '저장하고 첫 화면으로'),
       W.mode === 'field' ? h('button', { class: 'btn sm', onclick: () => { if ((s.inv.scroll || 0) > 0) { closeModal(); useItem('scroll'); } else uiDeny('귀환 주문서가 없습니다'); } }, '마을로 귀환 (주문서 ' + (s.inv.scroll || 0) + ')') : null));
+  frag.append(h('h3', null, '저장 칸'), ...slotRows('sys', () => M.refresh()));
   frag.append(h('h3', null, '소리와 편의'), tog('효과음', 'sfx'), tog('배경 음악', 'bgm', () => bgmPlay(W.map && W.map.def.bgm)), tog('타격 때 화면 흔들림', 'shake'), tog('타격 때 번쩍임', 'flash'), tog('전투 2배속', 'fast'));
   frag.append(h('h3', null, '조작법'), helpBlock());
   // 공유·댓글 단추는 뷰어가 내어 줄 때만 그려진다. 그려졌을 때만 제목을 보여서 빈 칸이 남지 않게 한다
@@ -435,7 +437,7 @@ function tabSys(M) {
     for (const e of shareRow.children) UI.shareRO.observe(e);
   } catch (e) { shareHead.hidden = false; }
   frag.append(h('h3', null, '처음부터'), h('div', { class: 'm-foot', style: 'justify-content:flex-start;margin:0' },
-    h('button', { class: 'btn sm red', onclick: () => uiConfirm('처음부터 다시', '지금까지의 모험 기록이 모두 지워집니다. 정말 처음으로 돌아갈까요?', '기록 지우기', () => resetGame()) }, '기록 지우고 처음으로')));
+    h('button', { class: 'btn sm red', onclick: () => uiConfirm('처음부터 다시', (SAVE.slot + 1) + '번 칸에 있는 지금 모험의 기록이 지워집니다. 다른 칸은 그대로 남습니다. 정말 지울까요?', '기록 지우기', () => resetGame()) }, '기록 지우고 처음으로')));
   return frag;
 }
 
@@ -804,23 +806,41 @@ function paintTitleSoft() {      // 타이틀 그림: 새벽 하늘, 검은 성�
 }
 function paintTitleBg() { paintTitleSoft(); }
 function buildTitleMenu() {
-  const el = $('t-menu'), sv = bestSave(), kids = [];
+  const el = $('t-menu'), at = lastSlot(), sv = at < 0 ? null : slotSave(at), kids = [];
   if (sv) {
     const c = sv.cmd[0];
-    kids.push(h('button', { class: 't-item on', id: 'btn-continue', onclick: () => { auInit(); continueGame(sv); } }, h('span', null, '이어하기'),
+    kids.push(h('button', { class: 't-item on', id: 'btn-continue', onclick: () => { auInit(); loadSlot(at); } }, h('span', null, '이어하기'),
       h('small', null, c.name + ' · Lv.' + c.lv + ' ' + CLASSES[c.cls].tiers[c.tier - 1] + ' · ' + fmtTime(sv.play || 0))));
+    kids.push(h('button', { class: 't-item', id: 'btn-load', onclick: () => { auInit(); slotWin('load'); } }, h('span', null, '불러오기')));
   }
-  kids.push(h('button', { class: 't-item' + (sv ? '' : ' on'), id: 'btn-new', onclick: () => { auInit(); if (sv) uiConfirm('새로 시작', '이어 하던 모험 기록을 지우고 처음부터 시작할까요?', '새로 시작', openCreate); else openCreate(); } }, h('span', null, '새로 시작')));
+  kids.push(h('button', { class: 't-item' + (sv ? '' : ' on'), id: 'btn-new', onclick: () => { auInit(); const k = freeSlot(); if (k < 0) slotWin('new'); else openCreate(k); } }, h('span', null, '새로 시작')));
   el.replaceChildren(...kids);
+}
+function slotRows(mode, redo) {      // load: 첫 화면에서 고르기 · new: 셋 다 찼을 때 덮어쓸 칸 고르기 · sys: 게임 안 설정
+  readSlots();
+  return Array.from({ length: SAVES }, (_, i) => {
+    const mine = mode === 'sys' && i === SAVE.slot, sv = mine ? G.s : slotSave(i), no = (i + 1) + '번 칸', c = sv && sv.cmd[0], B1 = (t, cls, fn) => h('button', { class: 'btn sm' + cls, onclick: fn }, t), acts = [];
+    const load = () => { const go = () => { while (UI.stack.length) closeModal(); loadSlot(i); }; if (mode === 'sys') uiConfirm('불러오기', '지금 모험은 ' + (SAVE.slot + 1) + '번 칸에 저장하고, ' + no + ' ' + c.name + '의 모험을 이어 합니다.', '불러오기', go); else go(); };
+    if (mode === 'sys' && !mine) acts.push(B1('여기에 복사', '', () => { const go = () => { saveGame(true); putSlot(i, Object.assign({}, G.s, { savedAt: G.s.savedAt - 1 })); sfx('ui'); uiLog(no + '에 지금 모험을 복사해 두었습니다.', 'good'); redo(); }; if (sv) uiConfirm('덮어쓸까요?', no + '에 있는 ' + c.name + ' · Lv.' + c.lv + ' 기록이 지금 모험으로 바뀝니다.', '덮어쓰기', go); else go(); }));
+    if (mode === 'new') acts.push(B1('여기서 새로 시작', ' red', () => uiConfirm('새로 시작', no + '에 있는 ' + c.name + ' · Lv.' + c.lv + ' 기록을 지우고 처음부터 시작할까요?', '지우고 시작', () => { closeModal(); openCreate(i); })));
+    else if (sv && !mine) acts.push(B1('불러오기', ' gold', load));
+    if (mode === 'load' && sv) acts.push(B1('지우기', '', () => uiConfirm('기록 지우기', no + '에 있는 ' + c.name + ' · Lv.' + c.lv + ' 기록을 지울까요? 되돌릴 수 없습니다.', '지우기', () => { dropSlot(i); buildTitleMenu(); if (lastSlot() < 0) closeModal(); else redo(); })));
+    const when = sv && new Date(sv.savedAt || 0), el = rowEl(sv ? faceCanvas(c, 32) : h('span', { class: 'slot-no' }, String(i + 1)), [no, sv ? ' · ' + c.name + ' Lv.' + c.lv : '', mine ? ' ' : '', mine ? h('span', { class: 'tag' }, '지금') : ''],
+      sv ? CLASSES[c.cls].tiers[c.tier - 1] + ' · ' + (ZONES[sv.map] || ZONES.town).name + ' · ' + fmtTime(sv.play || 0) + (mine ? '' : ' · ' + (when.getMonth() + 1) + '월 ' + when.getDate() + '일 ' + String(when.getHours()).padStart(2, '0') + ':' + String(when.getMinutes()).padStart(2, '0')) : '비어 있음', h('div', { class: 'slot-b' }, acts), !sv);
+    el.dataset.slot = i; return el;
+  });
+}
+function slotWin(mode) {
+  openModal({ title: mode === 'new' ? '어느 칸에서 시작할까요?' : '불러오기', cls: 'small', body: M => h('div', null, h('p', { class: 'small muted' }, mode === 'new' ? '저장 칸 셋이 모두 찼습니다. 고른 칸의 기록만 지워집니다.' : '모험은 세 칸까지 따로 저장됩니다.'), slotRows(mode, () => M.refresh())) });
 }
 function titleKey() {      // 첫 화면 풍경(세로·가로 한 장씩). head.html 이 흐린 미리보기를 먼저 깔고, 다 오면 선명해진다. 못 받았을 때만 코드로 그린 배경이 나온다
   const im = $('t-key').querySelector('img'), ok = () => { im.classList.add('on'); $('title').classList.add('key'); }, bad = () => { $('title').classList.remove('key'); paintTitleBg(); };
   im.onload = ok; im.onerror = bad; if (im.complete) (im.naturalWidth ? ok : bad)();
 }
 function showTitle() {
-  G.started = false; $('hud').hidden = true; $('title').hidden = false; titleKey(); buildTitleMenu();
+  G.started = false; readSlots(); $('hud').hidden = true; $('title').hidden = false; titleKey(); buildTitleMenu();
 }
-function openCreate() {
+function openCreate(slot) {
   if (!UI.cr) UI.cr = { cls: 'inf', name: '' };
   const st = UI.cr;
   openModal({
@@ -828,6 +848,6 @@ function openCreate() {
       h('div', { class: 'field' }, h('label', { for: 'cmd-name' }, '이름 (성은 빼고)'), h('input', { id: 'cmd-name', type: 'text', maxlength: '8', placeholder: '한별', autocomplete: 'off', value: st.name, oninput: e => { st.name = e.target.value; } })),
       h('p', { class: 'small muted' }, '열일곱 살, 고등학교 2학년. 겁이 많고 목소리가 작은 소년입니다.'), h('h3', null, '이세계에서 쥐게 될 무기'), classCards(st.cls, k => { st.cls = k; M.refresh(); }), classNote(st.cls),
       h('p', { class: 'small muted' }, '이야기마다 동료가 한 명씩 합류하고, 한 명은 직접 골라 영입할 수 있습니다. 새 동료는 모두 레벨 1에서 시작합니다.'),
-      h('div', { class: 'm-foot' }, h('button', { class: 'btn gold', id: 'btn-start', onclick: () => { const nm = (st.name || '').trim().slice(0, 8) || '한별'; closeModal(); newGame(nm, st.cls); } }, '모험 시작')))
+      h('div', { class: 'm-foot' }, h('button', { class: 'btn gold', id: 'btn-start', onclick: () => { const nm = (st.name || '').trim().slice(0, 8) || '한별'; closeModal(); newGame(nm, st.cls, slot); } }, '모험 시작')))
   });
 }

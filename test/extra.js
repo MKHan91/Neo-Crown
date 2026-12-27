@@ -149,10 +149,10 @@ const path = require('path');
     if (a.errs.length) process.exitCode = 1; console.log(a.errs.length ? 'FAIL hot ' + a.errs.join('|') : 'ok   hot restore', JSON.stringify(r)); await a.browser.close();
   }
   const fakeCloud = (docJson, delay) => `
-    window.__cloud = { doc: ${docJson ? JSON.stringify({ v: 1, json: docJson }) : 'null'}, sets: 0, dels: 0 };
-    window.claude = { use(n) { return Promise.resolve(n === 'user' ? { id: () => Promise.resolve('u_test') } : n === 'db' ? { doc(p) { window.__cloud.path = p; return {
-      onSnapshot(next, err) { const t = setTimeout(() => next({ exists: !!window.__cloud.doc, data: () => window.__cloud.doc, metadata: { fromCache: false } }), ${delay}); return () => clearTimeout(t); },
-      set(b) { window.__cloud.doc = b; window.__cloud.sets++; return Promise.resolve(); }, delete() { window.__cloud.doc = null; window.__cloud.dels++; return Promise.resolve(); } }; } } : null); } };`;
+    window.__cloud = { docs: {}, sets: 0, dels: 0, get doc() { return this.docs['data/users/u_test/save'] || null; } }; ${docJson ? "__cloud.docs['data/users/u_test/save'] = " + JSON.stringify({ v: 1, json: docJson }) + ';' : ''}
+    window.claude = { use(n) { return Promise.resolve(n === 'user' ? { id: () => Promise.resolve('u_test') } : n === 'db' ? { doc(p) { const D = window.__cloud.docs; return {
+      onSnapshot(next, err) { const t = setTimeout(() => next({ exists: !!D[p], data: () => D[p], metadata: { fromCache: false } }), ${delay}); return () => clearTimeout(t); },
+      set(b) { D[p] = b; window.__cloud.sets++; window.__cloud.path = p; return Promise.resolve(); }, delete() { delete D[p]; window.__cloud.dels++; return Promise.resolve(); } }; } } : null); } };`;
   { // 클라우드에만 저장이 있을 때: 타이틀에 이어하기가 뜬다
     const a = await mk(fakeCloud(saveJson, 150));
     const has = await a.pg.evaluate(() => !!document.getElementById('btn-continue'));
