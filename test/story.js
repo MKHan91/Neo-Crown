@@ -6,7 +6,7 @@ const { open } = require('./lib');
   await step('new game: prologue plays, the girl joins', async () => {
     await page.click('#btn-new'); await sleep(200); await shot('st-create'); await page.fill('#cmd-name', '명규'); await page.click('.card:nth-child(1)'); await page.click('#btn-start'); await sleep(400);
     const a = await page.evaluate(() => ({ on: STY.on, id: STY.sc && STY.sc.id, paused: G.paused, shown: !document.getElementById('story').hidden }));
-    if (!a.on || a.id !== 'pro' || !a.shown) throw new Error(JSON.stringify(a));
+    if (!a.on || a.id !== 'pro' || !a.shown || a.paused !== 1) throw new Error(JSON.stringify(a));
     await page.touchscreen.tap(195, 660); await sleep(60); await page.touchscreen.tap(195, 660); await sleep(120);      // 한 번은 글자를 마저, 한 번은 다음 줄
     if (await page.evaluate(() => STY.i) < 3) throw new Error('tap did not advance');
     let n = 0; while (await page.evaluate(() => STY.on) && n++ < 60) await next();

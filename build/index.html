@@ -6939,7 +6939,8 @@ function storyBg(id, late) {      // late: 그림이 뒤늦게 왔다. 서 있�
 }
 function storyPlay(sc, done) {
   Object.assign(STY, { on: true, sc, i: -1, uni: false, kl: '', kr: '', done: done || null });
-  for (const l of sc.lines) { if (l[0] === '@' && l[1]) picOf('b_' + l.slice(1)); const m = l.match(/^(\w+)\.(\w+)\??\|/); if (l[0] === '%') STY.uni = l === '%uni'; else if (m) talkFetch(talkKey(m[1], m[2])); } STY.uni = false;      // 이 장면에 나올 그림을 미리 받는다 G.paused++; W.intent = null; IN.down = false;
+  for (const l of sc.lines) { if (l[0] === '@' && l[1]) picOf('b_' + l.slice(1)); const m = l.match(/^(\w+)\.(\w+)\??\|/); if (l[0] === '%') STY.uni = l === '%uni'; else if (m) talkFetch(talkKey(m[1], m[2])); } STY.uni = false;      // 이 장면에 나올 그림을 미리 받는다
+  G.paused++; W.intent = null; IN.down = false;
   $('st-title').textContent = sc.title; $('story').hidden = false; $('hud').style.visibility = 'hidden'; $('turnb').hidden = true; if (sc.bgm) bgmPlay(sc.bgm); storyNext();
 }
 function storyNext() {
