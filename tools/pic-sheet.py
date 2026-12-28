@@ -21,6 +21,7 @@ TALL = dict(leafsw=24, gobS=23, gobP=23, gobM=24, gobchief=52, skelS=27, skelP=2
 # 밑그림 없이 새로 그린 짐승(후보 1번부터)의 그림 높이. 나는 것은 발밑을 조금 띄운다
 NEWH = dict(dog=14, blob=14, kingblob=33, slimelord=50, nox=50, rabbit=21, acorn=19, bee=17, bat=16, cbat=16, moth=17, garg=33, shroom=19, wolf=20, wolfking=40, golem=25, cgolem=46, wisp=20, toad=14, gtoad=28, marshlord=48); AIR = {'bee', 'bat', 'cbat', 'moth', 'garg', 'wisp', 'nox'}
 NEWO = dict(tree=31, tree2=30, treeD=32, pine=34, pine2=33, bush=13, bushD=13)      # 새로 그린 나무
+BIGO = dict(board=7 / 5.2, way=7 / 5.8)      # 그림 마을의 사람에 견주어 작아서 키운 사물
 PX = {'idle': 340 / 30, 'move': 7.5, 'mon': 8, 'npc': 8, 'obj': 7}      # 게임 1단위를 몇 픽셀로 남기나
 
 
@@ -88,6 +89,7 @@ for k in list(REF) + ['mon/dog'] + ['npc/' + n for n in TALL if 'npc/' + n not i
         if name in NEWO: low = np.where(g[int(h * .8):int(h * .93), :, 3].max(0) > 128)[0]; ax, ay = (low.min() + low.max()) / 2, h * .97
         else: ax, ay = w * (fx - x0) / (x1 - x0), h - (y1 - fy) / rp * px
     else: ax, ay, px = fit(k, g); u = None
+    if kind == 'obj': px /= BIGO.get(name, 1)
     big = px * 0 + min(PX[tag], 380 * px / g.shape[0] if g.shape[0] / px > 47 else 99); P = [part('idle', g, ax, ay, px, big)]
     if kind == 'mon':
         p = src(f'monatk/{name}', str(PICK.get(k, 0)), 0)

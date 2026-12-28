@@ -152,10 +152,10 @@ function hudUpdate(dt) {
 function placePic(q, px) {      // 큰 지도 목록의 그림. 얼굴: 서 있는 그림에서 머리와 어깨만. 사물은 통째로, 나가는 길은 화살표
   const cv = mkCanvas(96, 96), g = cv.getContext('2d'); cv.style.width = cv.style.height = px + 'px'; g.imageSmoothingQuality = 'high';
   if (q.p) { g.strokeStyle = '#fbf5e3'; g.lineWidth = 9; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(24, 48); g.lineTo(70, 48); g.moveTo(52, 28); g.lineTo(72, 48); g.lineTo(52, 68); g.stroke(); return cv; }
-  const a = q.n.isObj ? null : picOf('n_' + q.id), z = NPC_BUST[q.id] || .42; if (a) { const [x, y, w, H, ax, , p] = a.f.idle, k = 96 / (a.h * p * z); g.drawImage(a.im, x, y, w, H, 48 - ax * k, 6, w * k, H * k); return cv; }
+  const a = q.n.isObj ? null : picOf('n_' + q.id), z = NPC_BUST[q.id] || .51; if (a) { const [x, y, w, H, ax, , p] = a.f.idle, k = 96 / (a.h * p * z); g.drawImage(a.im, x, y, w, H, 48 - ax * k, 6, w * k, H * k); return cv; }
   const f = q.n.spr.get ? q.n.spr.get('idle', 0) : q.n.spr.fr[0], W0 = f.c.width, H0 = f.c.height, k = q.n.isObj ? 86 / Math.max(W0, H0) : 96 / (q.n.spr.h * z * H0 / f.h); g.drawImage(f.c, 48 - W0 * k / 2, q.n.isObj ? 92 - H0 * k : 6 - (f.ay - q.n.spr.h) * H0 / f.h * k, W0 * k, H0 * k); return cv;
 }
-const NPC_BUST = { chief: .46, coal: .48, ferry: .47, fisher: .47, flower: .46, trainer: .44 };      // 얼굴 칸에 담을 크기(키에 견주어). 모자가 큰 사람은 넓게
+const NPC_BUST = { shop: .42, moss: .42, glow: .42, miner: .42, book: .42, trainer: .44, ferry: .47, fisher: .47, pet: .53, chief: .54, gem: .54, coal: .56, guard: .58 };      // 얼굴 칸에 담을 크기(키에 견주어). 모자가 큰 사람은 넓게
 function openMap() {      // 지금 있는 곳의 큰 지도: 그림 위의 번호와 아래 목록. 누르면 그리로 간다
   const m = W.map, L = townPlaces(), go = q => { closeModal(); townVisit(q); }, at = (X, Y) => { const [x, y] = mapAt(X, Y); return 'left:' + x + '%;top:' + y + '%'; };
   openModal({

@@ -7,10 +7,11 @@
   walk   걸을 수 있는 땅(다각형들)            block  그 안의 못 가는 곳      over  마지막에 다시 여는 곳(다리 위)
   obj    앞에 서서 사람을 가리는 물건. box·p·n 은 오려낼 자리(SAM 2 에게 주는 네모, 짚은 점, 뺄 점), poly 는 손으로 적은 모양
          base "col" 바닥선이 기운 집·담(칸마다 아래 끝) · "tree" 밑동만 땅에 닿은 것 · 숫자 그 높이    free 1 이면 길을 막지 않는다    npc 누르면 말을 걸 사람
-  water  물결이 반짝일 물(다각형들)
+  water  물결이 반짝일 물(다각형들)          fit    집과 물건을 사람 크기에 맞추는 표(뜻은 tools/town_fit.py). 있으면 넣을 때 함께 맞춘다
 --cut 은 물건을 새로 오린다(A100 서버, transformers 의 Sam2). 결과는 <gen>/../towns/<마을>.cut.json 에 남겨 두고 다시 쓴다. 필요: opencv-python-headless numpy"""
 import argparse, base64, json, os
 import cv2, numpy as np
+from town_fit import fit, tiny
 HERE = os.path.dirname(os.path.abspath(__file__)); A = argparse.ArgumentParser(); A.add_argument('gen'); A.add_argument('ids', nargs='*'); A.add_argument('--cut', action='store_true'); A.add_argument('--view'); A.add_argument('--big'); A.add_argument('--out', default=os.path.join(HERE, '..', 'art')); a = A.parse_args()
 KEEP = os.path.join(a.gen, '..', 'towns'); os.makedirs(KEEP, exist_ok=True); BIG_W, Q, CELL = 2880, 80, 4      # 게임에 넣는 그림의 너비, 화질, 걷는 땅 한 눈의 단위
 
@@ -45,7 +46,7 @@ def fill(shape, polys, v=1):
 
 def pack(k, D, C, meta):
     im = cv2.imread(os.path.join(a.gen, D['pic'])); H, W = im.shape[:2]; tw, th = D['tiles']; u = W / (tw * 16); hh = int(round(th * 16 * u)); top = max(0, H - hh); (ya, ha), (yb, hb) = D['tall']      # u: 1단위가 몇 px. 세로가 남으면 위를 자른다
-    tall = lambda y: max(12, ha + (y - ya) * (hb - ha) / (yb - ya)); walk = fill((H, W), D['walk']); foot = np.zeros((H, W), np.uint8); occ = []
+    tall = lambda y: max(12, ha + (y - ya) * (hb - ha) / (yb - ya)); walk = fill((H, W), D['walk']); foot = np.zeros((H, W), np.uint8); occ = []; names = []
     for n, o in D['obj'].items():
         polys = [o['poly']] if 'poly' in o else C.get(n, [])
         if not polys: print('  !', n, '모양이 없습니다'); continue
@@ -55,13 +56,13 @@ def pack(k, D, C, meta):
         elif not o.get('free'): foot |= g
         if base == 'col': st = max(1, int(round(u * CELL))); cols = [int(np.where(g[:, x0:x1 + 1][:, i:i + st].any(1))[0].max()) if g[:, x0:x1 + 1][:, i:i + st].any() else 0 for i in range(0, x1 - x0 + 1, st)]; base = [round((c - top) / u, 1) for c in cols]
         else: base = round((base - top) / u, 1)
-        occ.append({'b': base, 'p': [[round(v, 1) for q in p for v in (q[0] / u, (q[1] - top) / u)] for p in polys], **({'n': o['npc']} if 'npc' in o else {})})
+        names.append(n); occ.append({'b': base, 'p': [[round(v, 1) for q in p for v in (q[0] / u, (q[1] - top) / u)] for p in polys], **({'n': o['npc']} if 'npc' in o else {})})
     ok = walk & ~fill((H, W), D.get('block', [])) & ~foot & 1; ok = ok.astype(np.uint8); e = max(3, int(round(u * 1.6))); ok = cv2.erode(ok, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * e + 1, e + 1))); ok |= fill((H, W), D.get('over', []))
     gw, gh = tw * 16 // CELL, th * 16 // CELL; cell = cv2.resize(ok[top:].astype(np.float32), (gw, gh), interpolation=cv2.INTER_AREA) > .55; bits = base64.b64encode(np.packbits(cell.ravel()).tobytes()).decode()
-    src = os.path.join(a.big or os.path.join(KEEP), k + '.png'); big = cv2.imread(src) if os.path.exists(src) else im; r = big.shape[1] / W; big = big[int(round(top * r)):]; h2 = int(round(th * 16 * BIG_W / (tw * 16))); big = cv2.resize(big, (BIG_W, h2), interpolation=cv2.INTER_AREA if big.shape[1] >= BIG_W else cv2.INTER_CUBIC); cv2.imwrite(os.path.join(a.out, f't_{k}.webp'), big, [cv2.IMWRITE_WEBP_QUALITY, D.get('q', Q)])
-    tiny = base64.b64encode(cv2.imencode('.webp', cv2.resize(big, (72, int(72 * h2 / BIG_W)), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_WEBP_QUALITY, 60])[1]).decode()
-    wat = [[round(v, 1) for q in p for v in (q[0] / u, (q[1] - top) / u)] for p in D.get('water', [])]
-    meta['t_' + k] = {'w': tw, 'h': th, 'px': round(u, 4), 'top': top, 'walk': bits, 'occ': occ, 'tiny': tiny, **({'water': wat} if wat else {})}
+    src = os.path.join(a.big or os.path.join(KEEP), k + '.png'); big = cv2.imread(src) if os.path.exists(src) else im; r = big.shape[1] / W; big = big[int(round(top * r)):]; h2 = int(round(th * 16 * BIG_W / (tw * 16))); big = cv2.resize(big, (BIG_W, h2), interpolation=cv2.INTER_AREA if big.shape[1] >= BIG_W else cv2.INTER_CUBIC)
+    wat = [[round(v, 1) for q in p for v in (q[0] / u, (q[1] - top) / u)] for p in D.get('water', [])]; P = {'w': tw, 'h': th, 'px': round(u, 4), 'top': top, 'walk': bits, 'occ': occ, **({'water': wat} if wat else {})}
+    if 'fit' in D: big, P = fit(big, P, names, D['fit'])
+    cv2.imwrite(os.path.join(a.out, f't_{k}.webp'), big, [cv2.IMWRITE_WEBP_QUALITY, D.get('q', Q)]); meta['t_' + k] = {**P, 'tiny': tiny(big)}
     print(k, f'{tw}×{th}칸', f'{len(occ)}개가 가린다', f'땅 {cell.mean():.0%}', f"{os.path.getsize(os.path.join(a.out, f't_{k}.webp')) / 1e3:.0f} KB", f"자리표 {len(json.dumps(meta['t_' + k])) / 1e3:.1f} KB")
     if a.view:      # 눈으로 확인: 초록 = 걷는 땅, 줄 = 가림막, 네모 = 그 자리 사람 키
         v = im.copy(); g = cv2.resize(cell.astype(np.uint8), (W, H - top), interpolation=cv2.INTER_NEAREST); q = v[top:]; q[g > 0] = (q[g > 0] * .55 + np.array([80, 255, 80]) * .45).astype(np.uint8); rng = np.random.RandomState(5)

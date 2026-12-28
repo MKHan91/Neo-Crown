@@ -24,7 +24,7 @@ const { open } = require('./lib');
       }
       softUnit = f0; return o;
     });
-    const L = Object.values(r).flat(); return need(L.length === 10 && L.every(v => v === L[0]) && !/^0/.test(L[0]), r);
+    const L = Object.values(r).flat(); return need(L.length === 10 && L.every(v => v === L[0]) && parseFloat(L[0]) > 0, r);
   });
   await t.step('field gates lead to the towns and back to the same gate', async () => {
     const r = await page.evaluate(() => {
@@ -80,6 +80,10 @@ const { open } = require('./lib');
       const none = []; for (const z in TOWNS) for (const [id, , , p] of TOWNS[z].people) if (!(p && p.obj) && !ART_META['nm_' + id]) none.push(id); return { bad, none, o };
     });
     return need(!r.bad.length && !r.none.length, r);
+  });
+  await t.step('pictures remade on the server were fitted to the hero again (tools/npc_sd.py, tools/town_fit.py)', async () => {
+    const fs = require('fs'), R = __dirname + '/../', read = f => fs.readFileSync(R + f, 'utf8'), M = JSON.parse(read('art/meta.json')), who = [...read('tools/npc_sd.py').split('HOLD =')[0].matchAll(/'(\w+)': \(/g)].map(m => m[1]);
+    const bad = who.flatMap(w => ['n_' + w, 'nm_' + w]).filter(k => !M[k].sd).concat(fs.readdirSync(R + 'tools/towns').map(f => f.slice(0, -5)).filter(z => JSON.parse(read('tools/towns/' + z + '.json')).fit && !M['t_' + z].fit)); return need(who.length && !bad.length, { people: who.length, bad });
   });
   await t.step('town map: every row makes the hero run there and opens the right window; choosing it again on the way stands there at once', async () => {
     const r = await page.evaluate(() => {
