@@ -3523,6 +3523,7 @@ function cmdUnit(ci) {
   return u;
 }
 function syncCmd(u) { if (u && u.kind === 'cmd' && !u.swapped) { u.c.hp = Math.max(0, Math.round(u.hp)); u.c.mp = Math.max(0, Math.round(u.mp)); } }
+function fillCmd(c) { const st = calcStats(c); c.hp = st.maxHp; c.mp = st.maxMp; }
 function refreshCmdUnits() { for (const u of W.units) if (u.kind === 'cmd' && !u.dead) applyCmdStats(u); hudDirty(); }
 function monUnit(id, lv) {
   const d = MON[id]; lv = lv || d.lv; const st = monStats(d, lv), spd = d.spd || 0.36, iv = d.int || 2.2;
@@ -3747,17 +3748,17 @@ function gainExp(base, mlv) {
 }
 function addExp(c, e) {
   if (c.lv >= MAXLV) return;
-  const st0 = calcStats(c); c.exp += e; let up = false;
+  c.exp += e; let up = false;
   while (c.lv < MAXLV && c.exp >= expNeed(c.lv)) { c.exp -= expNeed(c.lv); c.lv++; c.sp += 3; up = true; }
   if (c.lv >= MAXLV) c.exp = 0;
-  if (up) onLevelUp(c, st0);
+  if (up) onLevelUp(c);
 }
-function onLevelUp(c, st0) {      // 회복은 없다: 늘어난 한도만큼만 더해진다
+function onLevelUp(c) {      // 레벨이 오르면 HP와 MP가 가득 찬다. 전투 중에 쓰러져 있으면 다시 일어날 때 찬다
   if (c.auto) autoAlloc(c);
-  const u = W.units.find(x => x.kind === 'cmd' && x.c === c && !x.dead), st = calcStats(c);
-  if (u) { applyCmdStats(u); u.hp += st.maxHp - st0.maxHp; u.mp += st.maxMp - st0.maxMp; fx('levelup', u.x, u.y, { dur: 1.0, u }); floatText(u.x, u.y - 1.3, 'LEVEL UP!', 'lv', 0, { pop: 1 }); }
-  else if (c.hp > 0) { c.hp += st.maxHp - st0.maxHp; c.mp += st.maxMp - st0.maxMp; }
-  uiLog(c.name + ' 레벨 ' + c.lv + ' 달성!' + (c.sp ? ' 능력 포인트 ' + c.sp + '점' + (skPts(c) ? ', 스킬 포인트 ' + skPts(c) + '점' : '') + (webLeft(c) > 0 ? ', 별 ' + webLeft(c) + '점' : '') + '이 남아 있습니다.' : ''), 'good'); sfx('level'); hudDirty();
+  const u = W.units.find(x => x.kind === 'cmd' && x.c === c && !x.dead), down = B.on && B.fallen.find(f => G.s.cmd[f.ci] === c);
+  if (u) { applyCmdStats(u); u.hp = u.maxHp; u.mp = u.maxMp; fx('levelup', u.x, u.y, { dur: 1.0, u }); floatText(u.x, u.y - 1.3, 'LEVEL UP!', 'lv', 0, { pop: 1 }); }
+  if (down) down.up = true; else fillCmd(c);
+  uiLog(c.name + ' 레벨 ' + c.lv + ' 달성! HP와 MP가 가득 찼습니다.' + (c.sp ? ' 능력 포인트 ' + c.sp + '점' + (skPts(c) ? ', 스킬 포인트 ' + skPts(c) + '점' : '') + (webLeft(c) > 0 ? ', 별 ' + webLeft(c) + '점' : '') + '이 남아 있습니다.' : ''), 'good'); sfx('level'); hudDirty();
   if (c.tier < tierForLv(c.lv) && B.on) uiLog(c.name + ', 전투가 끝나면 성장합니다!', 'gold');
   const s = G.s;
   if (c === s.cmd[0] && !s.hired && c.lv === HIRE_LV) uiLog('원하는 직업의 동료를 한 명 영입할 수 있습니다. 교관 한울에게 가 보세요.', 'gold');
@@ -3952,7 +3953,7 @@ const SKILL_FN = {
   sanctuary(u, t, P, sk) {
     for (const f of (B.on ? B.fallen.splice(0) : [])) {
       const c = G.s.cmd[f.ci], p = nearFree(f.x, f.y, 4, B.rect); if (!c || !p) continue;
-      c.hp = Math.round(calcStats(c).maxHp * 0.3); const a = cmdUnit(f.ci); a.tick = 0; a.done = true; place(a, p.x, p.y); W.units.push(a);
+      if (f.up) fillCmd(c); else c.hp = Math.round(calcStats(c).maxHp * 0.3); const a = cmdUnit(f.ci); a.tick = 0; a.done = true; place(a, p.x, p.y); W.units.push(a);
       fx('smite', p.x, p.y, { dur: 0.4 }); fx('levelup', p.x, p.y, { dur: 1, u: a }); floatText(p.x, p.y - 1.3, '부활!', 'lv', 0, { pop: 1 });
     }
     vxSelf(u, allies(), sk); allies().forEach(a => healUnit(a, a.maxHp * Math.min(1, 0.6 * sk.up * healUp(u)))); sfx('heal'); hudDirty();
@@ -4750,7 +4751,7 @@ function battleUpdate(dt) {
 function battleEnd(win, fled) {
   const s = G.s, sum = B.sum; s.turnSum = (s.turnSum | 0) + B.turn;
   for (const c of W.casts.slice()) endCast(c);
-  W.danger.fill(0); W.units.forEach(syncCmd);
+  W.danger.fill(0); W.units.forEach(syncCmd); for (const f of B.fallen) if (f.up) fillCmd(s.cmd[f.ci]); B.fallen = [];      // 쓰러진 동안 레벨이 오른 지휘관은 가득 찬 채 일어난다
   if (B.scn) { B.on = false; uiBattle(false); if (!win) scnEnd(false); return; }
   if (!win && !fled) { B.on = false; uiBattle(false); defeat(); return; }
   const lead = (W.ctrl && !W.ctrl.dead) ? W.ctrl : allies()[0];

@@ -192,7 +192,7 @@ function battleUpdate(dt) {
 function battleEnd(win, fled) {
   const s = G.s, sum = B.sum; s.turnSum = (s.turnSum | 0) + B.turn;
   for (const c of W.casts.slice()) endCast(c);
-  W.danger.fill(0); W.units.forEach(syncCmd);
+  W.danger.fill(0); W.units.forEach(syncCmd); for (const f of B.fallen) if (f.up) fillCmd(s.cmd[f.ci]); B.fallen = [];      // 쓰러진 동안 레벨이 오른 지휘관은 가득 찬 채 일어난다
   if (B.scn) { B.on = false; uiBattle(false); if (!win) scnEnd(false); return; }
   if (!win && !fled) { B.on = false; uiBattle(false); defeat(); return; }
   const lead = (W.ctrl && !W.ctrl.dead) ? W.ctrl : allies()[0];

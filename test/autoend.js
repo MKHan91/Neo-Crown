@@ -1,4 +1,4 @@
-// 차례가 저절로 넘어가는지, 손대면 기다리는지, 그리고 HP·MP가 저절로 차지 않는지
+// 차례가 저절로 넘어가는지, 손대면 기다리는지, 그리고 HP·MP가 저절로 차지 않고 레벨이 오를 때만 가득 차는지
 const { open } = require('./lib');
 (async () => {
   const T = await open(), { page, step, shot, sleep } = T;
@@ -23,10 +23,18 @@ const { open } = require('./lib');
     const out = {}; dbgParty(20, ['inf', 'priest']); G.s.opt.autoPot = true; const s = G.s, set = () => { s.cmd.forEach(c => { c.hp = 50; c.mp = 7; }); W.ctrl.hp = 50; W.ctrl.mp = 7; }, get = () => { syncCmd(W.ctrl); return s.cmd.map(c => c.hp + '/' + c.mp).join(' '); };
     for (const z of ['town', 'meadow']) { go(z); W.units = W.units.filter(u => u.kind !== 'mon'); set(); sim(60); out[z] = get(); }
     const n0 = s.inv.hp1 + s.inv.hp2 + s.inv.hp3; go('forest'); set(); W.auto = true; sim(3); out.auto = W.auto; out.pots = n0 - s.inv.hp1 - s.inv.hp2 - s.inv.hp3;
-    const c = s.cmd[1], m0 = calcStats(c).maxHp; c.hp = 50; addExp(c, expNeed(c.lv)); out.levelUp = [c.hp - 50, calcStats(c).maxHp - m0];
+    set();
     scnBegin('s1'); out.scn = allies().map(a => Math.round(a.hp)); B.on = false; W.scn = null;
     go('town'); s.cmd[0].hp = 200; W.ctrl.hp = 200; s.cmd[1].hp = 20; usePotion('hp'); out.potion = s.cmd.map(c => Math.round(c.hp));
-    if (out.town !== '50/7 50/7' || out.meadow !== '50/7 50/7' || out.auto || out.pots || out.levelUp[0] !== out.levelUp[1] || out.scn[0] > 60 || !(out.potion[1] > 20) || out.potion[0] !== 200) throw new Error(JSON.stringify(out)); return out;
+    if (out.town !== '50/7 50/7' || out.meadow !== '50/7 50/7' || out.auto || out.pots || out.scn[0] > 60 || !(out.potion[1] > 20) || out.potion[0] !== 200) throw new Error(JSON.stringify(out)); return out;
+  }));
+  await step('a level fills HP and MP; the fallen stay down until they get up again', async () => page.evaluate(() => {
+    dbgParty(20, ['inf', 'priest', 'arc', 'mage']); go('meadow'); fight(); settle(8); const s = G.s, U = i => W.units.find(u => u.ci === i && !u.dead), up = i => addExp(s.cmd[i], expNeed(s.cmd[i].lv)), full = c => { const st = calcStats(c); return c.hp === st.maxHp && c.mp === st.maxMp; }, bad = [], ok = (n, v) => { if (!v) bad.push(n); };
+    const a = U(0); a.hp = 5; a.mp = 0; up(0); ok('alive', a.hp === a.maxHp && a.mp === a.maxMp && a.maxHp === calcStats(s.cmd[0]).maxHp);
+    for (const i of [1, 2, 3]) { const u = U(i); u.hp = 0; kill(u); } up(1); up(2); ok('down', [1, 2].every(i => !U(i) && s.cmd[i].hp === 0) && allies().length === 1);
+    SKILL_FN.sanctuary(a, a, null, skForm(CLASSES.priest.skills.find(k => k.id === 'sanctuary'), 1)); ok('revived', U(1).hp === U(1).maxHp && U(1).mp === U(1).maxMp && U(3).hp < U(3).maxHp);
+    const d = U(2); d.hp = 0; kill(d); up(2); foes().forEach(e => { e.hp = 0; kill(e); }); for (let t = 0; t < 12 && B.on;) t += sim(.1); ok('over', !B.on); ok('after', full(s.cmd[2]) && full(s.cmd[1]));
+    addExp(s.cmd[3], 1); ok('no level, no heal', !full(s.cmd[3])); if (bad.length) throw new Error(bad.join(', ')); return 'full';
   }));
   await step('auto battle keeps going behind the menu; dialogs that wait for an answer still stop it', async () => {
     await page.evaluate(() => { while (UI.stack.length) closeModal(); G.paused = 0; dbgParty(30, ['inf', 'priest', 'pike'], { flags: { s0: 1 } }); go('meadow'); W.auto = true; W.grace = 0; });
