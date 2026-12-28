@@ -6,11 +6,27 @@ const { open } = require('./lib');
   await step('every class has its own eight slots at every grade', async () => {
     const r = await page.evaluate(() => {
       const bad = [], names = {}; for (const cls of CLASS_ORDER) { names[cls] = SLOTS.map(sl => slotName(cls, sl)).join(' '); const c = freshCmd('x', cls, 110);
-        for (let t = 0; t < NT; t++) for (const sl of SLOTS) { const id = /[lr]/.test(sl) ? 'c_' + CLASSES[cls].main[0] + '_' + t : slotId(cls, sl, t), g = gearInfo(id); if (!g || !fits(sl, g) || !canEquip(c, g) || !(g.price > 0) || !G.spr.icon[g.icon] || /undefined|NaN/.test(gearName({ id }) + gearStat({ id }))) bad.push(id); }
+        for (let t = 0; t < NT; t++) for (const sl of SLOTS) { const id = /[lr]/.test(sl) ? 'c_' + CLASSES[cls].main[0] + '_' + t : slotId(cls, sl, t), g = gearInfo(id); if (!g || !fits(sl, g) || !canEquip(c, g) || !(g.price > 0) || /undefined|NaN/.test(gearName({ id }) + gearStat({ id }))) bad.push(id); }
         for (const o of CLASS_ORDER) if (o !== cls && canEquip(c, gearInfo(slotId(o, 'w', 0)))) bad.push(cls + ' can hold ' + o); }
       return { bad, names };
     });
     if (r.bad.length || new Set(Object.values(r.names)).size !== 6) throw new Error(JSON.stringify(r)); return r.names;
+  });
+
+  await step('every item has its own picture, and grades look different', async () => {
+    const r = await page.evaluate(async () => {
+      const im = {}, bad = [], seen = {}, load = f => im[f] = im[f] || new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = f; });
+      const look = async (id, el) => {      // 화면에 놓일 그림 칸을 그대로 오려 본다
+        const st = el.style, n = parseFloat(st.backgroundSize) / 100, k = Math.round(parseFloat(st.backgroundPosition) / 100 * (n - 1)), f = st.backgroundImage.slice(5, -2), i = await load(f); if (!i) return bad.push(id + ' no file ' + f);
+        const c = document.createElement('canvas'), h = i.naturalHeight; c.width = c.height = 32; if (i.naturalWidth !== h * n || !(k >= 0 && k < n)) return bad.push(id + ' cell ' + [k, n, i.naturalWidth, h]);
+        const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(i, k * h, 0, h, h, 0, 0, 32, 32); const d = g.getImageData(0, 0, 32, 32).data; let ink = 0, key = ''; for (let q = 0; q < d.length; q += 4) { if (d[q + 3] > 128) ink++; key += d[q + 3] < 99 ? '.' : String.fromCharCode(65 + (d[q] >> 5), 65 + (d[q + 1] >> 5), 65 + (d[q + 2] >> 5)); }
+        if (ink < 90) bad.push(id + ' empty ' + ink); if (seen[key]) bad.push(id + ' same as ' + seen[key]); seen[key] = id;
+      };
+      for (const sl in NOUN) for (const ty in NOUN[sl]) for (let t = 0; t < NT; t++) await look(sl + '_' + ty + '_' + t, gearIcon(gearInfo(sl + '_' + ty + '_' + t)));
+      for (const b in BRACE) for (let t = 0; t < NT; t++) await look('c_' + b + '_' + t, gearIcon(gearInfo('c_' + b + '_' + t))); for (const a in ACC) await look(a, gearIcon(gearInfo(a)));
+      for (const i in ITEMS) await look(i, useIcon(ITEMS[i].icon)); for (const k in PETS) await look('egg ' + k, useIcon('egg_' + k)); return { bad, n: Object.keys(seen).length };
+    });
+    if (r.bad.length) throw new Error(r.bad.slice(0, 12).join(' | ')); return r.n;
   });
 
   await step('drops: grades by monster, mostly for our classes, options stay in range', async () => {

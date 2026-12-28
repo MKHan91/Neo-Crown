@@ -188,57 +188,6 @@ const HFX = {
   shop: { smoke: [[13.6, -57]], glow: [[-6, -12, 13, '#ffb45a']] }, smith: { smoke: [[12, -62], [12, -62]], glow: [[-10.6, -7, 15, '#ff7a2a']], spark: [-10.6, -8] }, inn: { smoke: [[-13, -65]], glow: [[0, -30, 18, '#ffd07a'], [0, -11, 14, '#ffd07a']] },
   trainer: { flag: [[-23, -26, '#c7343f'], [23, -26, '#3f5fa8']], glow: [[0, -9, 11, '#ffb45a']] }, chief: { flag: [[-19, -42, '#8e6fd0'], [19, -42, '#8e6fd0']], glow: [[-15.2, -14, 9, '#ffd07a'], [15.2, -14, 9, '#ffd07a'], [0, -29, 7, '#ffe9a0']] },
 };
-/* ---------- 아이콘 (12×12 칸, 원점은 왼쪽 위) ---------- */
-function sIcoWeapon(g, k) {
-  g.translate(6, 6); g.scale(.82, .82);
-  if (k === 'bow') { g.beginPath(); g.arc(-3, 0, 6.4, -.95, .95); g.strokeStyle = ink('#8a5a34'); g.lineWidth = 1.9; g.stroke(); g.strokeStyle = '#a8703a'; g.lineWidth = 1.1; g.stroke(); const x = -3 + Math.cos(.95) * 6.4, y = Math.sin(.95) * 6.4; sLine(g, [x, -y, x, y], '#f4ead2', .35); sLine(g, [-3.6, 0, 4.4, 0], '#c9a06a', .45); sPoly(g, [4.2, -.9, 5.8, 0, 4.2, .9]); sFlat(g, '#dfe7f2', .25); return; }
-  g.rotate(.7854);
-  if (k === 'sword') { sPoly(g, [-.9, -1.6, -.9, -5.8, 0, -7.4, .9, -5.8, .9, -1.6]); sTone(g, '#dfe7f2', -7.4, -1.6, .45); sPoly(g, [-2.3, -1.7, 2.3, -1.7, 2.3, -.8, -2.3, -.8], .3); sTone(g, '#f0b541', -1.7, -.8, .4); sPoly(g, [-.6, -.8, .6, -.8, .6, 3.4, -.6, 3.4], .3); sTone(g, '#7a4a2b', -.8, 3.4, .4); sEll(g, 0, 4, .9, .9); sTone(g, '#f0b541', 3.1, 4.9, .35); }
-  else if (k === 'spear' || k === 'lance') { sLimb(g, 0, 6.6, 0, -3.6, .9, '#8a5a34'); sPoly(g, [0, -7.6, 1.5, -4.4, 0, -3, -1.5, -4.4]); sTone(g, '#dfe7f2', -7.6, -3, .45); if (k === 'lance') { g.beginPath(); g.moveTo(.4, -2.6); g.quadraticCurveTo(3.6, -3.4, 5.2, -.6); g.quadraticCurveTo(2.6, -.6, .4, .8); g.closePath(); sTone(g, '#e5484d', -3.4, .8, .4); } else { sPoly(g, [-.8, -2.8, .8, -2.8, 1.1, -1, 0, -1.6, -1.1, -1]); sTone(g, '#e5484d', -2.8, -1, .35); } }
-  else if (k === 'staff') { sLimb(g, 0, 6.6, 0, -3.4, 1, '#8a5a34'); sGlow(g, 0, -5, 4.6, '#7ad7ff', .5); sEll(g, 0, -5, 2.1, 2.1); sTone(g, '#7ad7ff', -7.1, -2.9, .45); sGloss(g, -.6, -5.8, .7, .5, 0, .8); }
-  else { sLimb(g, 0, 6.6, 0, -2.6, 1, '#8a5a34'); for (const a of [-1.2, 0, 1.2]) { sPoly(g, [Math.sin(a) * 1.4, -4.8 - Math.cos(a) * 1.4, Math.sin(a) * 3.5, -4.8 - Math.cos(a) * 3.5, Math.sin(a + .5) * 1.6, -4.8 - Math.cos(a + .5) * 1.6]); sFlat(g, '#f0b541', .3); } sEll(g, 0, -4.8, 2.3, 2.3); sTone(g, '#f0c75a', -7.1, -2.5, .45); }
-}
-const SICO = {
-  pot(g, liq, cork) { sPoly(g, [4.9, .9, 7.1, .9, 7.1, 2.4, 4.9, 2.4], .3); sTone(g, cork, .9, 2.4, .4); sPoly(g, [5, 2.3, 7, 2.3, 7, 4.4, 5, 4.4], .2); sFlat(g, '#e8f1fb', .4); sEll(g, 6, 7.6, 4, 3.7); sFlat(g, '#e8f1fb', .5); g.save(); sEll(g, 6, 7.6, 3.4, 3.1); g.clip(); const gr = g.createLinearGradient(0, 5.4, 0, 11); gr.addColorStop(0, shade(liq, 1.25)); gr.addColorStop(1, shade(liq, .8)); g.fillStyle = gr; g.fillRect(2, 5.9, 8, 6); g.restore(); sGloss(g, 4.4, 6.6, .8, 1.3, .5, .75); },
-  fruit(g) { sLine(g, [6, 3.2, 6.6, 1.4], '#7a5230', .6); sBlob(g, [6.6, 1.8, 8.6, .6, 9.8, 2, 8, 3.2]); sTone(g, '#5fc46a', .6, 3.2, .4); sEll(g, 6, 7, 4.2, 4); sTone(g, '#ffd23f', 3, 11); sEll(g, 7.6, 8.4, 1.6, 1.5); g.fillStyle = rgba('#f08a3c', .5); g.fill(); sGloss(g, 4.4, 5.6, 1.1, .8, -.5, .7); },
-  scroll(g) { sPoly(g, [2.4, 2.4, 9.6, 2.4, 9.6, 9.6, 2.4, 9.6], .5); sTone(g, '#f4ead2', 2.4, 9.6); for (const y of [4.6, 6, 7.4]) sLine(g, [3.8, y, 8.2 - (y > 7 ? 1.6 : 0), y], '#a59a80', .35); for (const y of [2, 10]) { sPoly(g, [1.4, y - 1, 10.6, y - 1, 10.6, y + 1, 1.4, y + 1], .9); sTone(g, '#d9c8a0', y - 1, y + 1, .45); } sEll(g, 8.4, 8.6, 1.1, 1.1); sFlat(g, '#e5484d', .3); },
-  ring(g) { g.beginPath(); g.ellipse(6, 7.6, 3.5, 3.1, 0, 0, 6.2832); g.strokeStyle = ink('#f0b541'); g.lineWidth = 2; g.stroke(); g.strokeStyle = '#f0c75a'; g.lineWidth = 1.2; g.stroke(); sPoly(g, [4.4, 3.6, 6, 1.6, 7.6, 3.6, 6, 5.2], .3); sTone(g, '#59d0ff', 1.6, 5.2, .4); sGloss(g, 5.5, 2.9, .5, .4, 0, .8); },
-  amulet(g) { g.beginPath(); g.arc(6, 2.2, 3.9, .25, 2.9); g.strokeStyle = ink('#f0b541'); g.lineWidth = 1.2; g.stroke(); g.strokeStyle = '#f0c75a'; g.lineWidth = .6; g.stroke(); sEll(g, 6, 8, 2.9, 2.9); sTone(g, '#f0c75a', 5.1, 10.9); sEll(g, 6, 8, 1.6, 1.6); sTone(g, '#e5484d', 6.4, 9.6, .35); sGloss(g, 5.4, 7.4, .5, .4, 0, .8); },
-  feather(g) { g.beginPath(); g.moveTo(2, 10.4); g.quadraticCurveTo(2.4, 4.4, 9.8, 1.4); g.quadraticCurveTo(10, 7.2, 3.6, 10); g.closePath(); sTone(g, '#f4ead2', 1.4, 10.4); sLine(g, [1.6, 10.8, 8.6, 2.8], '#a8926a', .4); for (const [x, y] of [[4.4, 7.4], [6, 5.6], [7.4, 4.2]]) sLine(g, [x, y, x + 1.6, y + .6], rgba('#a8926a', .6), .3); },
-  egg(g, c, sp) { g.beginPath(); g.moveTo(6, 1.4); g.bezierCurveTo(9.6, 1.4, 10.4, 7, 9.6, 8.6); g.bezierCurveTo(8.6, 11.2, 3.4, 11.2, 2.4, 8.6); g.bezierCurveTo(1.6, 7, 2.4, 1.4, 6, 1.4); g.closePath(); sTone(g, c, 1.4, 10.8); for (const [x, y, r] of [[4.4, 6.4, .9], [7.4, 4.6, .7], [7, 8.4, .8]]) { sEll(g, x, y, r, r); sFlat(g, sp); } sGloss(g, 4.4, 3.8, .9, 1.2, .4, .6); },
-  coin(g) { sEll(g, 6, 6, 4.4, 4.4); sTone(g, '#f0c75a', 1.6, 10.4); g.beginPath(); g.arc(6, 6, 3, 0, 6.2832); g.strokeStyle = rgba('#b0762a', .7); g.lineWidth = .45; g.stroke(); sLine(g, [6, 4.2, 6, 7.8], '#b0762a', .8); sGloss(g, 4.4, 4.2, 1, .6, -.6, .6); },
-  armor(g, a, b) { sPoly(g, [1.6, 2.6, 4.2, 1.6, 6, 3, 7.8, 1.6, 10.4, 2.6, 9.6, 5.2, 8.8, 5, 9, 10.6, 3, 10.6, 3.2, 5, 2.4, 5.2], .7); sTone(g, a, 1.6, 10.6); sPoly(g, [3.4, 7.4, 8.6, 7.4, 8.6, 8.6, 3.4, 8.6], .2); sFlat(g, b, .3); sLine(g, [6, 3.4, 6, 7.2], rgba(shade(a, .5), .6), .35); sGloss(g, 4.2, 4.4, .8, 1.2, .3, .4); },
-};
-/* 장비 아이콘. 색은 종류(heavy 쇠 · light 가죽 · robe 천)로 나뉜다 */
-const GMAT = { heavy: ['#aeb9c9', '#f0b541'], light: ['#96703f', '#4e9a63'], robe: ['#6a4fb0', '#f0b541'] };
-const GICO = {
-  shield(g) { g.beginPath(); g.moveTo(1.8, 2.2); g.quadraticCurveTo(6, .8, 10.2, 2.2); g.quadraticCurveTo(10.4, 8.6, 6, 11.2); g.quadraticCurveTo(1.6, 8.6, 1.8, 2.2); g.closePath(); sTone(g, '#4b6fae', 1, 11.2); sPoly(g, [5.2, 1.6, 6.8, 1.6, 6.8, 10.4, 6, 11, 5.2, 10.4]); sTone(g, '#f0b541', 1.6, 11, .3); sPoly(g, [2, 4.6, 10, 4.6, 9.9, 6.1, 2.1, 6.1]); sTone(g, '#f0b541', 4.6, 6.1, .3); sGloss(g, 3.6, 3.4, .8, .6, -.4, .5); },
-  buckler(g) { sEll(g, 6, 6, 4.8, 4.8); sTone(g, '#9a6a3c', 1.2, 10.8); g.beginPath(); g.arc(6, 6, 3.9, 0, 6.2832); g.strokeStyle = '#d2d9e4'; g.lineWidth = .8; g.stroke(); sEll(g, 6, 6, 1.7, 1.7); sTone(g, '#dfe7f2', 4.3, 7.7, .4); for (let i = 0; i < 6; i++) { sEll(g, 6 + Math.cos(i * 1.047) * 3.9, 6 + Math.sin(i * 1.047) * 3.9, .4, .4); sFlat(g, '#f0b541', .15); } },
-  kite(g) { g.beginPath(); g.moveTo(2, 2.4); g.quadraticCurveTo(6, -.4, 10, 2.4); g.quadraticCurveTo(9.6, 7, 6, 11.6); g.quadraticCurveTo(2.4, 7, 2, 2.4); g.closePath(); sTone(g, '#c7343f', .8, 11.6); sPoly(g, [6, 2.6, 7.4, 5.4, 6, 8.6, 4.6, 5.4]); sTone(g, '#f4ead2', 2.6, 8.6, .35); sGloss(g, 3.6, 3, .7, .5, -.4, .5); },
-  quiver(g) { for (const [x, c] of [[4, '#e5484d'], [6, '#f4ead2'], [8, '#7ce38b']]) { sLine(g, [x + .6, 4.6, x + 1.2, 1.8], '#a8703a', .5); sPoly(g, [x + .4, 2.8, x + 1.2, .6, x + 2, 2.6, x + 1.2, 2.2]); sFlat(g, c, .25); } sPoly(g, [2.8, 4, 9.6, 4.6, 8.4, 11.2, 3.8, 10.8], .8); sTone(g, '#96703f', 4, 11.2); sPoly(g, [2.9, 4.4, 9.5, 5, 9.3, 6.3, 2.9, 5.7], .2); sTone(g, '#d9a94e', 4.4, 6.3, .3); },
-  tome(g) { sPoly(g, [2, 1.6, 9.6, 1.6, 9.6, 10.8, 2, 10.8], .7); sTone(g, '#4a3f8f', 1.6, 10.8); sPoly(g, [3, 9.4, 9.8, 9.4, 9.8, 10.6, 3, 10.6], .2); sFlat(g, '#f4ead2', .25); sLine(g, [3.2, 1.8, 3.2, 9.2], '#f0b541', .4); softStarPath(g, 6.5, 5.4, 2.3); sFlat(g, '#7ad7ff', .3); sGloss(g, 5, 3, 1, .5, -.4, .4); },
-  scripture(g) { sPoly(g, [2, 1.6, 9.6, 1.6, 9.6, 10.8, 2, 10.8], .7); sTone(g, '#f0ead8', 1.6, 10.8); sPoly(g, [3, 9.4, 9.8, 9.4, 9.8, 10.6, 3, 10.6], .2); sFlat(g, '#fffdf4', .25); sPoly(g, [5.8, 2.8, 7.1, 2.8, 7.1, 8.6, 5.8, 8.6], .15); sTone(g, '#f0b541', 2.8, 8.6, .3); sPoly(g, [4.4, 4.2, 8.5, 4.2, 8.5, 5.4, 4.4, 5.4], .15); sTone(g, '#f0b541', 4.2, 5.4, .3); },
-  h_heavy(g, a, b) { sPoly(g, [5.4, .6, 6.6, .6, 7, 3.4, 5, 3.4], .3); sTone(g, '#e5484d', .6, 3.4, .3); g.beginPath(); g.moveTo(2, 10.4); g.lineTo(2, 6.4); g.arc(6, 6.4, 4, Math.PI, 0); g.lineTo(10, 10.4); g.lineTo(7.6, 10.4); g.lineTo(7, 7.4); g.lineTo(5, 7.4); g.lineTo(4.4, 10.4); g.closePath(); sTone(g, a, 2.4, 10.4); sPoly(g, [2, 5.8, 10, 5.8, 10, 7.2, 2, 7.2], .2); sTone(g, b, 5.8, 7.2, .3); sGloss(g, 4.2, 4.2, .9, .6, -.5, .5); },
-  h_light(g, a, b) { g.beginPath(); g.moveTo(1.8, 10.6); g.quadraticCurveTo(1.4, 2, 6.8, 1.4); g.quadraticCurveTo(10.8, 3, 10.2, 10.6); g.quadraticCurveTo(8.6, 9.4, 8.2, 7); g.quadraticCurveTo(6, 4.6, 3.8, 7); g.quadraticCurveTo(3.4, 9.6, 1.8, 10.6); g.closePath(); sTone(g, b, 1.4, 10.6); sEll(g, 6, 7.8, 2.1, 1.9); sFlat(g, '#241a2c'); sEll(g, 6, 10.4, .8, .7); sTone(g, a, 9.7, 11.1, .3); },
-  h_robe(g, a, b) { g.beginPath(); g.ellipse(6, 7.6, 4.4, 2.3, 0, 0, 6.2832); g.strokeStyle = ink(b); g.lineWidth = 2; g.stroke(); g.strokeStyle = b; g.lineWidth = 1.2; g.stroke(); sPoly(g, [4, 6, 6, 2, 8, 6, 6, 7.6]); sTone(g, b, 2, 7.6, .35); sEll(g, 6, 5.6, 1.2, 1.4); sTone(g, a, 4.2, 7, .3); sGloss(g, 5.6, 5, .4, .4, 0, .8); },
-  g_x(g, a, b) { sPoly(g, [3.2, 6.4, 8.6, 6.4, 9.4, 11, 2.4, 11], .5); sTone(g, a, 6.4, 11); sPoly(g, [3, 7, 8.8, 7, 9, 8.2, 2.8, 8.2], .2); sTone(g, b, 7, 8.2, .3); for (const [x, y] of [[3.6, 2.2], [5, 1.4], [6.4, 1.6], [7.8, 2.6]]) { sPoly(g, [x - .8, y, x + .7, y, x + .7, 6.8, x - .8, 6.8], .6); sTone(g, a, y, 6.8, .35); } sPoly(g, [1.4, 4.4, 2.8, 4, 3.8, 6.8, 2.8, 7.4], .5); sTone(g, a, 4, 7.4, .35); },
-  b_x(g, a, b) { g.beginPath(); g.moveTo(3.4, 1.4); g.lineTo(7.4, 1.4); g.lineTo(7.4, 6.6); g.quadraticCurveTo(10.8, 7.2, 10.8, 10.4); g.lineTo(3.2, 10.4); g.closePath(); sTone(g, a, 1.4, 10.4); sPoly(g, [3, 1.2, 7.8, 1.2, 7.8, 2.8, 3, 2.8], .3); sTone(g, b, 1.2, 2.8, .3); sPoly(g, [3, 10, 11, 10, 11, 11.2, 3, 11.2], .3); sTone(g, '#4a3428', 10, 11.2, .3); sGloss(g, 4.6, 4.6, .5, 1.1, 0, .4); },
-  brace(g, c) { g.beginPath(); g.ellipse(6, 6.4, 4.3, 3.4, 0, 0, 6.2832); g.strokeStyle = ink('#f0b541'); g.lineWidth = 2.9; g.stroke(); g.strokeStyle = '#f0c75a'; g.lineWidth = 2; g.stroke(); g.strokeStyle = rgba('#ffffff', .45); g.lineWidth = .5; g.stroke(); sEll(g, 6, 9.7, 1.7, 1.6); sTone(g, c, 8.1, 11.3, .4); sGloss(g, 5.5, 9.2, .5, .4, 0, .8); }
-};
-const BRACE_COL = { str: '#e5484d', dex: '#5fc46a', int: '#4c8dff', vit: '#ffb347' };
-const ICON_KEYS = ['potR', 'potR2', 'potR3', 'potB', 'potB2', 'fruit', 'scroll', 'ring', 'amulet', 'feather', 'egg_ember', 'egg_dew', 'egg_pebble', 'coin', 'w_sword', 'w_spear', 'w_bow', 'w_staff', 'w_mace', 'w_lance', 'a_heavy', 'a_light', 'a_robe', 'o_shield', 'o_buckler', 'o_kite', 'o_quiver', 'o_tome', 'o_scripture', 'brace_str', 'brace_dex', 'brace_int', 'brace_vit'].concat(['h', 'g', 'b'].flatMap(s => ['heavy', 'light', 'robe'].map(m => s + '_' + m)));
-function softIcon(k) {
-  const mk = fn => sprS(0, 0, 12, 12, fn);
-  const pots = { potR: ['#e5484d', '#8a5a2f'], potR2: ['#c7343f', '#f0b541'], potR3: ['#ff7a9a', '#f0b541'], potB: ['#4c8dff', '#8a5a2f'], potB2: ['#3f5fc0', '#f0b541'] };
-  if (pots[k]) return mk(g => SICO.pot(g, pots[k][0], pots[k][1]));
-  const eggs = { egg_ember: ['#ffb38a', '#e5484d'], egg_dew: ['#a8d8ff', '#4c8dff'], egg_pebble: ['#d2cde0', '#77718a'] };
-  if (eggs[k]) return mk(g => SICO.egg(g, eggs[k][0], eggs[k][1]));
-  const [s, m] = k.split('_');
-  if (s === 'o' && GICO[m]) return mk(g => GICO[m](g)); if (s === 'brace') return mk(g => GICO.brace(g, BRACE_COL[m]));
-  if (GMAT[m]) { const f = s === 'a' ? SICO.armor : GICO[k] || GICO[s + '_x']; if (f) return mk(g => f(g, GMAT[m][0], GMAT[m][1])); }
-  if (k.slice(0, 2) === 'w_') return mk(g => sIcoWeapon(g, k.slice(2)));
-  return SICO[k] ? mk(g => SICO[k](g)) : undefined;
-}
 const OBJ_KEYS = Object.keys(SOBJ).concat(['brazier', 'portal', 'portalR', 'cwall', 'kwall', 'cwallT', 'kwallT', 'house_shop', 'house_smith', 'house_inn', 'house_trainer', 'house_chief']);
 function softObj(k) {
   const pic = picObj(k); if (pic) return pic;
@@ -253,7 +202,7 @@ function softObj(k) {
 }
 function buildSoftSprites() {
   const lazy = make => new Proxy({}, { get(t, k) { if (typeof k !== 'string') return undefined; if (!(k in t)) t[k] = make(k); return t[k]; } });
-  return { soft: 1, mon: lazy(softMon), pet: lazy(softPet), npc: lazy(softNpc), icon: lazy(softIcon), obj: lazy(softObj) };
+  return { soft: 1, mon: lazy(softMon), pet: lazy(softPet), npc: lazy(softNpc), obj: lazy(softObj) };
 }
 
 /* ---------- 바닥: 타일 경계가 드러나지 않게 넓은 붓질로 겹쳐 칠한다 ---------- */

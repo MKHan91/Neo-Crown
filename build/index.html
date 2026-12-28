@@ -97,7 +97,7 @@ canvas{image-rendering:crisp-edges;image-rendering:pixelated}
 #btn-auto.on{background:var(--tick);color:var(--ink)}
 .act{position:relative;border:0;padding:0;background:var(--panel-2);color:var(--ink);cursor:pointer;box-shadow:0 0 0 1.5px var(--edge),inset 0 -4px 0 rgba(0,0,0,.38),inset 0 2px 0 rgba(255,255,255,.1);touch-action:manipulation}
 .act:active{transform:translateY(2px)}
-.pot{width:54px;height:54px;display:grid;place-items:center} .pot canvas{width:30px;height:30px}
+.pot{width:54px;height:54px;display:grid;place-items:center} .pot .gi{width:40px;height:40px}
 .pot b{position:absolute;right:3px;bottom:1px;font:700 11px/1 var(--f-small);text-shadow:1px 1px 0 #000,-1px -1px 0 #000}
 .pot kbd,.act kbd{position:absolute;left:3px;top:2px;font:11px/1 var(--f-small);color:var(--muted)}
 /* 전투 명령: 아래에 평타와 스킬 아홉 칸(다섯씩 두 줄, 배운 것이 적으면 한 줄), 그 위에 물약·되돌리기·대기·턴 종료 */
@@ -115,7 +115,7 @@ canvas{image-rendering:crisp-edges;image-rendering:pixelated}
 @keyframes endpulse{50%{box-shadow:0 0 0 2px rgba(226,166,74,.9),0 0 16px rgba(255,214,130,.95)}}
 #hud.battle #quick{bottom:calc(80px + var(--sk));grid-template-columns:auto 44px 44px;gap:7px;align-items:stretch}
 #hud.battle #btn-auto{grid-column:auto;min-height:44px;padding:2px 8px;font-size:12px;line-height:1.2;max-width:74px;white-space:normal;word-break:keep-all}
-#hud.battle .pot{width:44px;height:44px} #hud.battle .pot canvas{width:26px;height:26px}
+#hud.battle .pot{width:44px;height:44px} #hud.battle .pot .gi{width:34px;height:34px}
 #hud.battle #target{left:auto;right:10px;top:116px;width:166px} #hud.battle #tg-tags{white-space:normal}
 #hud.battle #party{top:134px;left:10px;flex-direction:row;gap:11px}
 #hud.battle #log{bottom:calc(132px + var(--sk));width:min(58%,260px)} #hud.battle #log div:nth-last-child(n+3){display:none}
@@ -291,10 +291,11 @@ canvas{image-rendering:crisp-edges;image-rendering:pixelated}
 .m-body h3:first-child{margin-top:0}
 .m-foot{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px}
 .muted{color:var(--muted)} .small{font:11px/1.5 var(--f-small)} .gold{color:var(--accent)} .good{color:var(--good)} .bad{color:var(--bad)}
-.row{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 2px;border-bottom:1px solid rgba(170,115,70,.22)}
+.row{display:grid;grid-template-columns:46px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 2px;border-bottom:1px solid rgba(170,115,70,.22)}
 .row .ic{display:grid;place-items:center;min-height:30px} .row .nm{overflow-wrap:anywhere} .row .ds{font:11px/1.4 var(--f-small);color:var(--muted)}
 .row .bt{display:flex;gap:6px;align-items:center}
 .ico{display:block}
+.gi{display:block;width:46px;height:46px;border-radius:4px} .row .b0{background-color:#efe7d1} .row .b1{background-color:#dbe5f8;box-shadow:inset 0 0 0 1px #9db4e4} .row .b2{background-color:#fbedba;box-shadow:inset 0 0 0 1px #d8b83a} .row .b3{background-color:#ffdfc4;box-shadow:inset 0 0 0 1px #ff9a3c}
 .cmds{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;touch-action:pan-x}
 .cmd-chip{flex:none;display:flex;gap:6px;align-items:center;padding:4px 8px 4px 4px;border:0;background:var(--card);color:var(--ink);box-shadow:0 0 0 1px var(--edge);cursor:pointer;text-align:left}
 .cmd-chip.on{box-shadow:0 0 0 2px var(--dawn)} .cmd-chip canvas{width:32px;height:32px;background:var(--pic)}
@@ -305,8 +306,8 @@ canvas{image-rendering:crisp-edges;image-rendering:pixelated}
 .stats div{display:flex;justify-content:space-between;border-bottom:1px solid rgba(170,115,70,.22);padding:2px 0} .stats span{color:var(--muted)}
 .alloc{display:grid;gap:6px} .alloc span{flex:1} .alloc small{display:block;font:11px/1.3 var(--f-small);color:var(--muted)} .alloc em{font:normal 11px/1 var(--f-small);color:var(--accent);margin-left:6px} .pts{color:var(--accent);font-size:1.25em}
 .q0{color:var(--ink)} .q1{color:#3c5fa6} .q2{color:#8a6200} .q3{color:#b5481a}
-.doll{display:grid;grid-template-columns:1fr 1fr;gap:6px} .doll>div{display:grid;gap:6px;min-width:0} .eq{display:flex;gap:7px;align-items:center;min-height:50px;padding:5px 7px;border:0;background:var(--card);color:var(--ink);text-align:left;font:13px/1.25 var(--f-body);cursor:pointer;box-shadow:inset 0 0 0 1px var(--edge);border-radius:11px;min-width:0}
-.eq i{flex:none;width:34px;display:grid;place-items:center} .eq>span{min-width:0;overflow-wrap:anywhere} .eq small{display:block;font:11px/1.3 var(--f-small);color:var(--muted)} .eq.b1{box-shadow:inset 0 0 0 1.5px #5f86d8} .eq.b2{box-shadow:inset 0 0 0 1.5px #d8b83a} .eq.b3{box-shadow:inset 0 0 0 2px #ff9a3c} .eq:focus-visible{outline:2px solid var(--dawn);outline-offset:2px}
+.doll{display:grid;grid-template-columns:1fr 1fr;gap:6px} .doll>div{display:grid;gap:6px;min-width:0} .eq{display:flex;gap:7px;align-items:center;min-height:56px;padding:4px 7px 4px 5px;border:0;background:var(--card);color:var(--ink);text-align:left;font:13px/1.25 var(--f-body);cursor:pointer;box-shadow:inset 0 0 0 1px var(--edge);border-radius:11px;min-width:0}
+.eq i{flex:none;width:46px;display:grid;place-items:center} .eq>span{min-width:0;overflow-wrap:anywhere} .eq small{display:block;font:11px/1.3 var(--f-small);color:var(--muted)} .eq.b1{box-shadow:inset 0 0 0 1.5px #5f86d8} .eq.b2{box-shadow:inset 0 0 0 1.5px #d8b83a} .eq.b3{box-shadow:inset 0 0 0 2px #ff9a3c} .eq:focus-visible{outline:2px solid var(--dawn);outline-offset:2px}
 .pt{position:relative} .pt::after{content:'';position:absolute;right:-3px;top:-3px;width:12px;height:12px;border-radius:50%;background:#ff5a5a;box-shadow:0 0 0 1px var(--edge)}
 .alloc div{display:flex;align-items:center;justify-content:space-between;gap:6px;background:var(--card);padding:4px 4px 4px 8px}
 .xbar{position:relative;height:16px;margin-top:4px;background:var(--well);border-radius:8px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--edge)} .xbar i{display:block;height:100%;background:linear-gradient(180deg,#c4ecd3,var(--exp))} .xbar b{position:absolute;inset:0;font:400 12px/16px var(--f-small);text-align:center;text-shadow:var(--glow)}
@@ -1420,10 +1421,10 @@ const T_ATK = TIER_LV.map(l => Math.round(5 + l * 2.2)), T_DEF = TIER_LV.map(l =
 const T_PW = [60, 400, 1500, 3000, 5200, 8000, 12000, 17000, 23000, 30000, 38000, 48000], P_SLOT = { w: 1, o: .6, h: .5, a: .8, g: .35, b: .35, c: .5 };
 function gearTierFor(lv) { let t = 0; while (t < NT - 1 && lv + 3 >= TIER_LV[t + 1]) t++; return t; }
 const ACC = {      // 등급 없이 하나뿐인 팔 장신구
-  c_str: { name: '힘의 완장', s: { str: 8 }, price: 900, icon: 'brace_str' }, c_dex: { name: '민첩의 완장', s: { dex: 8 }, price: 900, icon: 'brace_dex' },
-  c_int: { name: '지혜의 완장', s: { int: 8 }, price: 900, icon: 'brace_int' }, c_vit: { name: '생명의 완장', s: { vit: 10 }, price: 900, icon: 'brace_vit' },
-  c_crit: { name: '매의 깃털', s: { crit: .06 }, price: 2500, icon: 'feather' }, c_tick: { name: '태엽 팔찌', s: { tick: 8 }, price: 3500, icon: 'amulet' },
-  c_dawn: { name: '여명의 문장', s: { str: 12, dex: 12, int: 12, vit: 12, tick: 6 }, price: 30000, icon: 'amulet' }
+  c_str: { name: '힘의 완장', s: { str: 8 }, price: 900 }, c_dex: { name: '민첩의 완장', s: { dex: 8 }, price: 900 },
+  c_int: { name: '지혜의 완장', s: { int: 8 }, price: 900 }, c_vit: { name: '생명의 완장', s: { vit: 10 }, price: 900 },
+  c_crit: { name: '매의 깃털', s: { crit: .06 }, price: 2500 }, c_tick: { name: '태엽 팔찌', s: { tick: 8 }, price: 3500 },
+  c_dawn: { name: '여명의 문장', s: { str: 12, dex: 12, int: 12, vit: 12, tick: 6 }, price: 30000 }
 };
 const MAX_PLUS = 7;
 const PLUS_RATE = [1, 0.95, 0.9, 0.8, 0.7, 0.6, 0.5];
@@ -1445,8 +1446,8 @@ function gearInfo(id) {
   let g = null; const [sl, ty, n] = String(id).split('_'), t = +n;
   if (Object.hasOwn(ACC, id)) g = Object.assign({ id, slot: 'c', type: 'one', tier: 2, lv: 1, noun: ACC[id].name }, ACC[id]);
   else if (n !== undefined && t >= 0 && t < NT && Number.isInteger(t)) {
-    const A = T_ATK[t], D = T_DEF[t], base = noun => ({ id, slot: sl, type: ty, tier: t, noun, name: (sl !== 'w' && !/heavy|shield|buckler|kite/.test(ty) && sl !== 'c' ? GEAR_PRE2 : GEAR_PRE)[t] + ' ' + noun, lv: TIER_LV[t], price: Math.round(T_PW[t] * P_SLOT[sl] / 10) * 10, icon: sl + '_' + ty });
-    if (sl === 'c' && Object.hasOwn(BRACE, ty)) g = Object.assign(base(BRACE[ty] + '의 팔찌'), { s: { [ty]: 3 + Math.round(t * 1.4) }, icon: 'brace_' + ty });
+    const A = T_ATK[t], D = T_DEF[t], base = noun => ({ id, slot: sl, type: ty, tier: t, noun, name: (sl !== 'w' && !/heavy|shield|buckler|kite/.test(ty) && sl !== 'c' ? GEAR_PRE2 : GEAR_PRE)[t] + ' ' + noun, lv: TIER_LV[t], price: Math.round(T_PW[t] * P_SLOT[sl] / 10) * 10 });
+    if (sl === 'c' && Object.hasOwn(BRACE, ty)) g = Object.assign(base(BRACE[ty] + '의 팔찌'), { s: { [ty]: 3 + Math.round(t * 1.4) } });
     else if (Object.hasOwn(NOUN, sl) && Object.hasOwn(NOUN[sl], ty)) {
       g = base(NOUN[sl][ty]); const mg = isMagic(ty), dm = { heavy: [1.25, .5], light: [1, .8], robe: [.7, 1.3] }[ty], df = k => ({ def: D * k * dm[0], mdef: D * k * dm[1] });
       g.cls = CLASS_ORDER.filter(k => CLASSES[k][{ w: 'wtype', o: 'otype' }[sl] || 'atype'] === ty);
@@ -2627,57 +2628,6 @@ const HFX = {
   shop: { smoke: [[13.6, -57]], glow: [[-6, -12, 13, '#ffb45a']] }, smith: { smoke: [[12, -62], [12, -62]], glow: [[-10.6, -7, 15, '#ff7a2a']], spark: [-10.6, -8] }, inn: { smoke: [[-13, -65]], glow: [[0, -30, 18, '#ffd07a'], [0, -11, 14, '#ffd07a']] },
   trainer: { flag: [[-23, -26, '#c7343f'], [23, -26, '#3f5fa8']], glow: [[0, -9, 11, '#ffb45a']] }, chief: { flag: [[-19, -42, '#8e6fd0'], [19, -42, '#8e6fd0']], glow: [[-15.2, -14, 9, '#ffd07a'], [15.2, -14, 9, '#ffd07a'], [0, -29, 7, '#ffe9a0']] },
 };
-/* ---------- 아이콘 (12×12 칸, 원점은 왼쪽 위) ---------- */
-function sIcoWeapon(g, k) {
-  g.translate(6, 6); g.scale(.82, .82);
-  if (k === 'bow') { g.beginPath(); g.arc(-3, 0, 6.4, -.95, .95); g.strokeStyle = ink('#8a5a34'); g.lineWidth = 1.9; g.stroke(); g.strokeStyle = '#a8703a'; g.lineWidth = 1.1; g.stroke(); const x = -3 + Math.cos(.95) * 6.4, y = Math.sin(.95) * 6.4; sLine(g, [x, -y, x, y], '#f4ead2', .35); sLine(g, [-3.6, 0, 4.4, 0], '#c9a06a', .45); sPoly(g, [4.2, -.9, 5.8, 0, 4.2, .9]); sFlat(g, '#dfe7f2', .25); return; }
-  g.rotate(.7854);
-  if (k === 'sword') { sPoly(g, [-.9, -1.6, -.9, -5.8, 0, -7.4, .9, -5.8, .9, -1.6]); sTone(g, '#dfe7f2', -7.4, -1.6, .45); sPoly(g, [-2.3, -1.7, 2.3, -1.7, 2.3, -.8, -2.3, -.8], .3); sTone(g, '#f0b541', -1.7, -.8, .4); sPoly(g, [-.6, -.8, .6, -.8, .6, 3.4, -.6, 3.4], .3); sTone(g, '#7a4a2b', -.8, 3.4, .4); sEll(g, 0, 4, .9, .9); sTone(g, '#f0b541', 3.1, 4.9, .35); }
-  else if (k === 'spear' || k === 'lance') { sLimb(g, 0, 6.6, 0, -3.6, .9, '#8a5a34'); sPoly(g, [0, -7.6, 1.5, -4.4, 0, -3, -1.5, -4.4]); sTone(g, '#dfe7f2', -7.6, -3, .45); if (k === 'lance') { g.beginPath(); g.moveTo(.4, -2.6); g.quadraticCurveTo(3.6, -3.4, 5.2, -.6); g.quadraticCurveTo(2.6, -.6, .4, .8); g.closePath(); sTone(g, '#e5484d', -3.4, .8, .4); } else { sPoly(g, [-.8, -2.8, .8, -2.8, 1.1, -1, 0, -1.6, -1.1, -1]); sTone(g, '#e5484d', -2.8, -1, .35); } }
-  else if (k === 'staff') { sLimb(g, 0, 6.6, 0, -3.4, 1, '#8a5a34'); sGlow(g, 0, -5, 4.6, '#7ad7ff', .5); sEll(g, 0, -5, 2.1, 2.1); sTone(g, '#7ad7ff', -7.1, -2.9, .45); sGloss(g, -.6, -5.8, .7, .5, 0, .8); }
-  else { sLimb(g, 0, 6.6, 0, -2.6, 1, '#8a5a34'); for (const a of [-1.2, 0, 1.2]) { sPoly(g, [Math.sin(a) * 1.4, -4.8 - Math.cos(a) * 1.4, Math.sin(a) * 3.5, -4.8 - Math.cos(a) * 3.5, Math.sin(a + .5) * 1.6, -4.8 - Math.cos(a + .5) * 1.6]); sFlat(g, '#f0b541', .3); } sEll(g, 0, -4.8, 2.3, 2.3); sTone(g, '#f0c75a', -7.1, -2.5, .45); }
-}
-const SICO = {
-  pot(g, liq, cork) { sPoly(g, [4.9, .9, 7.1, .9, 7.1, 2.4, 4.9, 2.4], .3); sTone(g, cork, .9, 2.4, .4); sPoly(g, [5, 2.3, 7, 2.3, 7, 4.4, 5, 4.4], .2); sFlat(g, '#e8f1fb', .4); sEll(g, 6, 7.6, 4, 3.7); sFlat(g, '#e8f1fb', .5); g.save(); sEll(g, 6, 7.6, 3.4, 3.1); g.clip(); const gr = g.createLinearGradient(0, 5.4, 0, 11); gr.addColorStop(0, shade(liq, 1.25)); gr.addColorStop(1, shade(liq, .8)); g.fillStyle = gr; g.fillRect(2, 5.9, 8, 6); g.restore(); sGloss(g, 4.4, 6.6, .8, 1.3, .5, .75); },
-  fruit(g) { sLine(g, [6, 3.2, 6.6, 1.4], '#7a5230', .6); sBlob(g, [6.6, 1.8, 8.6, .6, 9.8, 2, 8, 3.2]); sTone(g, '#5fc46a', .6, 3.2, .4); sEll(g, 6, 7, 4.2, 4); sTone(g, '#ffd23f', 3, 11); sEll(g, 7.6, 8.4, 1.6, 1.5); g.fillStyle = rgba('#f08a3c', .5); g.fill(); sGloss(g, 4.4, 5.6, 1.1, .8, -.5, .7); },
-  scroll(g) { sPoly(g, [2.4, 2.4, 9.6, 2.4, 9.6, 9.6, 2.4, 9.6], .5); sTone(g, '#f4ead2', 2.4, 9.6); for (const y of [4.6, 6, 7.4]) sLine(g, [3.8, y, 8.2 - (y > 7 ? 1.6 : 0), y], '#a59a80', .35); for (const y of [2, 10]) { sPoly(g, [1.4, y - 1, 10.6, y - 1, 10.6, y + 1, 1.4, y + 1], .9); sTone(g, '#d9c8a0', y - 1, y + 1, .45); } sEll(g, 8.4, 8.6, 1.1, 1.1); sFlat(g, '#e5484d', .3); },
-  ring(g) { g.beginPath(); g.ellipse(6, 7.6, 3.5, 3.1, 0, 0, 6.2832); g.strokeStyle = ink('#f0b541'); g.lineWidth = 2; g.stroke(); g.strokeStyle = '#f0c75a'; g.lineWidth = 1.2; g.stroke(); sPoly(g, [4.4, 3.6, 6, 1.6, 7.6, 3.6, 6, 5.2], .3); sTone(g, '#59d0ff', 1.6, 5.2, .4); sGloss(g, 5.5, 2.9, .5, .4, 0, .8); },
-  amulet(g) { g.beginPath(); g.arc(6, 2.2, 3.9, .25, 2.9); g.strokeStyle = ink('#f0b541'); g.lineWidth = 1.2; g.stroke(); g.strokeStyle = '#f0c75a'; g.lineWidth = .6; g.stroke(); sEll(g, 6, 8, 2.9, 2.9); sTone(g, '#f0c75a', 5.1, 10.9); sEll(g, 6, 8, 1.6, 1.6); sTone(g, '#e5484d', 6.4, 9.6, .35); sGloss(g, 5.4, 7.4, .5, .4, 0, .8); },
-  feather(g) { g.beginPath(); g.moveTo(2, 10.4); g.quadraticCurveTo(2.4, 4.4, 9.8, 1.4); g.quadraticCurveTo(10, 7.2, 3.6, 10); g.closePath(); sTone(g, '#f4ead2', 1.4, 10.4); sLine(g, [1.6, 10.8, 8.6, 2.8], '#a8926a', .4); for (const [x, y] of [[4.4, 7.4], [6, 5.6], [7.4, 4.2]]) sLine(g, [x, y, x + 1.6, y + .6], rgba('#a8926a', .6), .3); },
-  egg(g, c, sp) { g.beginPath(); g.moveTo(6, 1.4); g.bezierCurveTo(9.6, 1.4, 10.4, 7, 9.6, 8.6); g.bezierCurveTo(8.6, 11.2, 3.4, 11.2, 2.4, 8.6); g.bezierCurveTo(1.6, 7, 2.4, 1.4, 6, 1.4); g.closePath(); sTone(g, c, 1.4, 10.8); for (const [x, y, r] of [[4.4, 6.4, .9], [7.4, 4.6, .7], [7, 8.4, .8]]) { sEll(g, x, y, r, r); sFlat(g, sp); } sGloss(g, 4.4, 3.8, .9, 1.2, .4, .6); },
-  coin(g) { sEll(g, 6, 6, 4.4, 4.4); sTone(g, '#f0c75a', 1.6, 10.4); g.beginPath(); g.arc(6, 6, 3, 0, 6.2832); g.strokeStyle = rgba('#b0762a', .7); g.lineWidth = .45; g.stroke(); sLine(g, [6, 4.2, 6, 7.8], '#b0762a', .8); sGloss(g, 4.4, 4.2, 1, .6, -.6, .6); },
-  armor(g, a, b) { sPoly(g, [1.6, 2.6, 4.2, 1.6, 6, 3, 7.8, 1.6, 10.4, 2.6, 9.6, 5.2, 8.8, 5, 9, 10.6, 3, 10.6, 3.2, 5, 2.4, 5.2], .7); sTone(g, a, 1.6, 10.6); sPoly(g, [3.4, 7.4, 8.6, 7.4, 8.6, 8.6, 3.4, 8.6], .2); sFlat(g, b, .3); sLine(g, [6, 3.4, 6, 7.2], rgba(shade(a, .5), .6), .35); sGloss(g, 4.2, 4.4, .8, 1.2, .3, .4); },
-};
-/* 장비 아이콘. 색은 종류(heavy 쇠 · light 가죽 · robe 천)로 나뉜다 */
-const GMAT = { heavy: ['#aeb9c9', '#f0b541'], light: ['#96703f', '#4e9a63'], robe: ['#6a4fb0', '#f0b541'] };
-const GICO = {
-  shield(g) { g.beginPath(); g.moveTo(1.8, 2.2); g.quadraticCurveTo(6, .8, 10.2, 2.2); g.quadraticCurveTo(10.4, 8.6, 6, 11.2); g.quadraticCurveTo(1.6, 8.6, 1.8, 2.2); g.closePath(); sTone(g, '#4b6fae', 1, 11.2); sPoly(g, [5.2, 1.6, 6.8, 1.6, 6.8, 10.4, 6, 11, 5.2, 10.4]); sTone(g, '#f0b541', 1.6, 11, .3); sPoly(g, [2, 4.6, 10, 4.6, 9.9, 6.1, 2.1, 6.1]); sTone(g, '#f0b541', 4.6, 6.1, .3); sGloss(g, 3.6, 3.4, .8, .6, -.4, .5); },
-  buckler(g) { sEll(g, 6, 6, 4.8, 4.8); sTone(g, '#9a6a3c', 1.2, 10.8); g.beginPath(); g.arc(6, 6, 3.9, 0, 6.2832); g.strokeStyle = '#d2d9e4'; g.lineWidth = .8; g.stroke(); sEll(g, 6, 6, 1.7, 1.7); sTone(g, '#dfe7f2', 4.3, 7.7, .4); for (let i = 0; i < 6; i++) { sEll(g, 6 + Math.cos(i * 1.047) * 3.9, 6 + Math.sin(i * 1.047) * 3.9, .4, .4); sFlat(g, '#f0b541', .15); } },
-  kite(g) { g.beginPath(); g.moveTo(2, 2.4); g.quadraticCurveTo(6, -.4, 10, 2.4); g.quadraticCurveTo(9.6, 7, 6, 11.6); g.quadraticCurveTo(2.4, 7, 2, 2.4); g.closePath(); sTone(g, '#c7343f', .8, 11.6); sPoly(g, [6, 2.6, 7.4, 5.4, 6, 8.6, 4.6, 5.4]); sTone(g, '#f4ead2', 2.6, 8.6, .35); sGloss(g, 3.6, 3, .7, .5, -.4, .5); },
-  quiver(g) { for (const [x, c] of [[4, '#e5484d'], [6, '#f4ead2'], [8, '#7ce38b']]) { sLine(g, [x + .6, 4.6, x + 1.2, 1.8], '#a8703a', .5); sPoly(g, [x + .4, 2.8, x + 1.2, .6, x + 2, 2.6, x + 1.2, 2.2]); sFlat(g, c, .25); } sPoly(g, [2.8, 4, 9.6, 4.6, 8.4, 11.2, 3.8, 10.8], .8); sTone(g, '#96703f', 4, 11.2); sPoly(g, [2.9, 4.4, 9.5, 5, 9.3, 6.3, 2.9, 5.7], .2); sTone(g, '#d9a94e', 4.4, 6.3, .3); },
-  tome(g) { sPoly(g, [2, 1.6, 9.6, 1.6, 9.6, 10.8, 2, 10.8], .7); sTone(g, '#4a3f8f', 1.6, 10.8); sPoly(g, [3, 9.4, 9.8, 9.4, 9.8, 10.6, 3, 10.6], .2); sFlat(g, '#f4ead2', .25); sLine(g, [3.2, 1.8, 3.2, 9.2], '#f0b541', .4); softStarPath(g, 6.5, 5.4, 2.3); sFlat(g, '#7ad7ff', .3); sGloss(g, 5, 3, 1, .5, -.4, .4); },
-  scripture(g) { sPoly(g, [2, 1.6, 9.6, 1.6, 9.6, 10.8, 2, 10.8], .7); sTone(g, '#f0ead8', 1.6, 10.8); sPoly(g, [3, 9.4, 9.8, 9.4, 9.8, 10.6, 3, 10.6], .2); sFlat(g, '#fffdf4', .25); sPoly(g, [5.8, 2.8, 7.1, 2.8, 7.1, 8.6, 5.8, 8.6], .15); sTone(g, '#f0b541', 2.8, 8.6, .3); sPoly(g, [4.4, 4.2, 8.5, 4.2, 8.5, 5.4, 4.4, 5.4], .15); sTone(g, '#f0b541', 4.2, 5.4, .3); },
-  h_heavy(g, a, b) { sPoly(g, [5.4, .6, 6.6, .6, 7, 3.4, 5, 3.4], .3); sTone(g, '#e5484d', .6, 3.4, .3); g.beginPath(); g.moveTo(2, 10.4); g.lineTo(2, 6.4); g.arc(6, 6.4, 4, Math.PI, 0); g.lineTo(10, 10.4); g.lineTo(7.6, 10.4); g.lineTo(7, 7.4); g.lineTo(5, 7.4); g.lineTo(4.4, 10.4); g.closePath(); sTone(g, a, 2.4, 10.4); sPoly(g, [2, 5.8, 10, 5.8, 10, 7.2, 2, 7.2], .2); sTone(g, b, 5.8, 7.2, .3); sGloss(g, 4.2, 4.2, .9, .6, -.5, .5); },
-  h_light(g, a, b) { g.beginPath(); g.moveTo(1.8, 10.6); g.quadraticCurveTo(1.4, 2, 6.8, 1.4); g.quadraticCurveTo(10.8, 3, 10.2, 10.6); g.quadraticCurveTo(8.6, 9.4, 8.2, 7); g.quadraticCurveTo(6, 4.6, 3.8, 7); g.quadraticCurveTo(3.4, 9.6, 1.8, 10.6); g.closePath(); sTone(g, b, 1.4, 10.6); sEll(g, 6, 7.8, 2.1, 1.9); sFlat(g, '#241a2c'); sEll(g, 6, 10.4, .8, .7); sTone(g, a, 9.7, 11.1, .3); },
-  h_robe(g, a, b) { g.beginPath(); g.ellipse(6, 7.6, 4.4, 2.3, 0, 0, 6.2832); g.strokeStyle = ink(b); g.lineWidth = 2; g.stroke(); g.strokeStyle = b; g.lineWidth = 1.2; g.stroke(); sPoly(g, [4, 6, 6, 2, 8, 6, 6, 7.6]); sTone(g, b, 2, 7.6, .35); sEll(g, 6, 5.6, 1.2, 1.4); sTone(g, a, 4.2, 7, .3); sGloss(g, 5.6, 5, .4, .4, 0, .8); },
-  g_x(g, a, b) { sPoly(g, [3.2, 6.4, 8.6, 6.4, 9.4, 11, 2.4, 11], .5); sTone(g, a, 6.4, 11); sPoly(g, [3, 7, 8.8, 7, 9, 8.2, 2.8, 8.2], .2); sTone(g, b, 7, 8.2, .3); for (const [x, y] of [[3.6, 2.2], [5, 1.4], [6.4, 1.6], [7.8, 2.6]]) { sPoly(g, [x - .8, y, x + .7, y, x + .7, 6.8, x - .8, 6.8], .6); sTone(g, a, y, 6.8, .35); } sPoly(g, [1.4, 4.4, 2.8, 4, 3.8, 6.8, 2.8, 7.4], .5); sTone(g, a, 4, 7.4, .35); },
-  b_x(g, a, b) { g.beginPath(); g.moveTo(3.4, 1.4); g.lineTo(7.4, 1.4); g.lineTo(7.4, 6.6); g.quadraticCurveTo(10.8, 7.2, 10.8, 10.4); g.lineTo(3.2, 10.4); g.closePath(); sTone(g, a, 1.4, 10.4); sPoly(g, [3, 1.2, 7.8, 1.2, 7.8, 2.8, 3, 2.8], .3); sTone(g, b, 1.2, 2.8, .3); sPoly(g, [3, 10, 11, 10, 11, 11.2, 3, 11.2], .3); sTone(g, '#4a3428', 10, 11.2, .3); sGloss(g, 4.6, 4.6, .5, 1.1, 0, .4); },
-  brace(g, c) { g.beginPath(); g.ellipse(6, 6.4, 4.3, 3.4, 0, 0, 6.2832); g.strokeStyle = ink('#f0b541'); g.lineWidth = 2.9; g.stroke(); g.strokeStyle = '#f0c75a'; g.lineWidth = 2; g.stroke(); g.strokeStyle = rgba('#ffffff', .45); g.lineWidth = .5; g.stroke(); sEll(g, 6, 9.7, 1.7, 1.6); sTone(g, c, 8.1, 11.3, .4); sGloss(g, 5.5, 9.2, .5, .4, 0, .8); }
-};
-const BRACE_COL = { str: '#e5484d', dex: '#5fc46a', int: '#4c8dff', vit: '#ffb347' };
-const ICON_KEYS = ['potR', 'potR2', 'potR3', 'potB', 'potB2', 'fruit', 'scroll', 'ring', 'amulet', 'feather', 'egg_ember', 'egg_dew', 'egg_pebble', 'coin', 'w_sword', 'w_spear', 'w_bow', 'w_staff', 'w_mace', 'w_lance', 'a_heavy', 'a_light', 'a_robe', 'o_shield', 'o_buckler', 'o_kite', 'o_quiver', 'o_tome', 'o_scripture', 'brace_str', 'brace_dex', 'brace_int', 'brace_vit'].concat(['h', 'g', 'b'].flatMap(s => ['heavy', 'light', 'robe'].map(m => s + '_' + m)));
-function softIcon(k) {
-  const mk = fn => sprS(0, 0, 12, 12, fn);
-  const pots = { potR: ['#e5484d', '#8a5a2f'], potR2: ['#c7343f', '#f0b541'], potR3: ['#ff7a9a', '#f0b541'], potB: ['#4c8dff', '#8a5a2f'], potB2: ['#3f5fc0', '#f0b541'] };
-  if (pots[k]) return mk(g => SICO.pot(g, pots[k][0], pots[k][1]));
-  const eggs = { egg_ember: ['#ffb38a', '#e5484d'], egg_dew: ['#a8d8ff', '#4c8dff'], egg_pebble: ['#d2cde0', '#77718a'] };
-  if (eggs[k]) return mk(g => SICO.egg(g, eggs[k][0], eggs[k][1]));
-  const [s, m] = k.split('_');
-  if (s === 'o' && GICO[m]) return mk(g => GICO[m](g)); if (s === 'brace') return mk(g => GICO.brace(g, BRACE_COL[m]));
-  if (GMAT[m]) { const f = s === 'a' ? SICO.armor : GICO[k] || GICO[s + '_x']; if (f) return mk(g => f(g, GMAT[m][0], GMAT[m][1])); }
-  if (k.slice(0, 2) === 'w_') return mk(g => sIcoWeapon(g, k.slice(2)));
-  return SICO[k] ? mk(g => SICO[k](g)) : undefined;
-}
 const OBJ_KEYS = Object.keys(SOBJ).concat(['brazier', 'portal', 'portalR', 'cwall', 'kwall', 'cwallT', 'kwallT', 'house_shop', 'house_smith', 'house_inn', 'house_trainer', 'house_chief']);
 function softObj(k) {
   const pic = picObj(k); if (pic) return pic;
@@ -2692,7 +2642,7 @@ function softObj(k) {
 }
 function buildSoftSprites() {
   const lazy = make => new Proxy({}, { get(t, k) { if (typeof k !== 'string') return undefined; if (!(k in t)) t[k] = make(k); return t[k]; } });
-  return { soft: 1, mon: lazy(softMon), pet: lazy(softPet), npc: lazy(softNpc), icon: lazy(softIcon), obj: lazy(softObj) };
+  return { soft: 1, mon: lazy(softMon), pet: lazy(softPet), npc: lazy(softNpc), obj: lazy(softObj) };
 }
 
 /* ---------- 바닥: 타일 경계가 드러나지 않게 넓은 붓질로 겹쳐 칠한다 ---------- */
@@ -6227,7 +6177,10 @@ function iconEl(spr, scale) {
   c.className = 'ico'; c.style.width = spr.w * k + 'px'; c.style.height = spr.h * k + 'px'; return c;
 }
 function unitPic(sp, px) { const f = sp.get('idle', 0), H = sp.top || sp.h, k = px / H, el = iconEl(f, 2); el.style.width = f.w * k + 'px'; el.style.height = f.h * k + 'px'; el.style.margin = (H - f.ay) * k + 'px 0 ' + (f.ay - f.h) * k + 'px'; return el; }      // 여백이 아니라 인물 키(투구 꼭대기까지)를 px에 맞춘다
-function gearIcon(g) { return iconEl(G.spr.icon[g.icon] || G.spr.icon.ring, 2); }
+const USE_ICON = ['potR', 'potR2', 'potR3', 'potB', 'potB2', 'fruit', 'scroll', 'egg_ember', 'egg_dew', 'egg_pebble'], ONE_ICON = Object.keys(ACC);      // art/gear/use.webp, one.webp 의 차례 (tools/gear-icons.py)
+function artIcon(file, k, n, cls) { return h('span', { class: 'gi ' + (cls || ''), style: 'background-image:url(art/gear/' + file + '.webp);background-size:' + n * 100 + '% 100%;background-position:' + k / (n - 1) * 100 + '% 0' }); }
+function gearIcon(g, it) { const one = ONE_ICON.indexOf(g.id), c = 'b' + (it ? it.q | 0 : 0); return one >= 0 ? artIcon('one', one, ONE_ICON.length, c) : artIcon(g.id.replace(/_\d+$/, ''), g.tier, NT, c); }
+const useIcon = k => artIcon('use', USE_ICON.indexOf(k), USE_ICON.length);
 function gearLabel(it) { return h('span', { class: 'q' + (it.q | 0) }, gearName(it)); }      // 희귀도 색 이름
 function gearDesc(it) { const o = gearOps(it); return h('span', null, gearStat(it), o ? h('span', { class: 'q1' }, h('br'), o) : null); }
 function powTag(d) { return h('span', { class: d > 0 ? 'good' : (d < 0 ? 'bad' : 'muted') }, '전투력 ' + (d > 0 ? '▲ ' + d : (d < 0 ? '▼ ' + -d : '그대로'))); }
@@ -6260,7 +6213,7 @@ function hudInit() {
   $('quest').onclick = () => openMenu('quest'); for (const k of ['mini', 'zone']) $(k).onclick = () => { if (W.map && !B.on) openMap(); };
   hudIcons();
 }
-function hudIcons() { for (const [id, k] of [['btn-hp', 'potR'], ['btn-mp', 'potB']]) { const b = $(id), old = b.querySelector('canvas'); if (old) old.remove(); b.prepend(iconEl(G.spr.icon[k], 3)); } }
+function hudIcons() { for (const [id, k] of [['btn-hp', 'potR'], ['btn-mp', 'potB']]) { const b = $(id), old = b.querySelector('.gi'); if (old) old.remove(); b.prepend(useIcon(k)); } }
 function setLeader(i) {      // 필드에서 앞장설 지휘관을 바꾼다
   const s = G.s, old = W.ctrl, c = s.cmd[i];
   if (B.on || !old || old.ci === i || old.mv) return false;
@@ -6492,7 +6445,7 @@ function tabCmd(M) {
     c.lv >= MAXLV ? null : h('div', { class: 'small muted' }, fmt(c.exp) + ' / ' + fmt(expNeed(c.lv)) + ' · 다음 레벨까지 ' + fmt(expNeed(c.lv) - c.exp)),
     h('div', { class: 'small', style: 'margin-top:4px' }, cl.tip, h('br'), c.tier < NT ? '레벨 ' + TIER_LV[c.tier] + '에 성장 ▶ ' + cl.tiers[c.tier] : '더 오를 곳이 없는 경지'))));
   if (i > 0) frag.append(h('div', { class: 'm-foot', style: 'justify-content:flex-start;margin-top:4px' }, h('button', { class: 'btn sm', id: 'btn-sex', onclick: () => sexWin(c, () => M.refresh()) }, '모습 바꾸기 · 지금 ' + (c.sex === 'f' ? '여자' : '남자'))));
-  const cell = sl => { const it = c.eq[sl]; return h('button', { class: 'eq' + (it ? ' b' + (it.q | 0) : ''), 'aria-label': slotName(c.cls, sl) + ' ' + (it ? gearName(it) : '비어 있음'), onclick: () => equipPicker(i, sl, M) }, h('i', null, it ? gearIcon(gearInfo(it.id)) : h('span', { class: 'muted' }, '+')), h('span', null, h('small', null, slotName(c.cls, sl)), it ? gearLabel(it) : h('span', { class: 'muted' }, '비어 있음'))); };
+  const cell = sl => { const it = c.eq[sl]; return h('button', { class: 'eq' + (it ? ' b' + (it.q | 0) : ''), 'aria-label': slotName(c.cls, sl) + ' ' + (it ? gearName(it) : '비어 있음'), onclick: () => equipPicker(i, sl, M) }, h('i', null, it ? gearIcon(gearInfo(it.id), it) : h('span', { class: 'muted' }, '+')), h('span', null, h('small', null, slotName(c.cls, sl)), it ? gearLabel(it) : h('span', { class: 'muted' }, '비어 있음'))); };
   frag.append(h('h3', null, '장비 · 전투력 ' + fmt(cmdPower(c))), h('div', { class: 'doll' }, h('div', null, ['h', 'w', 'g', 'l'].map(cell)), h('div', null, ['a', 'o', 'b', 'r'].map(cell))));
   frag.append(h('div', { class: 'm-foot', style: 'justify-content:flex-start;margin-top:8px' }, h('button', { class: 'btn sm', disabled: !s.gear.length, onclick: () => { const n = wearBest(c); uiLog(n ? c.name + ': 더 좋은 장비 ' + n + '개로 갈아입었습니다.' : '가방에 더 좋은 장비가 없습니다.', n ? 'good' : 'tip'); afterCmdChange(M); } }, '가방에서 가장 좋은 것으로')));
   frag.append(h('h3', null, '능력치'), h('div', { class: 'stats' }, [['HP', hp + ' / ' + st.maxHp], ['MP', mp + ' / ' + st.maxMp], ['공격', Math.round(st.atk)], ['마법 공격', Math.round(st.matk)], ['방어', Math.round(st.def)], ['마법 방어', Math.round(st.mdef)], ['치명타', Math.round(st.crit * 100) + '%'], ['턴당 틱', st.maxTick], ['이동', '한 칸에 틱 ' + cl.mv]]
@@ -6578,11 +6531,11 @@ function equipPicker(ci, slot, M) {
   openModal({
     live: 1, title: nm + ' 바꾸기', cls: 'small', body: () => {
       const frag = h('div', null), cur = c.eq[slot], p0 = cmdPower(c);
-      frag.append(cur ? rowEl(gearIcon(gearInfo(cur.id)), h('span', null, h('span', { class: 'muted small' }, '지금 '), gearLabel(cur)), gearDesc(cur), slot === 'w' ? null : h('button', { class: 'btn sm', onclick: () => { s.gear.push(cur); c.eq[slot] = null; done(); } }, '벗기')) : h('p', { class: 'small muted' }, c.name + '의 ' + nm + ' 칸이 비어 있습니다.'));
+      frag.append(cur ? rowEl(gearIcon(gearInfo(cur.id), cur), h('span', null, h('span', { class: 'muted small' }, '지금 '), gearLabel(cur)), gearDesc(cur), slot === 'w' ? null : h('button', { class: 'btn sm', onclick: () => { s.gear.push(cur); c.eq[slot] = null; done(); } }, '벗기')) : h('p', { class: 'small muted' }, c.name + '의 ' + nm + ' 칸이 비어 있습니다.'));
       const all = s.gear.map((it, idx) => ({ it, idx, g: gearInfo(it.id) })).filter(o => o.g && fits(slot, o.g)), list = all.filter(o => !o.g.cls || o.g.cls.includes(c.cls)).map(o => Object.assign(o, { d: powerWith(c, slot, o.it) - p0 })).sort((a, b) => b.d - a.d);
       frag.append(h('h3', null, '가방에 있는 ' + nm + ' ' + list.length + '개'));
       if (!list.length) frag.append(h('p', { class: 'small' }, '바꿔 낄 것이 없습니다. 마을 대장장이에게서 사거나 몬스터에게서 얻을 수 있습니다.'));
-      list.forEach(o => { const ok = canEquip(c, o.g); frag.append(rowEl(gearIcon(o.g), gearLabel(o.it), h('span', null, gearDesc(o.it), h('br'), ok ? powTag(o.d) : h('span', { class: 'bad' }, 'Lv.' + o.g.lv + '부터')), h('button', { class: 'btn sm gold', disabled: !ok, onclick: () => { const k = s.gear.indexOf(o.it); if (k >= 0) putOn(c, slot, k); done(); } }, '장착'))); });
+      list.forEach(o => { const ok = canEquip(c, o.g); frag.append(rowEl(gearIcon(o.g, o.it), gearLabel(o.it), h('span', null, gearDesc(o.it), h('br'), ok ? powTag(o.d) : h('span', { class: 'bad' }, 'Lv.' + o.g.lv + '부터')), h('button', { class: 'btn sm gold', disabled: !ok, onclick: () => { const k = s.gear.indexOf(o.it); if (k >= 0) putOn(c, slot, k); done(); } }, '장착'))); });
       if (all.length > list.length) frag.append(h('p', { class: 'small muted' }, josa(CLASSES[c.cls].name, '이', '가') + ' 쓸 수 없는 ' + (all.length - list.length) + '개는 가렸습니다.'));
       return frag;
     }
@@ -6596,12 +6549,12 @@ function tabBag(M) {
   let any = false;
   for (const id of ITEM_ORDER) {
     const n = s.inv[id] || 0; if (!n) continue; any = true; const it = ITEMS[id];
-    frag.append(rowEl(iconEl(G.spr.icon[it.icon], 2), it.name + ' ×' + n, it.desc, h('button', { class: 'btn sm', disabled: B.on && W.auto, onclick: () => { if (id === 'scroll') { closeModal(); useItem(id); } else { useItem(id); W.units.forEach(syncCmd); M.refresh(); } } }, B.on && W.auto ? '전투 뒤에' : '사용')));
+    frag.append(rowEl(useIcon(it.icon), it.name + ' ×' + n, it.desc, h('button', { class: 'btn sm', disabled: B.on && W.auto, onclick: () => { if (id === 'scroll') { closeModal(); useItem(id); } else { useItem(id); W.units.forEach(syncCmd); M.refresh(); } } }, B.on && W.auto ? '전투 뒤에' : '사용')));
   }
   if (!any) frag.append(h('p', { class: 'muted' }, '소모품이 없습니다.'));
   frag.append(h('h3', null, '남는 장비 ' + s.gear.length + '/' + BAG));
   if (!s.gear.length) frag.append(h('p', { class: 'muted' }, '남는 장비가 없습니다. 장착은 지휘관 탭, 판매는 마을 상점에서 합니다.'));
-  bagSorted().forEach(it => { const g = gearInfo(it.id); frag.append(rowEl(gearIcon(g), gearLabel(it), h('span', null, gearDesc(it), h('br'), gearWho(g) + ' · Lv.' + g.lv), h('span', { class: 'ds' }, fmt(sellPrice(it)) + 'G'))); });
+  bagSorted().forEach(it => { const g = gearInfo(it.id); frag.append(rowEl(gearIcon(g, it), gearLabel(it), h('span', null, gearDesc(it), h('br'), gearWho(g) + ' · Lv.' + g.lv), h('span', { class: 'ds' }, fmt(sellPrice(it)) + 'G'))); });
   return frag;
 }
 function petEffect(p) {
@@ -6621,11 +6574,11 @@ function tabPet(M) {
   if (!s.pets.length) frag.append(h('p', { class: 'muted' }, '아직 펫이 없습니다. 알을 품어 부화시켜 보세요.'));
   s.pets.forEach((p, i) => frag.append(card(p, i === s.petActive)));
   frag.append(h('h3', null, '알 품기'));
-  if (s.egg) frag.append(rowEl(iconEl(G.spr.icon['egg_' + s.egg.kind], 2), PETS[s.egg.kind].egg + ' 품는 중 ' + s.egg.warm + '/' + EGG_NEED, '몬스터를 처치할 때마다 따뜻해집니다', h('div', { class: 'mbar', style: 'width:64px' }, h('i', { style: 'width:' + Math.floor(s.egg.warm / EGG_NEED * 100) + '%;background:var(--coral)' }))));
+  if (s.egg) frag.append(rowEl(useIcon('egg_' + s.egg.kind), PETS[s.egg.kind].egg + ' 품는 중 ' + s.egg.warm + '/' + EGG_NEED, '몬스터를 처치할 때마다 따뜻해집니다', h('div', { class: 'mbar', style: 'width:64px' }, h('i', { style: 'width:' + Math.floor(s.egg.warm / EGG_NEED * 100) + '%;background:var(--coral)' }))));
   let anyEgg = false;
   PET_ORDER.forEach(k => {
     const n = s.eggs[k] || 0; if (!n) return; anyEgg = true;
-    frag.append(rowEl(iconEl(G.spr.icon['egg_' + k], 2), PETS[k].egg + ' ×' + n, PETS[k].names[0] + ' · ' + PETS[k].desc,
+    frag.append(rowEl(useIcon('egg_' + k), PETS[k].egg + ' ×' + n, PETS[k].names[0] + ' · ' + PETS[k].desc,
       h('button', { class: 'btn sm gold', disabled: !!s.egg, onclick: () => { if (s.egg) return; s.eggs[k]--; s.egg = { kind: k, warm: 0 }; G.dirty = true; hudDirty(); M.refresh(); sfx('ui'); uiLog(PETS[k].egg + '을 품었습니다. 사냥하면 부화합니다.', 'tip'); } }, '품기')));
   });
   if (!s.egg && !anyEgg) frag.append(h('p', { class: 'muted' }, '알이 없습니다. 퀘스트 보상이나 강적에게서 얻고, 마을의 펫지기 솜이에게서 살 수 있습니다.'));
@@ -6736,7 +6689,7 @@ function shopBuy(M, list) {
   const s = G.s, frag = h('div', null, goldLine());
   for (const id of list) {
     const it = ITEMS[id];
-    frag.append(rowEl(iconEl(G.spr.icon[it.icon], 2), [it.name + ' ', h('span', { class: 'muted small' }, '보유 ' + (s.inv[id] || 0))], it.desc + ' · ' + it.price + 'G',
+    frag.append(rowEl(useIcon(it.icon), [it.name + ' ', h('span', { class: 'muted small' }, '보유 ' + (s.inv[id] || 0))], it.desc + ' · ' + it.price + 'G',
       [1, 10].map(n => h('button', { class: 'btn sm', disabled: s.gold < it.price * n, onclick: () => { if (buyItem(id, n)) M.refresh(); } }, n + '개'))));
   }
   return frag;
@@ -6745,7 +6698,7 @@ function shopSell(M) {
   const s = G.s, frag = h('div', null, goldLine()), sell = L => { L.forEach(it => { s.gold += sellPrice(it); s.gear.splice(s.gear.indexOf(it), 1); }); G.dirty = true; hudDirty(); sfx('coin'); M.refresh(); };
   if (!s.gear.length) frag.append(h('p', { class: 'muted' }, '팔 장비가 없습니다.'));
   else frag.append(h('div', { class: 'm-foot', style: 'justify-content:flex-start;margin:0 0 6px' }, [0, 1].map(q => { const L = s.gear.filter(it => (it.q | 0) <= q && !it.plus); return h('button', { class: 'btn sm', disabled: !L.length, onclick: () => uiConfirm('한꺼번에 팔기', RARITY[q] + (q ? ' 등급까지' : ' 등급') + ' 장비 ' + L.length + '개를 ' + fmt(L.reduce((a, it) => a + sellPrice(it), 0)) + 'G에 팝니다. 강화한 것과 낀 것은 팔지 않습니다.', '판다', () => sell(L)) }, RARITY[q] + (q ? '까지' : '') + ' 모두 팔기 ' + L.length); })));
-  bagSorted().forEach(it => { const g = gearInfo(it.id); frag.append(rowEl(gearIcon(g), gearLabel(it), h('span', null, gearDesc(it), h('br'), gearWho(g) + ' · Lv.' + g.lv), h('button', { class: 'btn sm', onclick: () => sell([it]) }, fmt(sellPrice(it)) + 'G 판매'))); });
+  bagSorted().forEach(it => { const g = gearInfo(it.id); frag.append(rowEl(gearIcon(g, it), gearLabel(it), h('span', null, gearDesc(it), h('br'), gearWho(g) + ' · Lv.' + g.lv), h('button', { class: 'btn sm', onclick: () => sell([it]) }, fmt(sellPrice(it)) + 'G 판매'))); });
   return frag;
 }
 function npcGem(id) {
@@ -6767,7 +6720,7 @@ function smithPlus(M) {
   const items = SLOTS.filter(sl => c.eq[sl] && gearInfo(c.eq[sl].id).type !== 'one').map(sl => ({ it: c.eq[sl], who: slotName(c.cls, sl) }));
   items.forEach(o => {
     const it = o.it, g = gearInfo(it.id), p = it.plus || 0, max = p >= MAX_PLUS, cost = max ? 0 : plusCost(it);
-    frag.append(rowEl(gearIcon(g), [gearLabel(it), ' ', h('span', { class: 'muted small' }, o.who)], max ? '더 강화할 수 없습니다' : gearStat(it) + ' · 성공률 ' + Math.round(PLUS_RATE[p] * 100) + '%',
+    frag.append(rowEl(gearIcon(g, it), [gearLabel(it), ' ', h('span', { class: 'muted small' }, o.who)], max ? '더 강화할 수 없습니다' : gearStat(it) + ' · 성공률 ' + Math.round(PLUS_RATE[p] * 100) + '%',
       h('button', { class: 'btn sm', disabled: max || s.gold < cost, onclick: () => {
         if (max || s.gold < cost) return; s.gold -= cost;
         if (Math.random() < PLUS_RATE[p]) { it.plus = p + 1; sfx('level'); uiLog(gearName(it) + ' 강화 성공!', 'good'); } else { sfx('deny'); uiLog('강화 실패… 장비는 무사합니다.', 'bad'); }
@@ -6974,7 +6927,7 @@ function npcPet() {
       const s = G.s, frag = h('div', null, goldLine(), h('p', { class: 'small muted' }, '알을 품은 채 몬스터를 ' + EGG_NEED + '마리 처치하면 부화합니다. 펫은 6레벨과 12레벨에 진화합니다.'));
       PET_ORDER.forEach(k => {
         const p = PETS[k];
-        frag.append(rowEl(iconEl(G.spr.icon['egg_' + k], 2), [p.egg + ' ▶ ' + p.names[0] + ' ', h('span', { class: 'muted small' }, '보유 ' + (s.eggs[k] || 0))], p.desc + ' · ' + fmt(p.price) + 'G',
+        frag.append(rowEl(useIcon('egg_' + k), [p.egg + ' ▶ ' + p.names[0] + ' ', h('span', { class: 'muted small' }, '보유 ' + (s.eggs[k] || 0))], p.desc + ' · ' + fmt(p.price) + 'G',
           h('button', { class: 'btn sm', disabled: s.gold < p.price, onclick: () => { if (s.gold < p.price) return; s.gold -= p.price; s.eggs[k] = (s.eggs[k] || 0) + 1; G.dirty = true; hudDirty(); sfx('coin'); M.refresh(); } }, '구매')));
       });
       return frag;

@@ -16,10 +16,10 @@ const T_ATK = TIER_LV.map(l => Math.round(5 + l * 2.2)), T_DEF = TIER_LV.map(l =
 const T_PW = [60, 400, 1500, 3000, 5200, 8000, 12000, 17000, 23000, 30000, 38000, 48000], P_SLOT = { w: 1, o: .6, h: .5, a: .8, g: .35, b: .35, c: .5 };
 function gearTierFor(lv) { let t = 0; while (t < NT - 1 && lv + 3 >= TIER_LV[t + 1]) t++; return t; }
 const ACC = {      // 등급 없이 하나뿐인 팔 장신구
-  c_str: { name: '힘의 완장', s: { str: 8 }, price: 900, icon: 'brace_str' }, c_dex: { name: '민첩의 완장', s: { dex: 8 }, price: 900, icon: 'brace_dex' },
-  c_int: { name: '지혜의 완장', s: { int: 8 }, price: 900, icon: 'brace_int' }, c_vit: { name: '생명의 완장', s: { vit: 10 }, price: 900, icon: 'brace_vit' },
-  c_crit: { name: '매의 깃털', s: { crit: .06 }, price: 2500, icon: 'feather' }, c_tick: { name: '태엽 팔찌', s: { tick: 8 }, price: 3500, icon: 'amulet' },
-  c_dawn: { name: '여명의 문장', s: { str: 12, dex: 12, int: 12, vit: 12, tick: 6 }, price: 30000, icon: 'amulet' }
+  c_str: { name: '힘의 완장', s: { str: 8 }, price: 900 }, c_dex: { name: '민첩의 완장', s: { dex: 8 }, price: 900 },
+  c_int: { name: '지혜의 완장', s: { int: 8 }, price: 900 }, c_vit: { name: '생명의 완장', s: { vit: 10 }, price: 900 },
+  c_crit: { name: '매의 깃털', s: { crit: .06 }, price: 2500 }, c_tick: { name: '태엽 팔찌', s: { tick: 8 }, price: 3500 },
+  c_dawn: { name: '여명의 문장', s: { str: 12, dex: 12, int: 12, vit: 12, tick: 6 }, price: 30000 }
 };
 const MAX_PLUS = 7;
 const PLUS_RATE = [1, 0.95, 0.9, 0.8, 0.7, 0.6, 0.5];
@@ -41,8 +41,8 @@ function gearInfo(id) {
   let g = null; const [sl, ty, n] = String(id).split('_'), t = +n;
   if (Object.hasOwn(ACC, id)) g = Object.assign({ id, slot: 'c', type: 'one', tier: 2, lv: 1, noun: ACC[id].name }, ACC[id]);
   else if (n !== undefined && t >= 0 && t < NT && Number.isInteger(t)) {
-    const A = T_ATK[t], D = T_DEF[t], base = noun => ({ id, slot: sl, type: ty, tier: t, noun, name: (sl !== 'w' && !/heavy|shield|buckler|kite/.test(ty) && sl !== 'c' ? GEAR_PRE2 : GEAR_PRE)[t] + ' ' + noun, lv: TIER_LV[t], price: Math.round(T_PW[t] * P_SLOT[sl] / 10) * 10, icon: sl + '_' + ty });
-    if (sl === 'c' && Object.hasOwn(BRACE, ty)) g = Object.assign(base(BRACE[ty] + '의 팔찌'), { s: { [ty]: 3 + Math.round(t * 1.4) }, icon: 'brace_' + ty });
+    const A = T_ATK[t], D = T_DEF[t], base = noun => ({ id, slot: sl, type: ty, tier: t, noun, name: (sl !== 'w' && !/heavy|shield|buckler|kite/.test(ty) && sl !== 'c' ? GEAR_PRE2 : GEAR_PRE)[t] + ' ' + noun, lv: TIER_LV[t], price: Math.round(T_PW[t] * P_SLOT[sl] / 10) * 10 });
+    if (sl === 'c' && Object.hasOwn(BRACE, ty)) g = Object.assign(base(BRACE[ty] + '의 팔찌'), { s: { [ty]: 3 + Math.round(t * 1.4) } });
     else if (Object.hasOwn(NOUN, sl) && Object.hasOwn(NOUN[sl], ty)) {
       g = base(NOUN[sl][ty]); const mg = isMagic(ty), dm = { heavy: [1.25, .5], light: [1, .8], robe: [.7, 1.3] }[ty], df = k => ({ def: D * k * dm[0], mdef: D * k * dm[1] });
       g.cls = CLASS_ORDER.filter(k => CLASSES[k][{ w: 'wtype', o: 'otype' }[sl] || 'atype'] === ty);

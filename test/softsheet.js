@@ -1,4 +1,4 @@
-// 일러스트풍 스프라이트를 한 장에 늘어놓고 눈으로 본다: node test/softsheet.js <세트> (mon|cmd|obj|icon)
+// 일러스트풍 스프라이트를 한 장에 늘어놓고 눈으로 본다: node test/softsheet.js <세트> (mon|cmd|obj)
 const { open } = require('./lib');
 const which = process.argv[2] || 'mon';
 (async () => {
@@ -23,7 +23,6 @@ const which = process.argv[2] || 'mon';
       if (which === 'mon2') { for (const id of ['bee', 'bat', 'moth', 'wisp', 'wolf', 'gobS', 'skelR']) { const sp = softMon(id); sp.fr.forEach((f, i) => put(f, id + i)); } for (const k of ['ember', 'dew', 'pebble']) softPet(k).forEach((s, i) => put(s, k + (i + 1))); for (const id of Object.keys(SNPC)) put(softNpc(id).fr[0], id); for (const id of ['kingblob', 'garg', 'wolfking', 'cgolem', 'gtoad', 'marshlord', 'gobchief', 'wraith', 'darklord']) { const f = softMon(id).fr[0]; put({ c: f.c, w: f.w * .62, h: f.h * .62, ax: f.ax * .62, ay: f.ay * .62 }, id); } }
       if (which === 'cmd') { for (const cls of ['inf', 'pike', 'cav', 'arc', 'mage', 'priest']) for (let tier = 1; tier <= 5; tier++) put(softCmd(cls, tier).fr[0], cls + tier); }
       if (which === 'obj') { const O = buildSoftSprites().obj; for (const k of OBJ_KEYS) { let sp = O[k]; if (sp && sp.length) sp = sp[0]; const big = sp && sp.w > 40; put(big ? { c: sp.c, w: sp.w * .6, h: sp.h * .6, ax: sp.ax * .6, ay: sp.ay * .6 } : sp, k); } }
-      if (which === 'icon') { const I = buildSoftSprites().icon; for (const k of ICON_KEYS) { const sp = I[k]; put(sp ? { c: sp.c, w: sp.w * 1.6, h: sp.h * 1.6, ax: 0, ay: sp.h * 1.6 } : null, k); } }
     } catch (e) { out.push('ERR ' + e.message + ' ' + (e.stack || '').split('\n')[1]); }
     return out;
   }, which);
