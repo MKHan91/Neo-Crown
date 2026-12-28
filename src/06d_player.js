@@ -191,7 +191,7 @@ function titleOff() { STY.tt = 0; $('st-title').hidden = true; $('story').classL
 function storyPlay(sc, done, replay) {
   STY.cut = performance.now();
   if (STY.on) { storyHide(); G.paused = Math.max(0, G.paused - 1); } Object.assign(STY, { on: true, sc, i: -1, uni: false, era: sc.era || 1, txt: '', n: 0, t: 0, wait: 0, sub: false, bg: '', done: done || null, replay: !!replay, last: performance.now() }); FILM.hit = -1; ACT.t = 0; ACT.who = {}; ACT.L.length = ACT.q.length = 0;
-  G.paused++; W.intent = null; IN.down = false; const el = $('story'); el.hidden = false; el.classList.add('map'); el.classList.remove('film'); $('hud').style.visibility = 'hidden'; $('turnb').hidden = true; $('st-l').hidden = $('st-r').hidden = $('st-card').hidden = $('film').hidden = $('film-sub').hidden = true; autoBtn();
+  G.paused++; W.intent = null; IN.down = false; const el = $('story'); el.hidden = false; el.classList.add('map'); el.classList.remove('film'); for (const x of $('st-bg').children) x.classList.remove('on'); $('hud').style.visibility = 'hidden'; $('turnb').hidden = true; $('st-l').hidden = $('st-r').hidden = $('st-card').hidden = $('film').hidden = $('film-sub').hidden = true; autoBtn();
   storyNext(); if (STY.on) { titleShow(storyText(sc.title), false, STY.sub && STY.name); cancelAnimationFrame(STY.raf); STY.raf = requestAnimationFrame(storyTick); }
 }
 function storyAhead() {      // 앞으로 나올 그림을 미리 받는다

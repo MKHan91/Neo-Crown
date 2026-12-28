@@ -119,5 +119,9 @@ const { open } = require('./lib');
       const broke = await wait(() => !!FILM.cur.v.error, 5), still = [live(), FILM.cur.im.naturalWidth > 0]; filmPlay(FILM.cur); const again = await wait(live, 6); storyHide(); G.paused = 0; return [broke, ...still, again]; }, k);
     await page.unroute(re, cut); if (r.join() !== 'true,false,true,true') throw new Error(JSON.stringify([r, n])); return r;
   });
+  await step('a scene never opens over the backdrop of the one before', async () => {
+    const r = await page.evaluate(() => { while (UI.stack.length) closeModal(); storyPlay({ id: 'x', title: '시험 · 하나', lines: ['@temple', 'girl.calm|하나.'] }, null, true); titleOff(); const a = $('st-bg').querySelectorAll('.on').length; storyPlay({ id: 'y', title: '시험 · 둘', lines: ['+9'] }, null, true); const b = $('st-bg').querySelectorAll('.on').length; storyHide(); G.paused = 0; return [ART_META.b_temple ? a : 1, b]; });
+    if (r.join() !== '1,0') throw new Error(JSON.stringify(r)); return r;
+  });
   await T.done();
 })();
