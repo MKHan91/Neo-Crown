@@ -101,5 +101,23 @@ const { open } = require('./lib');
     await start(); await sleep(1000); for (let i = 0; i < 24; i++) { await page.keyboard.down('Escape'); await sleep(40); } await page.keyboard.up('Escape'); const held = await now(); if (await page.evaluate(() => STY.on)) await page.evaluate(() => { storyHide(); G.paused = 0; });
     if (tap !== 'arrive,0,true' || later !== 'blank,0,true' || held !== 'arrive,0,true') throw new Error(JSON.stringify([tap, later, held])); return [tap, later, held];
   });
+  await step('a picture that failed to arrive is asked for again', async () => {
+    const n = {}, cut = r => { const f = r.request().url().split('/').pop(); n[f] = (n[f] | 0) + 1; if (n[f] < 2) r.abort(); else r.continue(); }; await page.route(/webp\?again/, cut);      // 처음 한 번은 끊는다
+    const r = await page.evaluate(async () => {
+      if (!TALK_ART.girl || !ART_META.b_mural) return 'no pictures in this build'; const id = 'mural.webp?again'; ART_META['b_' + id] = [1]; storyPlay({ id: 'x', title: '시험 · 그림', lines: ['@' + id, '+30'] }, null, true); titleOff(); const im = picGet('art/talk/girl-calm.webp?again'), bg = [...$('st-bg').children].find(x => x.classList.contains('on')); await new Promise(ok => setTimeout(ok, 2400));
+      const o = [im.ok === true, bg.naturalWidth > 0]; storyHide(); G.paused = 0; delete ART_META['b_' + id]; return o;
+    }); await page.unroute(/webp\?again/, cut); if (Array.isArray(r) && (r.join() !== 'true,true' || Object.values(n).join() !== '2,2')) throw new Error(JSON.stringify([r, n])); return r;
+  });
+  await step('a small figure that failed to arrive is fetched again, and an open menu shows it', async () => {
+    let n = 0; const re = /art\/pike10\.webp/, cut = r => ++n < 2 ? r.abort() : r.continue(); await page.route(re, cut);
+    const r = await page.evaluate(async () => { if (!ART_META.pike10) return 'no pictures in this build'; delete ART.pike10; dbgParty(86, ['inf', 'pike']); UI.sel = 1; openMenu('cmd'); const pic = () => document.querySelector('.modal .hero canvas, .modal .hero i'), a = pic(), q = [ART.pike10 && ART.pike10.ok]; await new Promise(ok => setTimeout(ok, 2600)); q.push(!!(ART.pike10 && ART.pike10.ok), pic() !== a); UI.sel = 0; while (UI.stack.length) closeModal(); return q; }).catch(e => String(e));
+    await page.unroute(re, cut); if (Array.isArray(r) && r.join() !== 'false,true,true') throw new Error(JSON.stringify([r, n])); return r;
+  });
+  await step('a clip that broke off leaves its picture, and is fetched again the next time', async () => {
+    const k = await page.evaluate(() => Object.keys(FILM_ART).find(k => FILM_ART[k][0])); if (!k) return 'no clips in this build'; let n = 0; const re = new RegExp('film/' + k + '\\.mp4'), cut = r => ++n < 2 ? r.abort() : r.continue(); await page.route(re, cut);
+    const r = await page.evaluate(async k => { while (UI.stack.length) closeModal(); if (STY.on) storyHide(); FILM.L.forEach(x => { x.k = ''; }); storyPlay({ id: 'x', title: '시험 · 영상', lines: ['~' + k, '+30'] }, null, true); titleOff(); const live = () => FILM.cur.el.classList.contains('live'), wait = async (f, s) => { for (let i = 0; i < s * 10 && !f(); i++) await new Promise(ok => setTimeout(ok, 100)); return f(); };
+      const broke = await wait(() => !!FILM.cur.v.error, 5), still = [live(), FILM.cur.im.naturalWidth > 0]; filmPlay(FILM.cur); const again = await wait(live, 6); storyHide(); G.paused = 0; return [broke, ...still, again]; }, k);
+    await page.unroute(re, cut); if (r.join() !== 'true,false,true,true') throw new Error(JSON.stringify([r, n])); return r;
+  });
   await T.done();
 })();

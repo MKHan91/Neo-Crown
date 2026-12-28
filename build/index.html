@@ -2114,7 +2114,7 @@ function artNext() {      // 이야기 영상이 나오는 동안에는 뒤에 �
 const artName = (cls, tier, who, sex) => (who === 'girl' && cls === 'priest' ? 'girl' + (sex === 'm' ? 'm' : '') : cls + (sex === 'f' ? 'f' : '')) + tier;      // 그림은 직업마다 남자, 이름 끝이 f 면 여자. 레이나는 girl
 function artFetch(k) {
   if (!ART_META[k]) return Promise.resolve(); if (ART[k]) return ART[k].wait;
-  const a = ART[k] = Object.assign({ im: new Image(), ok: false, arm: armOf(k), cut: (/^(pike|arc)/.exec(k) || [])[1] }, ART_META[k]); a.wait = new Promise(done => { a.go = () => { a.im.onload = () => { a.ok = true; done(); artReady(k); }; a.im.onerror = done; a.im.src = 'art/' + k + '.webp'; }; });
+  const a = ART[k] = Object.assign({ im: new Image(), ok: false, arm: armOf(k), cut: (/^(pike|arc)/.exec(k) || [])[1] }, ART_META[k]); a.wait = new Promise(done => { a.go = () => { a.im.onload = () => { a.ok = true; done(); artReady(k); }; picAgain(a.im, 'art/' + k + '.webp', () => { delete ART[k]; }); a.im.addEventListener('error', done); }; });
   ART_Q.push(a); if (!ART_Q.on) { ART_Q.on = true; setTimeout(artNext); } return a.wait;
 }
 function artOf(cls, tier, who, sex) { const k = artName(cls, tier, who, sex); artFetch(k); return ART[k] && ART[k].ok ? ART[k] : null; }
@@ -2123,7 +2123,7 @@ function artReady(k) {      // 뒤늦게 온 그림: 이미 서 있는 사람과
   for (const n in _cmdSprS) if (n.startsWith(k + '|')) delete _cmdSprS[n];
   for (const u of W.units || []) if (u.c) u.spr = cmdSprite(u.c.cls, u.c.tier, u.c.who, u.c.sex); HUD.pk = ''; if (HUD.faceKey) { HUD.faceKey = null; hudDirty(); }
   if (!G.started && R.cv) { if (ART_TITLE.includes(k) && !$('title').classList.contains('key')) paintTitleBg(); }
-  const top = UI.stack[UI.stack.length - 1]; if (top && (!G.started || top.body.querySelector('[data-sex]')) && !/INPUT/.test((document.activeElement || {}).tagName)) top.refresh();      // 첫 화면의 창과 모습 고르는 창. 이름을 적는 중이면 건드리지 않는다
+  const top = UI.stack[UI.stack.length - 1]; if (top && (!G.started || top.body.querySelector('[data-sex], .hero, .cmds')) && !/INPUT/.test((document.activeElement || {}).tagName)) top.refresh();      // 첫 화면의 창과, 게임 중에는 부대가 보이는 창. 이름을 적는 중이면 건드리지 않는다
 }
 function artParty(s) { const L = []; for (const c of (s && s.cmd) || []) for (const t of [c.tier, c.tier + 1]) L.push(artName(c.cls, t, c.who, c.sex)); return L; }
 const ART_TITLE = ['pike5', 'girl8', 'inf9'];      // 풍경을 못 받았을 때 코드로 그리는 첫 화면의 세 사람
@@ -8258,7 +8258,8 @@ function storyList() {
 const STY = { on: false, sc: null, i: 0, uni: false, era: 1, txt: '', n: 0, t: 0, raf: 0, last: 0, tt: 0, wait: 0, bg: '', film: false, done: null, replay: false, cut: -1e9 };
 function wag(el, frames, ms, opt) { if (!FEEL.calm && el.animate) return el.animate(frames, Object.assign({ duration: ms, easing: 'ease-in-out' }, opt)); }      // 짧은 몸짓. 움직임 줄이기를 켠 기기에서는 하지 않는다
 const PICS = {};
-function picGet(src) { let im = PICS[src]; if (!im) { im = PICS[src] = new Image(); im.onload = () => { im.ok = true; }; im.src = src; } return im; }
+function picAgain(im, src, drop) { let n = 0; im.onerror = () => { if (im.getAttribute('src') !== src) return; if (++n < 4) setTimeout(() => { if (im.getAttribute('src') === src) { im.removeAttribute('src'); im.src = src; } }, 1500 * n); else drop(); }; im.src = src; }      // 받다가 끊긴 그림은 조금씩 쉬며 세 번 더 받아 보고, 그래도 안 되면 잊는다(다음에 쓸 때 다시 받는다)
+function picGet(src) { let im = PICS[src]; if (!im) { im = PICS[src] = new Image(); im.onload = () => { im.ok = true; }; picAgain(im, src, () => { delete PICS[src]; }); } return im; }
 
 /* ---------- 큰 인물: art/talk/<이름>-<표정>.webp 를 세우고, art/face/<이름>.webp 의 조각으로 눈을 깜박이고 말하는 동안 입을 움직인다 ---------- */
 const BUST = { l: {}, r: {} };
@@ -8330,7 +8331,7 @@ function airDraw(g, w, h, t) {
 function storyBg(id) {      // 빈 이름이거나 그림이 없으면 지금 지도 위에서
   const el = $('st-bg'), on = !!(id && ART_META['b_' + id]); filmOff(); for (const q of ['l', 'r']) { $('st-' + q).hidden = true; BUST[q].who = ''; } ACT.L.length = ACT.q.length = 0;      // 자리가 바뀌면 인물도 새로 등장한다
   STY.bg = on ? id : ''; $('story').classList.toggle('map', !on); const L = [...el.children], was = L.find(x => x.classList.contains('on')); if (was) was.classList.remove('on'); if (!on) return;
-  const im = L.find(x => x.dataset.k === id) || L.find(x => x !== was); if (im.dataset.k !== id) { im.dataset.k = id; im.src = 'art/b_' + id + '.webp'; } im.classList.add('on');      // 두 장이 번갈아 녹아든다
+  const im = L.find(x => x.dataset.k === id) || L.find(x => x !== was); if (im.dataset.k !== id) { im.dataset.k = id; picAgain(im, 'art/b_' + id + '.webp', () => { im.dataset.k = ''; }); } im.classList.add('on');      // 두 장이 번갈아 녹아든다
 }
 
 /* ---------- 작은 인물의 연기: '^누구=배우:몸짓:자리:걸음, +.5:…' 배우는 kai·hero 같은 일행, m:몬스터, n:주민. 자리는 화면 너비에서의 비율 ---------- */
@@ -8386,13 +8387,13 @@ function filmMix(k) {      // 동료가 여럿 나오는 컷: 그려진 성별�
 }
 function filmLayer(k, keep) {
   const two = () => { const v = h('video', { preload: 'auto' }); v.muted = true; v.playsInline = true; v.setAttribute('playsinline', ''); return [h('img', { alt: '' }), v]; };
-  if (!FILM.L.length) for (let i = 0; i < 5; i++) { const [im, v] = two(), [im2, v2] = two(), mx = h('div', { class: 'mx' }, im2, v2), el = h('div', { class: 'fl' }, h('div', { class: 'pan' }, im, v, mx), h('i')); $('film').append(el); FILM.L.push({ el, im, v, im2, v2, mx, V: [v], k: '', m: '', used: 0 }); }
+  if (!FILM.L.length) for (let i = 0; i < 5; i++) { const [im, v] = two(), [im2, v2] = two(), mx = h('div', { class: 'mx' }, im2, v2), el = h('div', { class: 'fl' }, h('div', { class: 'pan' }, im, v, mx), h('i')); v.onerror = v2.onerror = () => el.classList.remove('live'); $('film').append(el); FILM.L.push({ el, im, v, im2, v2, mx, V: [v], k: '', m: '', used: 0 }); }
   const m = filmMix(k); let e = FILM.L.find(x => x.k === k && x.m === m); if (e) { e.used = ++FILM.c; return e; }
   e = FILM.L.filter(x => x !== FILM.cur && x !== FILM.prev && !(keep || []).includes(x.k)).sort((a, b) => a.used - b.used)[0]; if (!e) return null;
   const [d, x] = FILM_ART[k], w = Array.isArray(x), at = (w ? 50 : x || 50) + '% 50%'; Object.assign(e, { k, m, w, used: ++FILM.c, back: 0, V: m ? [e.v, e.v2] : [e.v] }); e.el.className = 'fl';
   if (w) ['--a', '--b', '--t'].forEach((n, i) => e.el.style.setProperty(n, i < 2 ? -x[i] * .4375 + '%' : x[2] + 's'));      // 여럿이 늘어선 넓은 컷: 세로 화면에서는 [처음, 끝, 초] 대로 옆으로 천천히 훑는다
-  e.im.src = 'film/' + k + '.webp'; for (const n of [e.im, e.v, e.im2, e.v2]) n.style.objectPosition = at;
-  e.mx.hidden = !m; if (m) { e.im2.src = 'film/' + k + 'x.webp'; e.mx.style.webkitMask = e.mx.style.mask = `${m} ${at} / cover no-repeat`; }      // 가림막도 그림과 똑같이 잘리고 똑같이 놓인다
+  picAgain(e.im, 'film/' + k + '.webp', () => { e.k = ''; }); for (const n of [e.im, e.v, e.im2, e.v2]) n.style.objectPosition = at;
+  e.mx.hidden = !m; if (m) { picAgain(e.im2, 'film/' + k + 'x.webp', () => { e.k = ''; }); e.mx.style.webkitMask = e.mx.style.mask = `${m} ${at} / cover no-repeat`; }      // 가림막도 그림과 똑같이 잘리고 똑같이 놓인다
   for (const v of [e.v, e.v2]) if (v.getAttribute('src')) { v.removeAttribute('src'); v.load(); } e.want = d && G.s.opt.film && (!m || FILM_ART[k + 'x'][0]) ? 'film/' + k + '.mp4' : ''; return e;
 }
 function filmGet() {      // 영상은 한 줄에 잠깐이라도 머물 때 지금 컷부터 하나씩 받는다. 급히 넘기면 그림만 받아 데이터를 아끼고, 느린 망에서도 지금 컷이 먼저 움직인다
@@ -8405,7 +8406,7 @@ function filmGet() {      // 영상은 한 줄에 잠깐이라도 머물 때 지
 const filmLoading = (e, most) => !!e.want || (e.V.some(v => v.getAttribute('src') && v.readyState < 4 && !v.error) && STY.t - e.from < most);
 const filmBusy = () => STY.on && STY.film && FILM.L.some(e => e === FILM.cur ? filmLoading(e, 8) : FILM.cur && e.used > FILM.cur.used && filmLoading(e, 3));      // 아이폰은 틀지 않은 영상을 미리 받아 두지 않으므로 다음 컷은 3초만 기다린다
 function filmPlay(e) {
-  if (!e.v.getAttribute('src')) return; const zero = () => { for (const v of e.V) try { v.currentTime = 0; } catch (x) { } }; zero();
+  if (!e.v.getAttribute('src')) return; for (const v of e.V) if (v.error) v.load(); const zero = () => { for (const v of e.V) try { v.currentTime = 0; } catch (x) { } }; zero();
   Promise.all(e.V.map(v => v.play())).then(() => { if (FILM.cur !== e) return; if (e.V[1] && Math.abs(e.v.currentTime - e.v2.currentTime) > .08) zero(); e.el.classList.add('live'); }, () => { });      // 못 트는 기기에서는 정지 그림이 천천히 다가온다. 둘을 섞는 컷은 함께 시작한다
 }
 function filmShow(raw) {

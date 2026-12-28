@@ -8,7 +8,7 @@ function artNext() {      // 이야기 영상이 나오는 동안에는 뒤에 �
 const artName = (cls, tier, who, sex) => (who === 'girl' && cls === 'priest' ? 'girl' + (sex === 'm' ? 'm' : '') : cls + (sex === 'f' ? 'f' : '')) + tier;      // 그림은 직업마다 남자, 이름 끝이 f 면 여자. 레이나는 girl
 function artFetch(k) {
   if (!ART_META[k]) return Promise.resolve(); if (ART[k]) return ART[k].wait;
-  const a = ART[k] = Object.assign({ im: new Image(), ok: false, arm: armOf(k), cut: (/^(pike|arc)/.exec(k) || [])[1] }, ART_META[k]); a.wait = new Promise(done => { a.go = () => { a.im.onload = () => { a.ok = true; done(); artReady(k); }; a.im.onerror = done; a.im.src = 'art/' + k + '.webp'; }; });
+  const a = ART[k] = Object.assign({ im: new Image(), ok: false, arm: armOf(k), cut: (/^(pike|arc)/.exec(k) || [])[1] }, ART_META[k]); a.wait = new Promise(done => { a.go = () => { a.im.onload = () => { a.ok = true; done(); artReady(k); }; picAgain(a.im, 'art/' + k + '.webp', () => { delete ART[k]; }); a.im.addEventListener('error', done); }; });
   ART_Q.push(a); if (!ART_Q.on) { ART_Q.on = true; setTimeout(artNext); } return a.wait;
 }
 function artOf(cls, tier, who, sex) { const k = artName(cls, tier, who, sex); artFetch(k); return ART[k] && ART[k].ok ? ART[k] : null; }
@@ -17,7 +17,7 @@ function artReady(k) {      // 뒤늦게 온 그림: 이미 서 있는 사람과
   for (const n in _cmdSprS) if (n.startsWith(k + '|')) delete _cmdSprS[n];
   for (const u of W.units || []) if (u.c) u.spr = cmdSprite(u.c.cls, u.c.tier, u.c.who, u.c.sex); HUD.pk = ''; if (HUD.faceKey) { HUD.faceKey = null; hudDirty(); }
   if (!G.started && R.cv) { if (ART_TITLE.includes(k) && !$('title').classList.contains('key')) paintTitleBg(); }
-  const top = UI.stack[UI.stack.length - 1]; if (top && (!G.started || top.body.querySelector('[data-sex]')) && !/INPUT/.test((document.activeElement || {}).tagName)) top.refresh();      // 첫 화면의 창과 모습 고르는 창. 이름을 적는 중이면 건드리지 않는다
+  const top = UI.stack[UI.stack.length - 1]; if (top && (!G.started || top.body.querySelector('[data-sex], .hero, .cmds')) && !/INPUT/.test((document.activeElement || {}).tagName)) top.refresh();      // 첫 화면의 창과, 게임 중에는 부대가 보이는 창. 이름을 적는 중이면 건드리지 않는다
 }
 function artParty(s) { const L = []; for (const c of (s && s.cmd) || []) for (const t of [c.tier, c.tier + 1]) L.push(artName(c.cls, t, c.who, c.sex)); return L; }
 const ART_TITLE = ['pike5', 'girl8', 'inf9'];      // 풍경을 못 받았을 때 코드로 그리는 첫 화면의 세 사람
