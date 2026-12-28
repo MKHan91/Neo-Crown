@@ -67,7 +67,7 @@ for kind, tag in [('char', 'char'), ('mon', 'mon'), ('npc', 'npc'), ('obj', 'obj
                 mark[k] = sig
             for f in L:
                 if os.path.exists(f): CUT[f] = pool.submit(cut, f)
-for who in ['inf', 'pike', 'cav', 'arc', 'mage', 'priest', 'girl', 'inff', 'pikef', 'cavf', 'arcf', 'magef', 'priestf', 'girlm']:      # 끝에 f: 여자 모습, girlm: 남자 리에나
+for who in ['inf', 'pike', 'cav', 'arc', 'mage', 'priest', 'girl', 'inff', 'pikef', 'cavf', 'arcf', 'magef', 'priestf', 'girlm']:      # 끝에 f: 여자 모습, girl: 레이나
     cav = who[:3] == 'cav'
     for t in range(1, 13):
         n = who + str(t); f = src('char', n)

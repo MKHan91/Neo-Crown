@@ -313,7 +313,10 @@ function healUnit(u, amt) {
   u.hp = Math.min(u.maxHp, u.hp + amt); floatText(u.x, u.y - 0.7, '+' + amt, 'heal', null, { pop: 1 }); fx('heal', u.x, u.y, { dur: 0.6, u });
 }
 function kill(u, src) {
-  if (u.dead) return;
+  if (u.dead) return; if (W.scn && u === W.scn.boss && midScene()) { u.hp = 1; return; }      // 고비 장면을 보기 전에는 쓰러지지 않는다
+  if (u.kind === 'cmd' && !u.ci && B.on && !B.again && G.s.story.mid_s5) {      // 고유 능력 「한 번 더」: 주인공은 전투마다 한 번, 쓰러질 자리에서 다시 일어난다
+    B.again = 1; u.hp = Math.round(u.maxHp * .35); for (const k in u.buffs) if (!ST[k].good) delete u.buffs[k]; u.buffs.awake = Math.max(u.buffs.awake | 0, 2); fx('levelup', u.x, u.y, { dur: 1, u }); floatText(u.x, u.y - 1.3, '한 번 더!', 'lv', 0, { pop: 1 }); uiBanner('한 번 더', '쓰러지면, 일어난다'); sfx('evo2'); hudDirty(); return;
+  }
   u.dead = true; u.deadT = 0; u.hp = 0; u.act = null; u.mv = null; u.route = null; u.fx = u.x; u.fy = u.y; freeOcc(u);
   if (u.ai && u.ai.cast) endCast(u.ai.cast);
   shards(u, u.kdx || 0, u.kdy == null ? -1 : u.kdy); fxPuff(u.x, u.y);
@@ -556,16 +559,19 @@ const SKILL_FN = {
     L.forEach(a => { a.tick = Math.min(a.maxTick + n, a.tick + n); if (a.done && a.tick >= a.mvc) a.done = false; floatText(a.x, a.y - 1.1, '틱 +' + n, 'adv', 0); }); hudDirty();
   },
   sanctuary(u, t, P, sk) {
-    for (const f of (B.on ? B.fallen.splice(0) : [])) {
-      const c = G.s.cmd[f.ci], p = nearFree(f.x, f.y, 4, B.rect); if (!c || !p) continue;
-      if (f.up) fillCmd(c); else c.hp = Math.round(calcStats(c).maxHp * 0.3); const a = cmdUnit(f.ci); a.tick = 0; a.done = true; place(a, p.x, p.y); W.units.push(a);
-      fx('smite', p.x, p.y, { dur: 0.4 }); fx('levelup', p.x, p.y, { dur: 1, u: a }); floatText(p.x, p.y - 1.3, '부활!', 'lv', 0, { pop: 1 });
-    }
+    raiseFallen(.3);
     vxSelf(u, allies(), sk); allies().forEach(a => healUnit(a, a.maxHp * Math.min(1, 0.6 * sk.up * healUp(u)))); sfx('heal'); hudDirty();
   }
 };
 
 /* ---------- 필드: 선두 지휘관이 걷고, 몬스터와 닿으면 전투 ---------- */
+function raiseFallen(k) {      // 쓰러진 동료를 체력 k 만큼 채워 일으킨다
+  for (const f of (B.on ? B.fallen.splice(0) : [])) {
+    const c = G.s.cmd[f.ci], p = nearFree(f.x, f.y, 4, B.rect); if (!c || !p) continue;
+    if (f.up) fillCmd(c); else c.hp = Math.round(calcStats(c).maxHp * k); const a = cmdUnit(f.ci); a.tick = 0; a.done = true; place(a, p.x, p.y); W.units.push(a);
+    fx('smite', p.x, p.y, { dur: 0.4 }); fx('levelup', p.x, p.y, { dur: 1, u: a }); floatText(p.x, p.y - 1.3, '부활!', 'lv', 0, { pop: 1 });
+  }
+}
 function setTarget(t) { if (W.target !== t) { W.target = t; hudDirty(); } }
 function cmdTapUnit(t) {
   const u = W.ctrl; if (!u || u.dead) return;
@@ -617,6 +623,7 @@ function onArrive(u) {
 function usePortal(p) {
   if (p.scn) { uiScnPrompt(p.scn, false); return; }
   if (p.need && !G.s.flags[p.need]) { uiScnPrompt(p.need, true); return; }
+  if (p.tale && !G.s.story[p.tale]) { W.intent = null; if (!UI.stack.length) uiNotice(p.label, ['성채로 가기 전에 왕도에 들러야 합니다. 국왕이 용사를 기다린다고 합니다.', '안개 습지 북쪽 길을 따라가면 왕도 해마루입니다.'], '돌아간다'); return; }      // 이야기를 건너뛰고 지나가지 않게
   travel(p.to, p.tx, p.ty);
 }
 const homeTown = () => { const h = G.s.home; return h && ZONES[h] && ZONES[h].safe && (h === 'town' || townPic(h)) ? h : 'town'; };
@@ -815,6 +822,7 @@ function questOk(q) {
   if (q.type === 'recruit') return s.cmd.length >= q.n;
   if (q.type === 'pet') return s.pets.length > 0;
   if (q.type === 'scn') return !!s.flags[q.id];
+  if (q.type === 'tale') return !!s.story[q.id];
   if (q.type === 'kill') return s.q.n >= q.n;
   return false;
 }

@@ -1,0 +1,103 @@
+// 영상 장면: 컷이 저절로 흘러가고, 말마다 읽을 시간이 있고, 그림만 있거나 영상을 못 틀어도 이어지는지. 마지막 싸움의 고비(mid_s5)와 그 뒤로 얻는 능력 「한 번 더」도 본다
+const { open } = require('./lib');
+(async () => {
+  const T = await open({ story: true }), { page, shot, step, sleep } = T;
+  const ready = () => page.evaluate(() => { while (UI.stack.length) closeModal(); if (STY.on) storyHide(); G.paused = 0; dbgParty(60, ['inf', 'priest', 'pike', 'arc']); ['hero', 'girl', 'kai', 'fin'].forEach((w, i) => { G.s.cmd[i].who = w; if (i) { G.s.cmd[i].name = CAST[w].name; G.s.cmd[i].sex = i > 1 ? 'm' : 'f'; } }); for (const w of ['noa', 'leon', 'siel']) storyJoin(w, true); for (const x of STORY) G.s.story[x.id] = 1; G.s.opt.auto = 0; });
+  const real = await page.evaluate(() => Object.keys(FILM_ART).length);
+  await page.evaluate(() => {      // 그림 없는 빌드에서도 흐름을 본다: 컷마다 정지 그림이 있는 척만 한다
+    for (const S of STORY) for (const l of S.lines) if (/^~\w/.test(l)) { const m = l.match(/^~(\w+)(?:\{\w+\?(\w*):(\w*)\})?[!*]*$/); if (!m) throw new Error('컷 이름 ' + l); if (!FILM_ART[m[1]]) FILM_ART[m[1]] = [0, 50]; }
+  });
+  await step('films are long enough: every line has time to be read, the wedding stays long', async () => {
+    await ready(); const r = await page.evaluate(() => {
+      const o = {}, bad = [], cuts = new Set(); let all = 0; for (const S of STORY) { let film = false, sec = 0, n = 0, cut = 0; const stay = () => { if (cut) sec += Math.max(cut, S.slow ? 4.9 : 3.1); cut = 0; }; for (const l of S.lines.concat('@')) { if (/^[~@]/.test(l)) stay(); if (l[0] === '~') { film = l.length > 1; if (film) { n++; cut = .01; cuts.add(l.replace(/[!*]+$/, '')); } } else if (l[0] === '@') film = false; else if (film && l.includes('|') && l[0] !== '#') { const t = storyText(l.slice(l.indexOf('|') + 1)), d = filmTime(t) * (S.slow || 1); cut += d; if (t.length / d > 11 || t.length > 95) bad.push(S.id + ' ' + t.length + '자 ' + t.slice(0, 20)); } else if (film && l[0] === '+') cut += +l.slice(1); } if (n) o[S.id] = [n, Math.round(sec)]; all += sec; }
+      return { wed: o.wed, mid: o.mid_s5, scenes: Object.keys(o).length, uses: Object.values(o).reduce((a, x) => a + x[0], 0), cuts: cuts.size, min: Math.round(all / 60), bad };
+    });
+    if (r.bad.length || r.wed[0] < 28 || r.wed[1] < 150 || r.scenes < 38 || r.cuts < 280) throw new Error(JSON.stringify(r)); return r;
+  });
+  await step('it runs by itself, a tap goes to the next words, skip ends it', async () => {
+    await ready(); await page.evaluate(() => { delete G.s.story.wed; storyPlay(STORY.find(x => x.id === 'wed')); }); await sleep(500); const t0 = await page.evaluate(() => $('st-title').textContent); await page.touchscreen.tap(195, 300); await sleep(700);
+    const a = await page.evaluate(() => ({ film: STY.film, box: getComputedStyle($('st-box')).visibility, sub: $('film-sub').textContent, bgm: AU.cur || AU.want, i: STY.i, cut: FILM.cur.k })); await shot('film-1');
+    await page.evaluate(() => { STY.wait = 0; FILM.t = 9; }); await sleep(150); const b = await page.evaluate(() => STY.i); await page.touchscreen.tap(195, 300); await sleep(150); const c = await page.evaluate(() => STY.i); await page.keyboard.press('Enter'); await sleep(150); const d = await page.evaluate(() => STY.i);
+    await sleep(700); await shot('film-2'); await page.click('#st-skip'); await sleep(150); const e = await page.evaluate(() => ({ on: STY.on && STY.sc.id, hid: $('film').hidden, seen: G.s.story.wed, paused: G.paused, cls: $('story').className }));
+    if (!/에필로그.*큰 나무 아래에서/.test(t0) || !a.film || a.box !== 'hidden' || !a.sub || a.bgm !== 'wed' || !(a.i < b && b < c && c < d) || e.on || !e.hid || !e.seen || e.paused || /film|titled/.test(e.cls)) throw new Error(JSON.stringify([t0, a, b, c, d, e])); return [a, b, c, d];
+  });
+  await step('tapping through quickly fetches no clips; staying on a line fetches this one first, then the next, and hidden pictures wait', async () => {
+    await ready(); const r = await page.evaluate(async () => {
+      const K = Object.keys(FILM_ART).filter(k => FILM_ART[k][0]).slice(0, 10); if (K.length < 10) return 'no clips in this build'; storyPlay({ id: 'x', title: 'x', lines: K.flatMap(k => ['~' + k, '|' + k]) }, null, true); cancelAnimationFrame(STY.raf); titleOff();
+      let now = performance.now(); const tick = n => { for (; n > 0; n--) { now += 50; STY.last = now - 50; storyTick(now); cancelAnimationFrame(STY.raf); } }, got = () => FILM.L.filter(e => e.v.getAttribute('src')).map(e => e.k).join();
+      for (let i = 0; i < 6; i++) { storyNext(); tick(2); } const o = { fast: got() }, art = Object.keys(ART_META).find(k => !ART[k]); artFetch(art); await new Promise(k => setTimeout(k, 300)); o.hold = !ART[art].im.getAttribute('src'); tick(8); o.first = got() === K[6] && FILM.cur.k === K[6]; for (let i = 0; i < 40 && FILM.cur.v.readyState < 4; i++) await new Promise(k => setTimeout(k, 100)); tick(1); o.next = got().split(',').sort().join() === [K[6], K[7]].sort().join(); o.live = FILM.cur.el.classList.contains('live'); storyEnd(); o.after = !!ART[art].im.getAttribute('src'); return o;
+    });
+    if (typeof r === 'object' && (r.fast || !r.first || !r.next || !r.live || !r.hold || !r.after)) throw new Error(JSON.stringify(r)); return r;
+  });
+  await step('with the story films switched off (or data saver on) only the pictures are fetched', async () => {
+    await ready(); const r = await page.evaluate(async () => {
+      const K = Object.keys(FILM_ART).filter(k => FILM_ART[k][0]).slice(20, 24), def = freshSave('가', 'inf').opt.film; G.s.opt.film = false; filmDrop(); storyPlay({ id: 'x', title: 'x', lines: K.flatMap(k => ['~' + k, '|' + k]) }, null, true); cancelAnimationFrame(STY.raf); titleOff();
+      let now = performance.now(); for (let n = 0; n < 30; n++) { now += 50; STY.last = now - 50; storyTick(now); cancelAnimationFrame(STY.raf); } const o = { def, clips: FILM.L.filter(e => e.v.getAttribute('src') || e.v2.getAttribute('src')).length, still: FILM.cur.im.getAttribute('src') === 'film/' + K[0] + '.webp', busy: filmBusy() }; storyEnd(); G.s.opt.film = true; return o;
+    });
+    if (r.def !== true || r.clips || !r.still || r.busy) throw new Error(JSON.stringify(r)); return r;
+  });
+  await step('left alone, a film scene goes from its first words into the talk that follows', async () => {
+    await ready(); const r = await page.evaluate(async () => {
+      storyPlay({ id: 'x', title: '시험 · 흐름', lines: ['~s1room', '|하나.', 'hero.sad|둘.', '~s1stand', '|셋.', '@temple', 'girl.calm|넷.', 'hero.calm|다섯.'] }, null, true); cancelAnimationFrame(STY.raf); titleOff(); const seen = []; let now = performance.now(), t = 0;
+      while (t < 40 && STY.on && STY.i < 7) { now += 50; t += .05; STY.last = now - 50; storyTick(now); cancelAnimationFrame(STY.raf); if (seen[seen.length - 1] !== STY.txt) seen.push(STY.txt); }
+      const stay = [STY.i, STY.film, $('st-box').hidden]; G.s.opt.auto = 1; for (let k = 0; k < 400 && STY.on; k++) { now += 50; STY.last = now - 50; storyTick(now); cancelAnimationFrame(STY.raf); } const end = STY.on; if (STY.on) storyHide(); G.paused = 0; G.s.opt.auto = 0; return { seen, stay, end, t: +t.toFixed(1) };
+    });
+    if (r.seen.join() !== '하나.,둘.,셋.,넷.' || r.stay.join() !== '6,false,false' || r.end) throw new Error(JSON.stringify(r)); return r;
+  });
+  await step('cuts follow a companion\'s gender, and fall back when the twin picture is missing', async () => {
+    const r = await page.evaluate(() => { const l = STORY.flatMap(s => s.lines).find(l => /^~\w+\{kai\?/.test(l)); if (!l) return 'no such cut'; const raw = l.slice(1).replace(/[!*]+$/, ''), b = raw.replace(/\{.*$/, ''), kai = G.s.cmd.find(c => c.who === 'kai'), keep = FILM_ART[b + 'f'], o = {}; kai.sex = 'f'; o.name = storyText(raw); delete FILM_ART[o.name]; FILM_ART[b] = FILM_ART[b] || [0, 50]; o.back = filmKey(raw); FILM_ART[o.name] = [0, 50]; o.twin = filmKey(raw); if (keep) FILM_ART[o.name] = keep; else delete FILM_ART[o.name]; kai.sex = 'm'; return Object.assign(o, { base: b }); });
+    if (r !== 'no such cut' && (r.back !== r.base || r.twin !== r.name || r.name === r.base)) throw new Error(JSON.stringify(r)); return r;
+  });
+  await step('a cut with several companions swaps only those whose gender differs from the picture', async () => {
+    await ready(); const r = await page.evaluate(() => {
+      const keep = [FILM_ART.s1room, FILM_ART.s1roomx], of = w => G.s.cmd.find(c => c.who === w), o = {}; filmDrop(); FILM_ART.s1room = [0, 30, { kai: ['m', [10, 10, 20, 40]], fin: ['m', [60, 10, 70, 40], [62, 40, 68, 60]] }]; FILM_ART.s1roomx = [0, 30];
+      const at = (k, f) => { of('kai').sex = k; of('fin').sex = f; const n = filmKey('s1room'), e = filmLayer(n), m = decodeURIComponent(e.m); return [n, e.mx.hidden ? 'whole' : 'mixed', (m.match(/<rect /g) || []).length, (m.match(/x="(\d+)"/) || [])[1] || '', e.im.getAttribute('src'), e.mx.hidden ? '' : e.im2.getAttribute('src'), e.V.length].join(); };
+      o.none = at('m', 'm'); o.all = at('f', 'f'); o.kai = at('f', 'm'); o.fin = at('m', 'f'); o.back = at('m', 'm'); o.layers = FILM.L.filter(e => e.k).length; delete FILM_ART.s1roomx; o.lost = at('f', 'm'); of('kai').sex = of('fin').sex = 'm'; [FILM_ART.s1room, FILM_ART.s1roomx] = keep; if (!keep[1]) delete FILM_ART.s1roomx; filmDrop(); return o;
+    });
+    const base = 's1room,whole,0,,film/s1room.webp,,1'; if (r.none !== base || r.back !== base || r.lost !== base || r.all !== 's1roomx,whole,0,,film/s1roomx.webp,,1' || r.kai !== 's1room,mixed,1,128,film/s1room.webp,film/s1roomx.webp,2' || r.fin !== 's1room,mixed,2,768,film/s1room.webp,film/s1roomx.webp,2' || r.layers !== 4) throw new Error(JSON.stringify(r)); return r;
+  });
+  await step('on a tall screen a wide cut slides across so that everybody is seen once', async () => {
+    await ready(); const r = await page.evaluate(() => {
+      const keep = FILM_ART.s1room; filmDrop(); FILM_ART.s1room = [0, [0, 90, 3]]; storyPlay({ id: 'x', title: 'x', lines: ['~s1stand', '|하나.', '~s1room', '|둘.', '~s1stand', '|셋.'] }, null, true); titleOff(); const o = { plain: FILM.cur.el.className }; storyNext(); const el = FILM.cur.el, pan = el.querySelector('.pan'), a = pan.getAnimations()[0];
+      const at = t => { a.currentTime = t; const p = pan.getBoundingClientRect(), f = el.getBoundingClientRect(); return [(p.width / f.width).toFixed(2), Math.round((f.left - p.left) / (p.width - f.width) * 100)].join(); }; a.pause(); o.cls = el.className; o.from = at(0); o.mid = at(1800); o.to = at(3300); o.tall = innerHeight > innerWidth; storyNext(); o.after = el.className; storyHide(); G.paused = 0; FILM_ART.s1room = keep; filmDrop(); return o;
+    });
+    if (/wide/.test(r.plain) || !/on go wide/.test(r.cls) || /\bon\b/.test(r.after) || !/wide/.test(r.after) || (r.tall && [r.from, r.mid, r.to].join('|') !== '1.78,0|1.78,45|1.78,90')) throw new Error(JSON.stringify(r)); return r;
+  });
+  /* 마지막 싸움의 고비 */
+  const boss = seen => page.evaluate(seen => {      // s5 를 열고 고비 직전까지 만든다
+    while (UI.stack.length) closeModal(); if (STY.on) storyHide(); G.paused = 0; B.on = false; dbgParty(108, ['inf', 'priest', 'pike', 'mage']); ['hero', 'girl', 'kai', 'noa'].forEach((w, i) => { G.s.cmd[i].who = w; }); for (const x of STORY) G.s.story[x.id] = 1; if (!seen) delete G.s.story.mid_s5; W.auto = false; scnBegin('s5'); settle(6); return { on: B.on, phase: B.phase, al: allies().length };
+  }, seen);
+  const mid = () => page.evaluate(() => ({ id: STY.on && STY.sc.id, phase: B.phase, paused: G.paused }));
+  const rise = () => page.evaluate(() => { storyEnd(); const b = W.scn.boss, h = allies().find(a => a.ci === 0); return { phase: B.phase, al: allies().length, full: allies().every(a => a.hp === a.maxHp && a.mp === a.maxMp && a.tick > 0), boss: +(b.hp / b.maxHp).toFixed(2), dead: b.dead, awake: !!h.buffs.awake, ctrl: W.ctrl === h, bgm: AU.want, seen: G.s.story.mid_s5, paused: G.paused }; });
+  const ok = (m, r) => m.id === 'mid_s5' && r.phase === 'player' && r.al === 4 && r.full && r.boss >= .5 && !r.dead && r.awake && r.ctrl && r.bgm === 'rise' && r.seen && !r.paused;
+  await step('the last fight: at half the boss\'s health all fall, the scene plays, all rise', async () => {
+    const a = await boss(), one = await page.evaluate(() => { const b = W.scn.boss; hit(allies()[0], b, { mult: 9999 }); return { hp: b.hp, dead: b.dead }; }); await page.evaluate(() => sim(.5)); const low = await page.evaluate(() => allies().map(x => x.hp).join()); await shot('mid-fall'); await page.evaluate(() => sim(3));
+    const m = await mid(); await sleep(900); await shot('mid-film'); const r = await rise(); await page.evaluate(() => sim(.4)); await shot('mid-rise');
+    const end = await page.evaluate(() => { const b = W.scn.boss; b.hp = b.maxHp * .3; settle(1); const again = STY.on || B.phase === 'mid'; b.hp = 1; hit(allies()[0], b, { mult: 9999 }); return { again, dead: b.dead, done: W.scn.done }; });
+    if (!a.on || a.al !== 4 || one.dead || one.hp !== 1 || low !== '1,1,1,1' || !ok(m, r) || r.boss !== .5 || end.again || !end.dead || !end.done) throw new Error(JSON.stringify([a, one, low, m, r, end])); return [m, r, end];
+  });
+  await step('or when everybody is down: nobody loses, all rise', async () => {
+    await boss(); await page.evaluate(() => { for (const u of allies().slice()) kill(u); sim(4); }); const m = await mid(), r = await rise(); if (!ok(m, r)) throw new Error(JSON.stringify([m, r])); return r;
+  });
+  await step('after that the hero has "once more": rises once a battle where he would fall, and the fight can be lost', async () => {
+    await boss(true); const r = await page.evaluate(() => {
+      const o = {}, h = allies().find(a => a.ci === 0); W.scn.boss.hp = W.scn.boss.maxHp * .4; settle(1); o.mid = STY.on || B.phase === 'mid'; h.hp = 0; kill(h); o.up = [h.dead, +(h.hp / h.maxHp).toFixed(2), !!h.buffs.awake]; const g = allies().find(a => a.ci === 1); g.hp = 0; kill(g); o.other = g.dead; h.hp = 0; kill(h); o.down = h.dead; for (const u of allies().slice()) kill(u); sim(3); o.end = [STY.on, B.win]; while (UI.stack.length) closeModal(); return o;
+    });
+    if (r.mid || r.up.join() !== 'false,0.35,true' || !r.other || !r.down || r.end.join() !== 'false,false') throw new Error(JSON.stringify(r)); return r;
+  });
+  await step('without having seen the scene the hero falls like anyone', async () => {
+    const r = await page.evaluate(() => { while (UI.stack.length) closeModal(); if (STY.on) storyHide(); G.paused = 0; B.on = false; dbgParty(20, ['inf', 'priest', 'pike']); delete G.s.story.mid_s5; go('meadow'); fight(); settle(6); const h = allies().find(a => a.ci === 0); h.hp = 0; kill(h); const d = h.dead; if (B.on) bFlee(); return d; }); if (!r) throw new Error('rose'); return r;
+  });
+  if (real) {
+    await step('every still and clip is there, small enough, and starts from its still', async () => {
+      const r = await page.evaluate(async () => { const K = Object.keys(FILM_ART).filter(k => !(FILM_ART[k][0] === 0 && FILM_ART[k][1] === 50) || true), bad = [], big = []; let clip = 0, sum = 0; const get = async (k, x) => { const q = await fetch('film/' + k + x); if (!q.ok) { bad.push(k + x); return 0; } const n = (await q.blob()).size; sum += n; return n; }; await Promise.all(K.map(async k => { await get(k, '.webp'); if (FILM_ART[k][0]) { clip++; const n = await get(k, '.mp4'); if (n > 1.6e6) big.push(k + ' ' + Math.round(n / 1e3) + 'KB'); } })); const q = await fetch('film/meta.json'), M = q.ok ? await q.json() : {}, old = Object.keys(M).filter(k => JSON.stringify(M[k]) !== JSON.stringify(FILM_ART[k])).length; return { stills: K.length, clip, mb: Math.round(sum / 1e6), big, bad, old }; });      // old: 영상을 넣은 뒤 build.sh 를 다시 하지 않아 게임이 옛 목록을 들고 있는 컷
+      if (r.bad.length > (await page.evaluate(n => Object.keys(FILM_ART).length - n, real)) || r.big.length || r.old) throw new Error(JSON.stringify(r).slice(0, 600)); return r;
+    });
+    await step('a real clip plays, or its still stays when this browser cannot play it', async () => {
+      await ready(); await page.evaluate(() => { storyPlay(STORY.find(x => x.id === 'pro'), null, true); titleOff(); }); await sleep(2600);
+      const r = await page.evaluate(() => { const el = document.querySelector('.fl.on'), im = el.querySelector('img'), v = el.querySelector('video'); return { cut: FILM.cur.k, clip: FILM_ART[FILM.cur.k][0], im: im.naturalWidth, at: +v.currentTime.toFixed(1), live: el.classList.contains('live'), can: v.canPlayType('video/mp4; codecs="avc1.64001f"'), err: v.error && v.error.code }; }); await shot('film-real'); await page.evaluate(() => { storyHide(); G.paused = 0; });
+      if (r.im < 600 || (r.can && r.clip && !r.live)) throw new Error(JSON.stringify(r)); return r;
+    });
+  }
+  await T.done();
+})();

@@ -67,7 +67,7 @@ function battleStart(sym, o) {
   const alive = crew().filter(c => c.hp > 0).length, top = Math.max(...crew().map(c => c.lv));
   const want = !sym ? 0 : sym.d.elite ? Math.max(2, alive) : (alive === 1 ? (top < 4 ? 1 : ri(1, 2)) : clamp(alive + ri(0, alive >= 3 ? 2 : 1), 2, 6));
   const spot = o.rect || !sym ? null : fieldFor(lead, sym, alive, want), rect = o.rect || (spot ? spot.r : arenaRect(Math.round((lead.x + sym.x) / 2), Math.round((lead.y + sym.y) / 2), 9, 9));
-  Object.assign(B, { on: true, phase: 'intro', t: 0, turn: 0, rect, sel: null, mode: '', sk: null, ski: -1, skT: null, skTiles: null, reach: null, hl: null, q: [], wait: 0, cur: null, sym: sym || null, scn: !!o.scn, ambush: !!o.ambush, undo: null, endKey: '', endMax: 0, endLeft: 0, fallen: [], threat: null, dirty: false, win: false, sum: { exp: 0, gold: 0, kills: 0, items: [] } });
+  Object.assign(B, { on: true, phase: 'intro', t: 0, turn: 0, rect, sel: null, mode: '', sk: null, ski: -1, skT: null, skTiles: null, reach: null, hl: null, q: [], wait: 0, cur: null, sym: sym || null, scn: !!o.scn, ambush: !!o.ambush, undo: null, endKey: '', endMax: 0, endLeft: 0, fallen: [], again: 0, threat: null, dirty: false, win: false, sum: { exp: 0, gold: 0, kills: 0, items: [] } });
   B.focus = o.scn ? { x: lead.x + .5, y: lead.y - 2 } : null;
   const inR = u => u.x >= rect.x0 && u.x <= rect.x1 && u.y >= rect.y0 && u.y <= rect.y1;
   for (const u of W.units) {
@@ -171,8 +171,23 @@ function battleBusy() {
   for (const u of W.units) if (!u.dead && !u.off && (u.mv || u.act || (u.route && u.route.length))) return true;
   return false;
 }
+/* 싸움의 고비: 대본에 mid_<시나리오> 가 있고 아직 안 봤으면, 보스의 체력이 절반 아래로 내려가거나 우리 편이 모두 쓰러진 순간 한 번 튼다.
+   그 전에는 보스가 쓰러지지 않고(kill), 장면이 끝나면 모두 일어나 절반부터 이어서 싸운다. */
+function midScene() { const sn = W.scn, st = B.scn && sn && !sn.done && STORY.find(x => x.id === 'mid_' + sn.id); return st && !G.s.story[st.id] ? st : null; }
+function midPlay(st) {
+  const boss = W.scn.boss; bSelect(null); B.phase = 'mid'; B.q.length = 0; for (const c of W.casts.slice()) endCast(c);
+  focus(boss); fx('ring', boss.x, boss.y, { dur: 1.1, r: 9, col: '#8a5aff' }); shake(6); sfx('boss');
+  for (const a of allies()) { const n = Math.round(a.hp) - 1; if (n > 0) floatText(a.x, a.y - .8, '-' + n, 'hurt', 0, { pop: 1 }); a.hp = 1; }
+  hudDirty(); addTimer(1.2, () => storyPlay(st, midRise));
+}
+function midRise() {
+  const boss = W.scn.boss; raiseFallen(1); boss.hp = Math.max(boss.hp, Math.round(boss.maxHp * .5));
+  for (const a of allies()) { for (const k in a.buffs) if (!ST[k].good) delete a.buffs[k]; a.mp = a.maxMp; healUnit(a, a.maxHp); }
+  const u = allies().find(a => a.ci === 0) || allies()[0]; W.ctrl = u; G.s.active = u.ci; setupPet(); u.buffs.awake = 5; vxSelf(u, [u], SK_AWAKE);
+  beginPhase('player'); uiTurnBanner('한 번 더!', '모두가 다시 일어났다', 'start'); bgmPlay('rise');
+}
 function checkEnd() {
-  const fo = foes().length, al = allies().length;
+  const fo = foes().length, al = allies().length, st = midScene(); if (st && (!al || W.scn.boss.hp < W.scn.boss.maxHp * .5)) { midPlay(st); return true; }
   if (!fo || (B.scn && W.scn && W.scn.done)) { B.phase = 'end'; B.win = true; B.endT = WIN_T; for (const u of allies()) u.buffs = {}; bSelect(null); sfx('win'); return true; }      // 기절이나 빙결을 달고 기뻐하지 않게 걸린 것을 모두 푼다
   if (!al) { B.phase = 'end'; B.win = false; B.endT = 0.8; bSelect(null); return true; }
   return false;
@@ -180,7 +195,7 @@ function checkEnd() {
 function battleUpdate(dt) {
   B.t += dt;
   if (B.phase === 'intro') { if (B.t > 0.85 && !battleBusy()) { if (B.ambush) { for (const u of allies()) u.tick = 0; beginPhase('enemy'); } else beginPhase('player'); } return; }      // 기습당하면 적이 먼저 움직인다
-  if (B.phase === 'done') return;
+  if (B.phase === 'done' || B.phase === 'mid') return;      // mid: 고비 장면이 끝나면 midRise 가 이어 간다
   if (B.phase === 'end') { if (B.win) winBeat(dt); B.endT -= dt; if (B.endT <= 0 && !battleBusy()) { B.phase = 'done'; battleEnd(B.win); } return; }
   if (battleBusy()) return;
   if (checkEnd()) return;

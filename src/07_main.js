@@ -71,6 +71,9 @@ const SFX = {
   quest() { seq([659, 784, 988, 1319], 0.1, 0.16, 'triangle', 0.14); },
   hatch() { seq([784, 988, 1175, 1568, 1976], 0.07, 0.1, 'sine', 0.12); },
   die() { seq([392, 330, 262, 196], 0.14, 0.2, 'sawtooth', 0.1); },
+  bell() { const t = AU.ctx.currentTime; [0, .62, 1.24, 1.9].forEach((d, i) => [[1, .16, 2.6], [2.4, .07, 1.7], [3, .05, 1.2], [4.5, .03, .8]].forEach(([k, v, l]) => tone((i % 2 ? 392 : 523) * k, l, 'sine', v, 1, t + d))); },      // 종탑의 종 넷
+  slime() { tone(260, 0.16, 'sine', 0.2, 1.7); tone(420, 0.13, 'sine', 0.13, 0.55, AU.ctx.currentTime + 0.13); noise(0.07, 0.06, 900, 0, null, 0.8); },      // 말랑
+  rain() { const t = AU.ctx.currentTime; noise(5.5, 0.09, 5200, t, null, 0.3); for (let i = 0; i < 22; i++) tone(1300 + Math.random() * 1500, 0.03, 'sine', 0.018, 0.7, t + Math.random() * 5); },
   boss() { tone(70, 0.6, 'sawtooth', 0.2, 0.7); tone(105, 0.6, 'sawtooth', 0.12, 0.7); },
   tele() { tone(300, 0.25, 'sine', 0.12, 3); },
   swap() { tone(600, 0.06, 'square', 0.08, 1.5); },
@@ -86,93 +89,6 @@ function sfx(n) {
   const now = a.currentTime; if (_sfxAt[n] && now - _sfxAt[n] < 0.045) return; _sfxAt[n] = now;
   const f = SFX[n]; if (f) { try { f(); } catch (e) { } }
 }
-/* ---------- 배경 음악: 이 게임을 위해 새로 지은 네 곡. 피리(선율)·현(화음)·하프(분산화음)·베이스를 합성한다 ---------- */
-const NOTE = { C: 48, D: 50, E: 52, F: 53, G: 55, A: 57, Bb: 58, B: 59 };
-const H = -1;      // 앞 음을 이어서 끈다
-const TRACKS = {
-  town: {      // 해오름 마을 · 바장조 3박 왈츠
-    bpm: 104, spb: 6, harp: 'waltz', ch: ['F', 'F', 'Dm', 'Dm', 'Bb', 'C', 'F', 'C', 'F', 'Am', 'Bb', 'F', 'Gm', 'C', 'F', 'F'],
-    mel: [69, H, 72, H, 77, H, 77, H, H, 76, 74, H, 74, H, 77, H, 74, H, 72, H, H, H, 69, H, 70, H, 74, H, 77, H, 76, H, H, 74, 72, H, 72, H, 69, H, 72, H, 67, H, H, H, 0, 0,
-      69, H, 72, H, 77, H, 76, H, H, 77, 76, H, 74, H, 70, H, 74, H, 72, H, H, H, 69, H, 70, H, 74, H, 79, H, 76, H, H, 74, 72, H, 77, H, H, H, H, H, 0, 0, 0, 0, 72, H]
-  },
-  field: {      // 사냥터 · 라장조, 가볍게 걷는 4박
-    bpm: 112, spb: 8, pad: 1, harp: 'arp', perc: 'light', ch: ['D', 'D', 'G', 'A', 'Bm', 'G', 'D', 'A', 'D', 'D', 'G', 'A', 'Bm', 'G', 'A', 'D'],
-    mel: [74, H, 78, H, 81, H, H, 78, 79, H, 78, H, 76, H, 74, H, 71, H, 74, H, 79, H, H, H, 76, H, H, 73, 76, H, H, H, 78, H, 78, 76, 74, H, 71, H, 74, H, H, 71, 67, H, H, H, 69, H, 74, H, 78, H, 76, 74, 76, H, H, H, H, H, 0, 0,
-      74, H, 78, H, 81, H, H, 83, 81, H, 78, H, 74, H, 78, H, 79, H, H, 78, 79, H, 83, H, 81, H, H, H, 76, H, 78, 79, 78, H, 74, H, 71, H, 74, H, 79, H, 78, H, 76, H, 74, H, 73, H, 76, H, 81, H, 79, 76, 74, H, H, H, H, H, 0, 0]
-  },
-  dark: {      // 폐광·습지·성채 · 가단조, 느리고 비어 있게
-    bpm: 76, spb: 8, pad: 1, harp: 'sparkle', ch: ['Am', 'Am', 'F', 'F', 'Dm', 'Dm', 'E', 'E'],
-    mel: [69, H, H, H, 72, H, 76, H, 74, H, H, H, H, H, 72, 71, 72, H, H, H, 69, H, H, H, 0, 0, 65, H, 69, H, 72, H, 74, H, H, H, 77, H, 76, 74, 72, H, H, H, H, H, 0, 0, 71, H, H, H, 76, H, H, H, 80, H, H, H, H, H, 76, H]
-  },
-  boss: {      // 보스전 · 라단조, 몰아치는 4박
-    bpm: 148, spb: 8, harp: 'stab', perc: 'drive', lead: 'brass', ch: ['Dm', 'Dm', 'Bb', 'C', 'Dm', 'Dm', 'Bb', 'A', 'Gm', 'Gm', 'Dm', 'Dm', 'Bb', 'C', 'A', 'A'],
-    mel: [74, H, 74, 77, 81, H, 79, 77, 76, H, 74, H, 69, H, H, H, 70, H, 74, H, 77, H, 82, H, 79, H, 76, H, 72, H, 76, H, 74, H, 74, 77, 81, H, 84, H, 86, H, H, 84, 81, H, 77, H, 82, H, 81, 79, 77, H, 74, H, 73, H, 76, H, 81, H, H, H,
-      79, H, 79, 82, 86, H, 82, 79, 77, H, 79, H, 82, H, H, H, 81, H, 77, H, 74, H, 77, H, 81, H, H, H, 74, H, H, H, 82, H, 82, 81, 79, H, 77, H, 76, H, 79, H, 84, H, 79, H, 81, H, H, 85, 88, H, 85, 81, 81, H, H, H, 0, 0, 69, 73]
-  },
-};
-function vEnv(g, t, vol, att, dur, rel) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + att); g.gain.setValueAtTime(vol, t + Math.max(att + .01, dur)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + rel); }
-function vFlute(f, t, dur, vol, brass) {      // 선율: 사인 + 옅은 배음, 느린 어택과 떨림. brass 면 걸러낸 톱니파를 겹친다
-  const a = AU.ctx, o = a.createOscillator(), o2 = a.createOscillator(), g = a.createGain(), g2 = a.createGain(), lfo = a.createOscillator(), lg = a.createGain(), end = t + dur + .3;
-  o.type = 'sine'; o.frequency.value = f; o2.type = brass ? 'sawtooth' : 'triangle'; o2.frequency.value = brass ? f : f * 2; g2.gain.value = brass ? .3 : .13;
-  lfo.frequency.value = 5.3; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(f * .006, t + Math.min(.3, dur * .7)); lfo.connect(lg); lg.connect(o.frequency); lg.connect(o2.frequency);
-  vEnv(g, t, vol, brass ? .02 : .05, dur * .92, .16);
-  if (brass) { const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400; o2.connect(lp); lp.connect(g2); } else o2.connect(g2);
-  o.connect(g); g2.connect(g); g.connect(AU.bgmG);
-  for (const n of [o, o2, lfo]) { n.start(t); n.stop(end); }
-}
-function vHarp(f, t, vol, len, type) {      // 뜯는 현: 빠르게 울리고 길게 잦아든다
-  const a = AU.ctx, o = a.createOscillator(), o2 = a.createOscillator(), g = a.createGain(), g2 = a.createGain();
-  o.type = type || 'triangle'; o.frequency.value = f; o2.type = 'sine'; o2.frequency.value = f * 2.005; g2.gain.value = .22;
-  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + .006); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-  o.connect(g); o2.connect(g2); g2.connect(g); g.connect(AU.bgmG); o.start(t); o2.start(t); o.stop(t + len + .05); o2.stop(t + len + .05);
-}
-function vPad(fs, t, dur, vol) {      // 현악 화음: 살짝 어긋난 톱니파를 어둡게 걸러 깐다
-  const a = AU.ctx, lp = a.createBiquadFilter(), g = a.createGain(); lp.type = 'lowpass'; lp.frequency.value = 1000; lp.Q.value = .4;
-  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + .25); g.gain.setValueAtTime(vol, t + Math.max(.3, dur - .15)); g.gain.linearRampToValueAtTime(0.0001, t + dur + .3);
-  for (const f of fs) for (const det of [-6, 6]) { const o = a.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = det; o.connect(lp); o.start(t); o.stop(t + dur + .35); }
-  lp.connect(g); g.connect(AU.bgmG);
-}
-function vBass(f, t, dur, vol) {
-  const a = AU.ctx, o = a.createOscillator(), o2 = a.createOscillator(), g = a.createGain(), g2 = a.createGain();
-  o.type = 'sine'; o.frequency.value = f; o2.type = 'triangle'; o2.frequency.value = f * 2; g2.gain.value = .3;
-  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + .02); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g); o2.connect(g2); g2.connect(g); g.connect(AU.bgmG); o.start(t); o2.start(t); o.stop(t + dur + .05); o2.stop(t + dur + .05);
-}
-function vKick(t, vol) { const a = AU.ctx, o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(42, t + .13); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + .2); o.connect(g); g.connect(AU.bgmG); o.start(t); o.stop(t + .25); }
-function mtof(m) { return 440 * Math.pow(2, (m - 69) / 12); }
-function bgmStop() { if (AU.timer) clearInterval(AU.timer); AU.timer = 0; AU.cur = null; }
-function bgmPlay(name) {
-  AU.want = name || null; if (!AU.ctx) return;
-  if (!name || (G.s && !G.s.opt.bgm)) { bgmStop(); return; }
-  if (AU.cur === name && AU.timer) return;
-  bgmStop(); AU.cur = name; AU.step = 0; AU.next = AU.ctx.currentTime + 0.12; AU.timer = setInterval(bgmTick, 60);
-}
-function bgmTick() {
-  const a = AU.ctx, tr = TRACKS[AU.cur]; if (!a || !tr || a.state !== 'running') return;
-  const sd = 60 / tr.bpm / 2, spb = tr.spb, nb = tr.ch.length;
-  if (AU.next < a.currentTime - 0.3) AU.next = a.currentTime + 0.05;
-  while (AU.next < a.currentTime + 0.25) { bgmStep(tr, AU.step, AU.next); AU.step++; AU.next += sd; }
-}
-function bgmStep(tr, step, t) {      // 여덟분음표 한 칸에 울릴 소리를 모두 예약한다
-  const sd = 60 / tr.bpm / 2, spb = tr.spb, nb = tr.ch.length;
-  {
-    const i = step % (nb * spb), bar = Math.floor(i / spb), s = i % spb, cn = tr.ch[bar], minor = cn.slice(-1) === 'm';
-    const root = NOTE[minor ? cn.slice(0, -1) : cn], third = minor ? 3 : 4, r4 = root + 12;
-    if (s === 0) {
-      if (tr.pad) vPad([mtof(r4), mtof(r4 + third), mtof(r4 + 7)], t, spb * sd, .05);
-      vBass(mtof(root - 12), t, sd * (spb === 6 ? 2.8 : 3.4), .5);
-    } else if (spb === 8 && s === 4 && tr.harp !== 'stab') vBass(mtof(root - 5), t, sd * 3, .34);
-    if (tr.harp === 'waltz') { if (s === 2 || s === 4) { vHarp(mtof(r4 + third), t, .15, 1.1); vHarp(mtof(r4 + 7), t, .13, 1.1); } }
-    else if (tr.harp === 'arp') vHarp(mtof([r4, r4 + 7, r4 + 12, r4 + 7, r4 + 12 + third, r4 + 7, r4 + 12, r4 + 7][s]), t, s % 2 ? .07 : .1, .8);
-    else if (tr.harp === 'sparkle') { if (bar % 2 === 0 && (s === 4 || s === 6)) vHarp(mtof(r4 + 24 + (s === 4 ? third : 7)), t, .1, 2); }
-    else if (tr.harp === 'stab') { vHarp(mtof(root + (s % 2 ? 0 : -12)), t, .3, .2, 'sawtooth'); if (s % 2 === 0) { vHarp(mtof(r4 + third), t, .07, .16, 'sawtooth'); vHarp(mtof(r4 + 7), t, .07, .16, 'sawtooth'); } }
-    if (tr.perc === 'light') { if (s === 2 || s === 6) noise(0.06, 0.09, 2600, t, AU.bgmG, 1.1); }
-    else if (tr.perc === 'drive') { if (s === 0 || s === 4 || (s === 3 && bar % 2)) vKick(t, .55); if (s === 2 || s === 6) noise(0.09, 0.2, 1900, t, AU.bgmG, .9); noise(0.025, 0.05, 7000, t, AU.bgmG, 1.5); }
-    const m = tr.mel[i];
-    if (m > 0) { let n = 1; while (n < 16 && tr.mel[(i + n) % tr.mel.length] === H && (i + n) < nb * spb) n++; vFlute(mtof(m), t, n * sd * .96, tr.lead === 'brass' ? .26 : .3, tr.lead === 'brass'); }
-  }
-}
-
 /* ---------- 저장 ---------- */
 /* 저장 칸 셋. slot 이 지금 하는 모험의 칸이고, 칸마다 이 기기(loc)와 계정(cld, refs)에 따로 남는다. 첫 칸은 칸이 하나이던 때의 자리 그대로라 예전 저장이 1번이 된다 */
 const SAVES = 3, SAVE = { slot: 0, loc: [null, null, null], cld: [null, null, null], refs: [null, null, null], ready: false, blocked: false, writing: false, last: 0, dirty: false, localOk: true };
@@ -185,7 +101,7 @@ function migrate(s) {
   for (const k in d) if (s[k] === undefined || s[k] === null && k !== 'egg') s[k] = d[k];
   s.cmd = s.cmd.filter(c => c && CLASSES[c.cls]).slice(0, ROSTER); if (!s.cmd.length) return null;
   for (const c of s.cmd) {
-    c.name = String(c.name || '지휘관').slice(0, 8); c.lv = clamp(c.lv | 0, 1, MAXLV); c.tier = Math.min(clamp(c.tier | 0, 1, NT), tierForLv(c.lv));
+    c.name = CAST[c.who] ? CAST[c.who].name : String(c.name || '지휘관').slice(0, 8); c.lv = clamp(c.lv | 0, 1, MAXLV); c.tier = Math.min(clamp(c.tier | 0, 1, NT), tierForLv(c.lv));
     c.exp = Math.max(0, +c.exp || 0); if ((s.v | 0) < 7) { const q = c.lv; c.exp = Math.floor(c.exp * (5.5 + q * .7 + q * q * .0055) / ((s.v | 0) < 5 ? 4.5 + q * .32 + q * q * .002 : 5.5 + q * .5 + q * q * .004)); }      // 필요한 경험치가 늘었다: 막대가 차 있던 만큼은 그대로
     c.sp = Math.max(0, c.sp | 0); c.ai = (c.ai | 0) % 3; c.auto = !two && !!c.auto; if (two && c.lv > 1) c.free = 1;      // 저절로 나뉘어 있던 포인트를 한 번은 공짜로 돌려받게
    
@@ -208,7 +124,7 @@ function migrate(s) {
   if (!ZONES[s.map] || ZONES[s.map].scn) s.map = 'town';
   s.active = clamp(s.active | 0, 0, s.cmd.length - 1); s.gold = Math.max(0, Math.floor(+s.gold || 0)); s.play = Math.max(0, +s.play || 0); s.kills = Math.max(0, s.kills | 0);
   if (!s.q || typeof s.q.i !== 'number') s.q = { i: 0, n: 0 };
-  s.cmd[0].who = 'hero'; s.cmd.forEach((c, i) => { if (!i) delete c.sex; else if (c.sex !== 'f' && c.sex !== 'm') c.sex = c.who === 'girl' ? 'f' : 'm'; });      // 고르기 전부터 함께한 동료는 보던 모습 그대로
+  s.cmd[0].who = 'hero'; s.cmd.forEach((c, i) => { if (!i) delete c.sex; else if (c.who === 'girl') c.sex = 'f'; else if (c.sex !== 'f' && c.sex !== 'm') c.sex = 'm'; });      // 고르기 전부터 함께한 동료는 보던 모습 그대로
   delete s.cmd[0].bench; { let n = 0; for (const c of s.cmd) if (!c.bench && ++n > CREW) c.bench = 1; } if (s.cmd[s.active].bench) s.active = 0;
   for (const k of ['opt', 'tips', 'asks', 'flags', 'seen', 'inv', 'eggs', 'story']) if (!s[k] || typeof s[k] !== 'object') s[k] = d[k];
   for (const k in d.opt) if (s.opt[k] === undefined) s.opt[k] = d.opt[k];
@@ -216,7 +132,9 @@ function migrate(s) {
   if ((s.v | 0) < 4 && (s.seen.forest || s.flags.s1)) { s.flags.s0 = 1; s.story.pre_s0 = s.story.post_s0 = 1; }      // 이미 숲에 다니던 사람은 초원 보스에게 막히지 않게
   if ((s.v | 0) < 4 && s.cmd.length > 2 + s.cmd.filter(c => c.who === 'kai').length) s.hired = 1;
   for (const c of s.cmd) { if (!Array.isArray(c.web)) c.web = []; webClean(c, s); }
-  s.v = 7;
+  if ((s.v | 0) < 8) { const i = s.q.i; if (i > 16) s.q.i += 2; else if (i > 12 || i === 12 && s.seen.citadel) s.q.i++;      // 퀘스트 둘(왕도의 부름, 하늘에 열린 문)이 사이에 끼었다
+    storySkip(s); s.fresh8 = 1; }      // 이야기가 새로 쓰였다: 이미 지나온 곳의 장면은 본 것으로 두고 다시 보기에 넣는다
+  s.v = 8;
   return s;
 }
 function serialize() {
@@ -307,7 +225,7 @@ function startGame(isNew) {
   storyHide();
   G.paused = 0; $('title').hidden = true; $('hud').hidden = false; G.started = true; G.saveT = 0; W.auto = false;
   resize(); enterMap(G.s.map || 'town', G.s.x, G.s.y); questCheck(); hudDirty();
-  if (isNew) { W.grace = 0; storyCheck(); }
+  if (isNew) { W.grace = 0; storyCheck(); } else if (G.s.fresh8) storyBack();
   saveGame(true, !isNew);
 }
 function newGame(name, cls, slot) { SAVE.slot = slot || 0; SAVE.dirty = false; SAVE.last = 0; G.s = freshSave(name, cls); G.fresh = !SAVE.ready; UI.cr = null; startGame(true); }
@@ -397,13 +315,13 @@ function bindInput() {
   cv.addEventListener('wheel', e => { if (!G.started || !W.map || !W.map.fine || B.on || UI.stack.length) return; e.preventDefault(); townZoom(townZ() * Math.exp(-e.deltaY * .0012)); }, { passive: false });
   cv.addEventListener('contextmenu', e => e.preventDefault());
   $('evo').addEventListener('pointerdown', e => { evoClose(); e.preventDefault(); });
-  $('story').addEventListener('click', e => { auInit(); if (e.target.id === 'st-skip') storyEnd(); else storyNext(); });
+  $('story').addEventListener('click', e => { auInit(); storyClick(e); });
   window.addEventListener('keydown', e => {
     const tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA') { if (e.key === 'Enter') e.target.blur(); return; }
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; auInit();
     if (EVO.on) { if (k === 'Enter' || k === ' ' || k === 'Escape') evoClose(); e.preventDefault(); return; }      // 전직 연출 중에는 넘기기만 받는다
-    if (STY.on && !UI.stack.length) { if (k === 'Enter' || k === ' ' || k === 'ArrowRight') { if (!e.repeat) storyNext(); } else if (k === 'Escape') storyEnd(); e.preventDefault(); return; }
+    if (STY.on && !UI.stack.length) { if (k === 'Enter' || k === ' ' || k === 'ArrowRight') { if (!e.repeat) storyNext(); } else if (k === 'Escape') storyEnd(); else if (k === 'a') $('st-auto').click(); e.preventDefault(); return; }
     if (k === 'Escape') { if (UI.stack.length) { if (!UI.stack[UI.stack.length - 1].o.noClose) closeModal(); } else if (B.on && B.mode === 'skill') bCancel(); else if (G.started) openMenu('cmd'); e.preventDefault(); return; }
     if (!G.started || UI.stack.length) return;
     if (k.startsWith('Arrow') || k === ' ' || k === 'Tab') e.preventDefault();

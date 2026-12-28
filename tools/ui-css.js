@@ -52,7 +52,6 @@ const rules = `
 #deny{${nine(bar('#8b4046', LINE), '0 12', '0 12px')}padding:5px 20px!important}
 #mini{border-radius:2px!important;box-shadow:0 0 0 2px ${SL2},0 0 0 3.300px ${LINE},0 2px 8px rgba(24,26,44,.4)!important}
 #st-box{border-radius:12px!important;background:#f8f1e1!important;box-shadow:0 0 0 1.500px #a8966a,inset 0 0 0 3px #f8f1e1,inset 0 0 0 4px #d8cba5,0 8px 22px rgba(24,26,44,.45)!important;color:#4a463f} #st-text{font-family:var(--f-head)!important} #st-name{${nine(bar('#c3b180', '#8f7d50'), '0 12', '0 12px')}color:#3f3a2c;left:22px!important;padding:3px 22px!important} #st-box::after{color:${SL1}!important}
-#st-title{${nine(bar('#3f455e', LINE), '0 12', '0 12px')}color:#fbf5e3;padding:5px 20px!important}
 .web-top .btn.sm{padding-left:10px;padding-right:10px}
 @@#bsk .sk span{letter-spacing:-.06em}
 @@#bcmd{width:236px} #hud.battle #brow{justify-content:flex-end;flex-wrap:nowrap;margin-top:0} #brow .btn{flex:none!important} #brow #btn-end{flex-basis:auto!important} #bsk .sk{height:50px!important;padding-top:3px!important} #bsk .sk em{top:4px!important;font-size:10.500px!important} #bsk .sk>b{top:18px!important} #bsk .sk span{padding-top:0!important;font-size:10.500px!important;white-space:nowrap;overflow:visible;letter-spacing:-.5px}

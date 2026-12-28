@@ -2,17 +2,18 @@
 """장비 그림 만들기: python3 tools/gear-icons.py   (opencv-python, numpy, cairocffi)
 art/gear/<종류>.webp 한 장에 1~12등급이 왼쪽부터 놓인다(한 칸 128×128). one 은 하나뿐인 장신구, use 는 물약과 알이다.
 무기, 방패, 갑옷, 신발은 그 단의 캐릭터 그림에서 잘라 쓰고, 캐릭터에게 없는 것은 같은 화풍으로 그린다.
-캐릭터 그림(art/inf1.webp …)을 새로 그렸으면 다시 돌린다. 자세나 크기가 달라졌으면 아래 좌표도 고친다."""
+캐릭터 그림(art/inf1.webp …)을 새로 그렸으면 다시 돌린다. 1~11단은 한 직업의 자세가 같아 자르는 자리도 하나이고 12단만 따로 적는다. 자세가 달라졌으면 아래 좌표도 고친다."""
 import json, os, re, sys
 import cv2, numpy as np, cairocffi as cairo
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'art'); OUT = os.path.join(ROOT, 'gear')
 N, Q = 128, 2; B = 96 * Q      # 한 칸 크기. 그릴 때의 좌표는 0..96 이고 Q 배로 그린다
 M = json.load(open(os.path.join(ROOT, 'meta.json'))); _pics = {}
+MOVE = dict(inf11=1.64, pike11=2.89, arc10=1.35, arc11=1.75, mage11=1.47, priest2=-.16, priest3=1.46, priest4=1.09, priest5=.96, priest6=1.54, priest7=1.13, priest8=.89, priest9=.77, priest10=.95, priest11=1.09)      # 1단보다 이만큼 오른쪽에 놓인 그림
 
 # ---------- 캐릭터 그림에서 자르기 ----------
 def pic(k, n):
     if k not in _pics: _pics[k] = cv2.imread(os.path.join(ROOT, k + '.webp'), -1)
-    x, y, w, h, ax, ay, px = M[k]['f'][n]; return _pics[k][y:y + h, x:x + w], (ax, ay, px)
+    x, y, w, h, ax, ay, px = M[k]['f'][n]; return _pics[k][y:y + h, x:x + w], (ax + MOVE.get(k, 0) * px, ay, px)
 def view(k, n, S, x0, x1, y0, y1, deg=0, about=(0, 0)):
     """게임 단위 x0..x1, y0..y1 을 한 단위 S 픽셀로. about 을 축으로 deg 만큼 돌린다. 알파를 미리 곱한 BGRA"""
     c, (ax, ay, px) = pic(k, n); f = S / px; a = np.radians(deg); ca, sa = np.cos(a), np.sin(a)
@@ -65,7 +66,7 @@ def star(cx, cy, r, k=.42, n=5, a0=-90):
     return 'M' + ' L'.join(f'{cx + (r if i % 2 == 0 else r * k) * np.cos(np.radians(a0 + 180 / n * i)):.2f} {cy + (r if i % 2 == 0 else r * k) * np.sin(np.radians(a0 + 180 / n * i)):.2f}' for i in range(2 * n)) + ' Z'
 _LT = np.float32([-.52, -.68, .62]); _LT /= np.linalg.norm(_LT); _YY, _XX = np.mgrid[0:B, 0:B].astype(np.float32) / B - .5
 class Icon:
-    def __init__(s): s.px = 1; s.c = np.zeros((B, B, 4), np.float32); s.m = cairo.Matrix(Q, 0, 0, Q, 0, 0)
+    def __init__(s): s.c = np.zeros((B, B, 4), np.float32); s.m = cairo.Matrix(Q, 0, 0, Q, 0, 0)
     def turn(s, deg, x=48, y=48, k=1): s.m = cairo.Matrix(Q, 0, 0, Q, 0, 0); s.m.translate(x, y); s.m.rotate(np.radians(deg)); s.m.scale(k, k); s.m.translate(-x, -y); return s
     def mask(s, d, flip=False, w=0, dx=0, dy=0, even=False):
         f = cairo.ImageSurface(cairo.FORMAT_A8, B, B); g = cairo.Context(f); g.set_line_join(cairo.LINE_JOIN_ROUND); g.set_line_cap(cairo.LINE_CAP_ROUND)
@@ -103,139 +104,113 @@ class Icon:
         m = cv2.GaussianBlur(cv2.dilate(s.mask(d, flip, w), np.ones((5, 5), np.uint8)), (0, 0), r * Q / 2).astype(np.float32) / 255 * a; p = hexc(col); k = 1 - s.c[..., 3:] / 255
         s.c[..., :3] += p * m[..., None] * k; s.c[..., 3:] += 255 * m[..., None] * k
     def put(s, im, m):      # 잘라 낸 그림을 2×3 행렬로 놓는다
-        s.px = 0; q = cv2.warpAffine(im, np.float32(m), (B, B), flags=cv2.INTER_AREA if abs(m[0][0]) < .6 else cv2.INTER_LINEAR); s.c = s.c * (1 - q[..., 3:] / 255) + q
+        q = cv2.warpAffine(im, np.float32(m), (B, B), flags=cv2.INTER_AREA if abs(m[0][0]) < .6 else cv2.INTER_LINEAR); s.c = s.c * (1 - q[..., 3:] / 255) + q
     def rim(s, w=1.0, col='140c12', th=150):      # 다 그린 뒤 바깥에 두르는 테
         a = np.clip((s.c[..., 3] - th) / (255 - th), 0, 1); k = int(round(w * Q)); o = cv2.dilate(a, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * k + 1, 2 * k + 1))); o = cv2.GaussianBlur(o, (0, 0), .6)[..., None] * (1 - s.c[..., 3:] / 255)
         s.c[..., :3] += hexc(col) * o; s.c[..., 3:] += 255 * o; return s
-    def done(s):
-        if not s.px: return cv2.resize(s.c, (N, N), interpolation=cv2.INTER_AREA)
-        c = cv2.resize(s.c, (64, 64), interpolation=cv2.INTER_AREA); a = c[..., 3:]; k = a > 128; c = np.where(k, c * 255 / np.maximum(a, 1), c * (a < 90)); return cv2.resize(c.astype(np.float32), (N, N), interpolation=cv2.INTER_NEAREST)      # 새로 그린 것은 캐릭터 그림처럼 굵은 점으로
+    def done(s): return cv2.resize(s.c, (N, N), interpolation=cv2.INTER_AREA)
 
-# ---------- 자르는 자리 (view 로 본 픽셀 좌표) ----------
-def half(k, b, S, P, c, right, sx=1.2, H=176, whole=False, snapr=8, skin=0):
-    """몸통의 반쪽을 잘라 c 를 축으로 뒤집어 붙인다. right: 그림의 오른쪽 절반을 쓴다. whole: 통째로"""
-    im = view(k, 'idle', S, *b); d = -7 if right else 7; m = poly(im.shape, snap(im, P if whole else [(P[0][0] + d, P[0][1])] + P + [(P[-1][0] + d, P[-1][1])], r=snapr, closed=whole))
-    if skin:      # 가운데에서 skin 픽셀 넘게 떨어진 살색(손, 팔)을 뺀다
-        hsv = cv2.cvtColor(np.uint8(np.clip(im[..., :3] / np.maximum(im[..., 3:], 1) * 255, 0, 255)), cv2.COLOR_BGR2HSV); sk = cv2.inRange(hsv, (2, 60, 190), (16, 175, 255)); sk = cv2.morphologyEx(sk, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)); sk[:, max(0, c - skin):c + skin] = 0; m[cv2.dilate(sk, np.ones((5, 5), np.uint8)) > 0] = 0
-    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (17, 17)))      # 삐져나온 외곽선 조각
-    if not whole: m[:, :c] = m[:, :c] if not right else 0; m[:, c + 1:] = 0 if not right else m[:, c + 1:]
-    q = keep(im, m); ys, xs = np.nonzero(m > 60); y0, y1 = ys.min(), ys.max(); f = H / (y1 - y0); I = Icon(); wd = (xs.max() - xs.min()) * (1 if whole else 2) * f * sx; fx = f * sx * min(1, 178 / wd); oy = B / 2 - f * (y0 + y1) / 2
-    if whole: I.put(q, [[fx, 0, B / 2 - fx * (xs.min() + xs.max()) / 2], [0, f, oy]]); return I.rim()
-    for d in (1, -1): I.put(q, [[fx * d, 0, B / 2 - fx * d * c], [0, f, oy]])
+# ---------- 자르는 자리 (게임 단위. 왼쪽 -, 위 +) ----------
+def cut(k, n, S, P, r=.4, bend=.25, closed=True, pad=1.2, out=0):
+    """꼭짓점 P 로 두른 자리를 가까운 검은 외곽선에 맞춰 자른다. 돌려주는 것: 그림, 마스크, 그림 왼쪽 위의 게임 단위 자리"""
+    x0, x1 = min(x for x, _ in P) - pad, max(x for x, _ in P) + pad; y0, y1 = min(y for _, y in P) - pad, max(y for _, y in P) + pad
+    im = view(k, n, S, x0, x1, y0, y1); L = [((x - x0) * S, (y1 - y) * S) for x, y in P]; return im, poly(im.shape, snap(im, L, r=r * S, bend=bend, out=out, closed=closed)), (x0, y1)
+def half(k, P, c, sx=1.2, H=176, S=24, left=False, r=.35, back=False):
+    """몸통의 반쪽(P 의 첫 점과 끝 점은 가운데 줄 x=c 위)을 잘라 뒤집어 붙인다. left: 그림의 왼쪽 반. 살색(목, 손)은 뺀다"""
+    d = .5 if left else -.5; im, m, (x0, y1) = cut(k, 'idle', S, [(c + d, P[0][1])] + P + [(c + d, P[-1][1])], r, closed=False); cx = int(round((c - x0) * S))
+    if left: im, m, cx = im[:, ::-1], m[:, ::-1].copy(), im.shape[1] - 1 - cx
+    hsv = cv2.cvtColor(np.uint8(np.clip(im[..., :3] / np.maximum(im[..., 3:], 1) * 255, 0, 255)), cv2.COLOR_BGR2HSV); sk = cv2.morphologyEx(cv2.inRange(hsv, (5, 28, 215), (18, 115, 255)), cv2.MORPH_OPEN, np.ones((4, 4), np.uint8)); m[cv2.dilate(sk, np.ones((7, 7), np.uint8)) > 0] = 0
+    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (13, 13))); m[:, :cx] = 0      # 삐져나온 외곽선 조각
+    if back:      # 앞이 트인 옷: 트임 사이로 안쪽 천이 보인다
+        dim = im[m > 200][:, :3].mean(0) * .32; first = np.where((m > 128).any(1), (m > 128).argmax(1), 0); low = np.nonzero(m[:, cx + 2] > 128)[0].max()
+        for y in range(low, len(m)): f0 = first[y]; e = f0 - cx > 1; im[y, cx:f0 + 3] = [*dim, 255] if e else im[y, cx:f0 + 3]; m[y, cx:f0 + 3] = 255 if e else m[y, cx:f0 + 3]
+    q = keep(im, m); ys, xs = np.nonzero(m > 60); y0, y9 = ys.min(), ys.max(); f = H / (y9 - y0); fx = f * min(sx, 178 / (2 * (xs.max() - cx) * f)); oy = B / 2 - f * (y0 + y9) / 2; I = Icon()
+    for d in (1, -1): I.put(q, [[fx * d, 0, B / 2 - fx * d * cx], [0, f, oy]])
     return I.rim()
-HC = {1: .775, 2: .725, 3: .95, 4: .75, 5: -2.3, 6: -.825, 7: -2.05, 8: -2.15, 9: -3.5, 10: -3.7, 11: -.55, 12: -.925}
-HB = {1: (.95 - 6), 2: .75 - 6, 3: 1 - 6, 4: .8 - 6, 5: -2.4 - 6, 6: -.75 - 6, 7: -2 - 6, 8: -2.1 - 6, 9: -3.4 - 6, 10: -3.7 - 6, 11: -.5 - 6, 12: -.9 - 6}      # 보는 창의 왼쪽 끝
-HEAVY = {1: (118, [(70, 22), (30, 45), (12, 85), (38, 96), (62, 100), (62, 190), (50, 238), (118, 254), (172, 236), (157, 185), (157, 100), (170, 92), (184, 70), (175, 45), (150, 28), (118, 72), (98, 72)]),
-    2: (118, [(118, 48), (133, 34), (150, 36), (190, 42), (212, 85), (186, 94), (175, 110), (172, 150), (172, 190), (180, 215), (118, 225)]),
-    3: (116, [(116, 42), (140, 33), (165, 38), (200, 55), (212, 88), (182, 96), (172, 120), (170, 165), (178, 238), (116, 250)]),
-    4: (118, [(118, 46), (138, 38), (168, 50), (181, 80), (176, 103), (159, 105), (158, 160), (166, 180), (184, 240), (150, 252), (142, 212), (118, 200)]),
-    5: (109, [(109, 30), (145, 33), (165, 45), (174, 85), (160, 100), (149, 98), (148, 145), (160, 165), (178, 218), (150, 226), (131, 222), (128, 262), (109, 272)]),
-    6: (117, [(117, 42), (150, 24), (180, 50), (191, 88), (165, 110), (160, 150), (168, 165), (190, 215), (165, 235), (140, 228), (117, 240)]),
-    7: (113, [(113, 40), (150, 32), (205, 45), (206, 88), (170, 103), (165, 110), (160, 165), (184, 245), (150, 250), (138, 212), (113, 210)]),
-    8: (116, [(116, 45), (145, 35), (180, 55), (178, 92), (158, 98), (150, 150), (160, 165), (180, 225), (150, 232), (135, 205), (116, 205)]),
-    9: (121, [(121, 45), (150, 28), (170, 55), (176, 95), (152, 105), (150, 165), (175, 185), (187, 238), (165, 246), (140, 240), (121, 268)]),
-    10: (121, [(121, 45), (150, 28), (190, 40), (193, 100), (165, 115), (158, 165), (175, 180), (187, 238), (160, 246), (145, 235), (121, 266)]),
-    11: (121, [(121, 45), (150, 35), (185, 55), (186, 95), (160, 105), (155, 165), (175, 190), (187, 240), (150, 246), (121, 263)]),
-    12: (121, [(121, 45), (150, 30), (195, 55), (199, 95), (170, 105), (165, 165), (190, 185), (195, 235), (165, 242), (121, 263)])}
-LIGHT = {1: (134, [(134, 48), (160, 12), (178, 20), (199, 50), (185, 78), (166, 84), (180, 130), (178, 165), (191, 212), (180, 227), (134, 226)]),
-    2: (133, [(133, 48), (160, 10), (180, 28), (198, 60), (195, 88), (178, 86), (174, 110), (178, 150), (190, 215), (170, 228), (133, 217)]),
-    3: (136, [(136, 48), (160, 8), (185, 20), (199, 50), (190, 66), (176, 82), (178, 130), (182, 165), (193, 217), (185, 230), (136, 216)]),
-    4: (135, [(135, 48), (160, 10), (180, 20), (195, 50), (196, 75), (179, 88), (180, 130), (178, 165), (189, 212), (180, 228), (135, 225)]),
-    5: (176, [(176, 48), (195, 15), (220, 25), (236, 45), (226, 60), (222, 88), (218, 130), (222, 160), (240, 232), (228, 250), (195, 262), (176, 240)]),
-    6: (189, [(189, 48), (212, 15), (235, 28), (246, 58), (232, 76), (235, 130), (235, 165), (244, 217), (225, 226), (212, 208), (189, 246)]),
-    7: (134, [(134, 48), (165, 10), (182, 22), (200, 60), (195, 92), (179, 92), (178, 130), (178, 165), (194, 217), (175, 222), (160, 208), (145, 246), (134, 247)]),
-    8: (135, [(135, 48), (165, 10), (185, 25), (200, 55), (190, 80), (180, 90), (180, 130), (180, 165), (191, 217), (170, 231), (155, 215), (135, 236)]),
-    9: (135, [(135, 48), (165, 10), (182, 22), (205, 60), (195, 92), (179, 92), (178, 130), (178, 165), (194, 217), (175, 222), (160, 208), (145, 246), (135, 247)]),
-    10: (179, [(179, 48), (200, 10), (225, 25), (240, 60), (225, 86), (222, 130), (225, 165), (236, 217), (215, 222), (203, 206), (190, 240), (179, 246)]),
-    11: (186, [(186, 48), (210, 10), (230, 20), (250, 55), (236, 86), (228, 100), (230, 130), (232, 165), (246, 217), (225, 226), (210, 210), (186, 249)]),
-    12: (170, [(170, 48), (190, 15), (215, 20), (236, 50), (235, 78), (216, 82), (215, 130), (215, 165), (226, 217), (205, 223), (193, 206), (170, 248)])}
-ROBE = {1: (187, [(187, 84), (165, 50), (100, 55), (75, 120), (45, 200), (60, 210), (108, 212), (112, 235), (100, 264), (140, 273), (187, 272)]),
-    2: (193, [(193, 94), (160, 55), (110, 33), (80, 65), (75, 100), (60, 130), (85, 137), (60, 205), (115, 210), (118, 235), (95, 285), (150, 296), (185, 288), (193, 240)]),
-    3: (205, [(205, 112), (185, 75), (170, 45), (130, 60), (95, 90), (52, 195), (60, 206), (122, 210), (118, 240), (75, 347), (180, 369), (195, 300), (205, 235)]),
-    4: (204, [(204, 58), (180, 28), (150, 30), (110, 60), (88, 95), (100, 105), (62, 195), (75, 206), (125, 210), (122, 240), (80, 347), (110, 361), (187, 366), (196, 300), (204, 225)]),
-    5: (199, [(199, 90), (170, 60), (150, 48), (110, 55), (100, 80), (93, 100), (55, 200), (115, 210), (115, 240), (82, 347), (110, 359), (199, 357)]),
-    6: (202, [(202, 92), (170, 50), (110, 55), (88, 85), (95, 100), (62, 195), (75, 206), (125, 210), (125, 235), (85, 347), (110, 361), (190, 363), (198, 300), (202, 225)]),
-    7: (211, [(211, 80), (170, 60), (130, 38), (103, 60), (110, 95), (80, 130), (65, 160), (72, 201), (135, 212), (132, 240), (95, 347), (120, 361), (192, 366), (204, 280), (211, 215)]),
-    8: (200, [(200, 72), (165, 60), (130, 30), (110, 40), (93, 75), (95, 95), (62, 195), (75, 209), (125, 208), (120, 240), (85, 347), (110, 366), (200, 369)]),
-    9: (203, [(203, 100), (185, 65), (150, 40), (100, 50), (78, 100), (85, 130), (60, 195), (70, 206), (125, 212), (120, 240), (85, 347), (105, 361), (203, 366)]),
-    10: (207, [(207, 87), (180, 70), (165, 35), (110, 40), (93, 70), (110, 90), (70, 180), (65, 196), (125, 207), (118, 235), (80, 347), (110, 361), (207, 366)]),
-    11: (237, [(237, 78), (200, 45), (185, 33), (150, 60), (120, 100), (100, 160), (92, 200), (150, 212), (150, 240), (115, 347), (140, 366), (217, 371), (228, 300), (237, 220)]),
-    12: (222, [(222, 88), (185, 50), (150, 45), (110, 70), (93, 110), (105, 120), (75, 180), (75, 201), (140, 210), (140, 235), (100, 342), (120, 356), (190, 366), (205, 340), (222, 366)])}
-SHIELD = {1: [], 2: [], 3: [], 4: [(-6, 15.4), (-4.3, 14.6), (-2.2, 13.3), (-2.35, 9.3), (-3.2, 7.3), (-4.6, 5.7), (-6.3, 7.6), (-7.2, 9.7), (-7.9, 13.2)],
-    5: [(-11.4, 14.6), (-8.8, 13.7), (-6.1, 13.3), (-6.6, 10.3), (-8.3, 7.1), (-10.8, 5.3), (-11.8, 7.5), (-12.2, 10)], 6: [(-7.8, 15.9), (-6.4, 14.6), (-4.3, 13.3), (-4.5, 9.8), (-5.7, 7.2), (-8, 4.8), (-9.8, 7), (-10.8, 9.6), (-11, 13.1), (-9.4, 14.2)],
-    7: [(-10.8, 13.2), (-5.6, 11.9), (-7.7, 3.4), (-10.6, 2.1), (-12.3, 4.8)], 8: [(-8.4, 14.4), (-6, 12.8), (-6.2, 9), (-7.6, 6.3), (-9.7, 8), (-10.6, 9.7), (-10.8, 13.5)],
-    9: [(-12.1, 12.2), (-9.2, 12.5), (-6.4, 10.5), (-7, 8), (-8.4, 6.2), (-10.9, 5.2), (-12.3, 8), (-12.5, 10.2)], 10: [(-11.2, 12.4), (-8.4, 12.9), (-5.6, 12.3), (-5.7, 9.8), (-6.5, 7), (-8.2, 5.5), (-10.3, 7.4), (-11.4, 10.2)],
-    11: [(-10.1, 13), (-5.7, 14), (-2.9, 9.4), (-8.8, 5.4)], 12: [(-8, 16), (-6.6, 13.6), (-4.2, 11.7), (-5.3, 8.6), (-7.2, 5.6), (-9.4, 8.2), (-10.9, 11.5), (-9.2, 13.6)]}
-def a_heavy(t): c, P = HEAVY[t]; return half(f'inf{t}', (HB[t], HB[t] + 13, 4, 19), 20, P, c, True, 1.22, whole=t == 1, skin=42)
-def a_light(t): c, P = LIGHT[t]; return half(f'arc{t}', (-6, 7, 5, 19), 20, P, c, True, 1.35, skin=26)
-def a_robe(t): c, P = ROBE[t]; return half(f'mage{t}', (-9, 4, 0, 20), 20, P, c, False, 1.0, skin=26)
-def o_shield(t):
-    if t in (8, 11):      # 그림에서는 비스듬히 놓여 있거나 망토에 묻혀 있어 반듯하게 다시 그린다
-        I = Icon(); d = 'M48 6 C62 13 74 14 86 13 C88 48 78 74 48 92 C18 74 8 48 10 13 C22 14 34 13 48 6 Z'; I.part(d, 'gold' if t > 8 else 'gun', R=4); m = I.part('M48 12 C60 18 71 19 80 19 C81 48 72 69 48 85 C24 69 15 48 16 19 C25 19 36 18 48 12 Z', 'dark', R=16, grad=.5); I.fill('M48 12 C36 18 25 19 16 19 C15 48 24 69 48 85 Z', 'ffffff', clip=m, a=.07)
-        if t == 8: I.line('M48 13 L48 84 M17 40 C34 36 62 36 79 40', 'gold2', 1.5, clip=m); I.gem(48, 38, 5, 5, 'crimson'); return I.rim()
-        I.part(star(48, 47, 25), 'gold', R=9); [I.line(f'M48 47 L{48 + 25 * np.cos(np.radians(72 * i - 90)):.1f} {47 + 25 * np.sin(np.radians(72 * i - 90)):.1f}', 'gold1', 1) for i in range(5)]; return I.rim()
-    b = (-14, 0, 1, 17); S = 20; im = view(f'inf{t}', 'idle', S, *b); P = SHIELD[t]
-    if not P: a = np.radians(9); P = [(-5.55 + 4.9 * np.cos(u) * -np.sin(a) - 3.15 * np.sin(u) * np.cos(a), 10.42 + 4.9 * np.cos(u) * np.cos(a) - 3.15 * np.sin(u) * np.sin(a)) for u in np.linspace(0, 2 * np.pi, 40, endpoint=False)]
-    m = poly(im.shape, snap(im, [((x - b[0]) * S, (b[3] - y) * S) for x, y in P], out=.06 if t in (5, 8, 11) else 0)); q = keep(im, m)
-    deg = {5: -14, 7: -16, 9: -15}.get(t, 0); a = np.radians(deg); sx = 1.42 if t < 4 else {4: 1.3, 5: 1.12, 6: 1.12, 8: 1.45, 9: 1.1, 10: 1.18, 12: 1.15}.get(t, 1.1); r = np.float32([[np.cos(a) * sx, -np.sin(a) * sx], [np.sin(a), np.cos(a)]])
-    ys, xs = np.nonzero(m > 60); p = r @ np.float32([xs, ys]); w, h = np.ptp(p[0]), np.ptp(p[1]); f = min(166 / w, 178 / h); r = r * f; ce = np.float32([(p[0].min() + p[0].max()) / 2, (p[1].min() + p[1].max()) / 2]) * f
+_HV = lambda a, b, d: [(1.05, 15.9), (2, 16.35), a, b, d, (3.7, 13.6), (3, 13.4), (2.7, 11.6), (3, 10), (3.5, 8.2), (2.3, 7.8), (1.05, 7.9)]
+HV = _HV((2.9, 16.35), (3.6, 15.5), (4, 14.4))
+HEAVY = {1: [(1.05, 15.9), (2, 16.4), (2.9, 15.3), (3.5, 14.2), (3.3, 13.8), (2.9, 13.4), (2.6, 11.6), (3, 9.6), (3.4, 8.3), (1.05, 7.8)], 7: _HV((3.2, 16.2), (4.4, 15.4), (4.3, 14.3)), 10: _HV((3.2, 16.4), (4.2, 15.4), (4.4, 14.3)), 11: _HV((3.2, 16.4), (3.9, 15.5), (4.4, 14.6)),
+    12: [(5.35, 15.2), (4.3, 15.6), (3.4, 16.5), (1.5, 16.8), (.2, 16), (-.7, 15.2), (-1, 14.5), (-.8, 13.9), (.8, 13.2), (1.7, 13.9), (1.8, 12.8), (2.4, 12.2), (2.3, 10.8), (1.7, 10.5), (.6, 8.1), (2.5, 7.6), (3.5, 7.7), (4, 8.8), (4.1, 7), (5.35, 5.9)]}
+def a_heavy(t): return half(f'inf{t}', HEAVY.get(t, HV), 1.05 if t < 12 else 5.35, 1.3 if t < 12 else 1.05, left=t == 12)
+LT = [(1, 15.4), (2.2, 16.3), (3.3, 15.2), (3.7, 14), (2.9, 13.3), (2.55, 11.6), (2.8, 10), (3.2, 8.1), (1, 7.7)]
+LIGHT = {12: [(3.6, 15.1), (2.4, 15.4), (1.7, 16.4), (.8, 17), (-.6, 17), (-1.7, 16.1), (-2, 15), (-2, 13.9), (-.6, 13.4), (.2, 13.8), (.4, 12.6), (1.2, 12.2), (.4, 11.8), (.3, 10.8), (-1, 7.3), (1.3, 7.8), (1.9, 9.6), (1.9, 7.7), (3.6, 6.7)]}
+def a_light(t): return half(f'arc{t}', LIGHT.get(t, LT), 1 if t < 12 else 3.6, 1.4 if t < 12 else 1.1, left=t == 12)
+RB = [(1, 16.2), (2.1, 16.6), (3.2, 15.8), (5.9, 13.8), (5.95, 10.3), (3.5, 11.2), (3.4, 9), (4.4, 4.2), (2.4, 3), (1.5, 8.6), (1, 9)]
+ROBE = {1: RB[:6] + [(2.7, 11.4), (3, 9.6), (3.35, 8), (1, 7.7)], 2: RB[:7] + [(3.85, 5.7), (1.9, 5.3), (1.2, 7.6), (1, 7.8)], 3: RB[:7] + [(4.9, 3.6), (3.2, 2.3), (1.6, 8.6), (1, 9)],
+    12: [(3.9, 14.6), (4.9, 16.7), (5.3, 15.9), (5.9, 16.4), (6.8, 16.1), (7.3, 14.9), (7.7, 14), (7.5, 13.3), (8.7, 13.2), (8.8, 11.6), (6.2, 11.9), (5.4, 11.6), (5.4, 10.2), (8.1, 5.3), (7.9, 4.5), (6.2, 3.3), (5, 9.9), (3.9, 9.7)]}
+def a_robe(t): return half(f'mage{t}', ROBE.get(t, RB), 1 if t < 12 else 3.9, 1.35, back=t > 1)
+RND = [(-3.45 + 2.75 * np.cos(u), 11.75 + 3.4 * np.sin(u)) for u in np.linspace(0, 2 * np.pi, 40, endpoint=False)]
+KITE = [(-5.75, 12.8), (-5.7, 14.6), (-4.4, 14.9), (-3, 15.45), (-1.8, 14.4), (-.35, 13.7), (-.6, 11.4), (-1.5, 9.5), (-4.1, 7.45), (-5.2, 9.3), (-5.8, 11.2)]
+SHIELD = {1: RND, 2: RND, 6: [(-5.7, 12.6), (-5.65, 13.9), (-4.4, 14.4), (-3, 15.35), (-1.8, 14.1), (-.35, 13.4), (-.45, 12.2), (-.8, 10.9), (-1.7, 9.2), (-4.1, 7.45), (-5.2, 9.3), (-5.7, 11.2)], 7: [(-5.75, 13), (-5.6, 14.5), (-1.15, 13.5), (-1.45, 10), (-1.75, 7.8), (-2.2, 7.4), (-4.2, 6.1), (-6.05, 7.7), (-5.9, 11)],
+    11: [(-5.7, 12.4), (-5.65, 13.75), (-4.4, 14.3), (-3.1, 15.15), (-1.9, 14.1), (-.45, 13.4), (-.6, 11.5), (-1.5, 9.5), (-4.1, 7.35), (-5.2, 9.2), (-5.75, 11)]}
+def o_shield(t, S=24):
+    if t == 12:      # 12단은 대검을 두 손으로 들어 그림에 방패가 없다. 갑옷의 색과 별을 따라 새로 그린다
+        I = Icon(); wings(I, 'gold', 0, 4); I.part('M48 4 C61 11 72 13 83 12 C86 46 76 72 48 92 C20 72 10 46 13 12 C24 13 35 11 48 4 Z', 'gold', R=5); m = I.part('M48 12 C59 18 68 20 76 19 C78 46 69 67 48 83 C27 67 18 46 20 19 C28 20 37 18 48 12 Z', 'white', R=15, grad=.45); I.fill('M48 12 C37 18 28 20 20 19 C18 46 27 67 48 83 Z', '3a4468', clip=m, a=.13)
+        I.part(star(48, 48, 22), 'gold', R=8, sh=.1); [I.line(f'M48 48 L{48 + 22 * np.cos(np.radians(72 * i - 90)):.1f} {48 + 22 * np.sin(np.radians(72 * i - 90)):.1f}', 'gold1', 1) for i in range(5)]; I.gem(48, 48, 5, 5, 'crimson', rim=None); I.gem(48, 17, 4, 4.6, 'crimson'); return I.rim()
+    im, m, _ = cut(f'inf{t}', 'idle', S, SHIELD.get(t, KITE), .3, 1.2, out=.12); q = keep(im, m); a = np.radians({1: 0, 2: 0, 7: -8}.get(t, 8)); r = np.float32([[np.cos(a) * 1.12, -np.sin(a) * 1.12], [np.sin(a), np.cos(a)]])
+    ys, xs = np.nonzero(m > 60); p = r @ np.float32([xs, ys]); f = min(170 / np.ptp(p[0]), 180 / np.ptp(p[1])); r = r * f; ce = np.float32([(p[0].min() + p[0].max()) / 2, (p[1].min() + p[1].max()) / 2]) * f
     I = Icon(); I.put(q, np.hstack([r, (np.float32([B / 2, B / 2]) - ce)[:, None]])); return I.rim()
 
-# ---------- 무기: 세워 놓고 자른 뒤 자루를 이어 비스듬히 놓는다 ----------
-def pole(k, n, about, axis, cut, band, top, boxes, f, ext, sym=False, v0=-12, turn=45, gray=False, drop=None):
-    """about: 자루 위의 한 점, axis: 자루의 각도. cut 아래는 band 만큼의 자루를 되풀이해 ext 만큼 늘린다. boxes: 남길 네모 [왼쪽, 오른쪽, 아래, 위]"""
-    S, w = 24, 5.6; im = view(k, n, S, about[0] - w, about[0] + w, about[1] + cut, about[1] + top, 90 - axis, about); H, W = im.shape[:2]; m = np.zeros((H, W), np.uint8); X = lambda x: int(round((x + w) * S)); Y = lambda y: int(round((top - y) * S))
-    for a, b, c, d in boxes: m[max(0, Y(d)):Y(c), X(a):X(b)] = 255
-    im = keep(im, m); c = W // 2
-    if gray: im[(im[..., :3].max(2) - im[..., :3].min(2) < 40) & (im[..., :3].max(2) > 80)] = 0      # 배경을 지우다 남은 회색 얼룩
-    if drop:      # 뒤에 비친 머리카락과 살: 정한 색(HSV 범위)을 drop[2] 왼쪽에서만 뺀다
-        z = cv2.inRange(cv2.cvtColor(np.uint8(np.clip(im[..., :3] / np.maximum(im[..., 3:], 1) * 255, 0, 255)), cv2.COLOR_BGR2HSV), *drop[:2]); z[:, int((drop[2] + w) * S):] = 0; im[cv2.dilate(z, np.ones((3, 3), np.uint8)) > 0] = 0
-    a = cv2.dilate((im[..., 3] > 90).astype(np.uint8), np.ones((9, 9), np.uint8)); _, lb, st, _ = cv2.connectedComponentsWithStats(a); im = im * (lb == 1 + st[1:, 4].argmax())[..., None]      # 떨어져 있는 조각은 버린다
-    if sym: r = im[:, c:]; im = np.hstack([r[:, ::-1], r])
-    nb = int(band * S); r = np.arange(int(ext * S)) % (2 * nb); r = np.where(r < nb, r, 2 * nb - 1 - r); im = np.vstack([im, im[H - 1 - r]])      # 자루의 끝을 접어 잇는다
-    ys = np.nonzero(im[..., 3].max(1) > 120)[0]; im = im[ys.min():]; g = f * Q / S; I = Icon().turn(turn); a = np.radians(turn); R2 = np.float32([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]]) * g
-    p = np.float32([B / 2, B / 2]) + np.float32([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]]) @ np.float32([0, (v0 - 48) * Q]) - R2 @ np.float32([c, 0]); I.put(im, np.hstack([R2, p[:, None]])); return I, v0 + im.shape[0] * f / S      # 자루 끝의 자리(세운 좌표)
+def helm(S=20):
+    """12단 보병이 쓰고 있는 투구: 얼굴이 있던 자리는 비워 어둡게 둔다"""
+    P = [(-4.4, 27.6), (-3.3, 24.6), (-2.6, 22.8), (-1.2, 22.1), (-1.6, 20), (1.2, 16.9), (2.6, 16.3), (2.4, 20.6), (1.2, 22.8), (4.3, 23.2), (6.9, 21.9), (9.6, 23), (9, 19.5), (9.3, 17.6), (10, 16.6), (10.6, 18.5), (10.5, 22), (12, 23.4), (12.9, 27.8), (11, 26.4), (10.4, 27), (9.4, 28.6), (9.9, 30.5), (8.2, 33.2), (6.9, 32), (7, 30), (5.7, 30.6), (5.6, 33.6), (3.2, 36), (-1, 35.4), (-4.3, 32.5), (-7, 30.3), (-11.7, 28.6), (-11.9, 24.4), (-10.9, 22.2), (-8, 24.2), (-6.4, 23.2), (-3.6, 25)]
+    F = [(1.4, 23.2), (4.3, 23.8), (6.9, 22.6), (10, 23.4), (10.4, 20), (9.8, 17.4), (8.6, 17.2), (6, 16.9), (3.6, 17), (2.2, 17.2), (2, 20.6)]; im, m, (x0, y1) = cut('inf12', 'idle', S, P, .3); a = poly(im.shape, [((x - x0) * S, (y1 - y) * S) for x, y in F]); k = (a / 255.)[..., None]
+    q = keep(im, m); d = np.zeros_like(im); d[..., :3] = hexc(MAT['void'][1]); d[..., 3] = 255; q = d * k * (1 - q[..., 3:] / 255) + q; ys, xs = np.nonzero(np.maximum(a, m) > 60); f = 180 / max(np.ptp(xs), np.ptp(ys)); I = Icon(); I.put(q, [[f, 0, B / 2 - f * (xs.min() + xs.max()) / 2], [0, f, B / 2 - f * (ys.min() + ys.max()) / 2]]); return I.rim()
+
+# ---------- 무기: 세워 놓고 머리만 자른 뒤 자루를 그려 이어 비스듬히 놓는다 ----------
+def head(k, about, axis, top, boxes, f, sym=0, v0=-12, turn=45, n='idle', S=24):
+    """about: 자루 위의 한 점, axis: 자루의 각도. boxes: 남길 네모 [왼쪽, 오른쪽, 아래, 위](세운 좌표). sym: 1 오른쪽, -1 왼쪽 반을 뒤집어 붙인다. 돌려주는 것: 그림과 잘린 자리의 높이"""
+    lo = min(b[2] for b in boxes); w = max(max(-a, b) for a, b, _, _ in boxes) + .6; im = view(k, n, S, about[0] - w, about[0] + w, about[1] + lo, about[1] + top, 90 - axis, about); H, W = im.shape[:2]; m = np.zeros((H, W), np.uint8); X = lambda x: int(round((x + w) * S)); Y = lambda y: int(round((top - y) * S)); c = W // 2
+    for a, b, y0, y1 in boxes: m[max(0, Y(y1)):Y(y0), X(a):X(b)] = 255
+    im = keep(im, m)
+    if sym: r = im[:, c:] if sym > 0 else im[:, :c][:, ::-1]; im = np.hstack([r[:, ::-1], r]); c = r.shape[1]
+    _, lb, st, _ = cv2.connectedComponentsWithStats(cv2.dilate((im[..., 3] > 90).astype(np.uint8), np.ones((7, 7), np.uint8))); im = im * (lb == 1 + st[1:, 4].argmax())[..., None]      # 떨어져 있는 조각(머리카락, 말의 귀)은 버린다
+    ys = np.nonzero(im[..., 3].max(1) > 120)[0]; im = im[ys.min():]; g = f * Q / S; I = Icon().turn(turn); a = np.radians(turn); R2 = np.float32([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]]); p = np.float32([B / 2, B / 2]) + R2 @ np.float32([0, (v0 - 48) * Q]) - R2 @ np.float32([c, 0]) * g
+    I.put(im, np.hstack([R2 * g, p[:, None]])); return I, v0 + im.shape[0] * f / S
+def under(I, draw):      # 머리 밑에 자루를 그려 넣는다
+    b = Icon().turn(45); draw(b); b.c = b.c * (1 - I.c[..., 3:] / 255) + I.c; return b.rim()
 cap = lambda I, v, mat, w=4.2: I.part(f'M{48 - w} {v - 3} L{48 + w} {v - 3} L{48 + w * .8} {v + 3} Q48 {v + 8} {48 - w * .8} {v + 3} Z', mat, R=4)
-SWORD = {1: (4.99, 9.14, -42.3), 2: (4.95, 9.15, -42.5), 3: (4.97, 9.13, -42.2), 4: (4.62, 8.86, -39.9), 5: (1.07, 9.15, -42.9), 6: (3.14, 9.09, -42.5), 7: (2.1, 9.08, -41.8), 8: (1.24, 8.99, -49.3), 9: (.75, 9.28, -41.4), 10: (.68, 9.19, -41.8), 11: (3.64, 9.2, -42.8), 12: (3.35, 9.09, -42.7)}
+rod = lambda I, a, b, mat, w=3.4: I.part(f'M{48 - w} {a} L{48 + w} {a} L{48 + w} {b} L{48 - w} {b} Z', mat, R=5)
+ring = lambda I, v, mat, w=4.8, h=4: I.part(f'M{48 - w} {v} L{48 + w} {v} L{48 + w} {v + h} L{48 - w} {v + h} Z', mat, R=3)
+def wrap(I, a, b, mat, w=4.4): m = rod(I, a, b, mat, w); [I.line(f'M{47 - w} {y + 1.6} L{49 + w} {y - 1.2}', mat + '0', 1.1, clip=m) for y in np.arange(a + 3, b, 4.4)]
 def tone(I, k, tint, w):      # 캐릭터 그림이 같은 단끼리는 쇠의 빛깔로 나눈다: 밝기 k, 색 tint 를 w 만큼
     a = I.c[..., 3:] / 255; I.c[..., :3] = np.clip(I.c[..., :3] * k * (1 - w) + hexc(tint) * (I.c[..., :3].mean(2, keepdims=True) / 150) * w, 0, 255 * a)
 def w_sword(t):
-    x, y, ax = SWORD[t]; L = {1: 7.3, 2: 7.3, 3: 7.3, 4: 9.8, 5: 10.2, 6: 10.9, 7: 13.3, 8: 10.2, 9: 10.9, 10: 11, 11: 10.6, 12: 12.7}[t]; blade = 78 + (L - 7.3) * 3.2; f = blade / (L + .1); l, r = {9: (4.6, 1.9), 10: (1.9, 2.2), 11: (1.9, 1.9)}.get(t, (1.35, 1.35))
-    I, v = pole(f'inf{t}', 'idle', (x, y), ax, .04, .1, L + .6, [(-2.2, 1.9 if t != 5 else 2.4, 0, 1.3), (-l, r, 1.3, L + .6)], f, 0, v0=48 - (blade + 27) / 2)
-    if t in (1, 3): tone(I, *((.8, '9a7650', .5) if t == 1 else (1.16, 'b8cbe6', .3)))
-    gm, wr = [('iron', 'leather'), ('iron', 'leather'), ('steel', 'leather'), ('silver', 'blue'), ('gold', 'dleather'), ('steel', 'wine'), ('silver', 'leather'), ('gun', 'dark'), ('gold', 'crimson'), ('gold', 'wood'), ('gold', 'dark'), ('gold', 'white')][t - 1]
-    b = Icon().turn(45); m = b.part(f'M44 {v - 3} L52 {v - 3} L51.2 {v + 19} L44.8 {v + 19} Z', wr, R=5); [b.line(f'M43 {v + 3.5 + i * 4.4} L53 {v + 1 + i * 4.4}', wr + '0', 1.1, clip=m) for i in range(4)]; b.part(ellp(48, v + 22, 5.2), gm, R=5)
-    if t in (5, 7, 9, 10, 12): b.gem(48, v + 22, 2.4, 2.4, {5: 'crimson', 7: 'blue', 9: 'amber', 10: 'blue', 12: 'crimson'}[t], rim=None)
-    b.c = b.c * (1 - I.c[..., 3:] / 255) + I.c; return b.rim()
-SPEAR = {1: (6.74, 18.26, 45), 2: (6.76, 18.25, 43.1), 3: (6.67, 18.18, 45), 4: (6.68, 18.32, 44.8), 5: (6.69, 18.17, 44.3), 6: (6.74, 18.26, 45.1), 7: (10.94, 19.52, 42.9), 8: (6.74, 18.26, 44.9), 9: (6.89, 18.41, 44.3), 10: (10.29, 18.9, 47.2), 11: (6.55, 18.05, 44.1), 12: (9.79, 15.89, -4.9)}
+    if t < 12: I, v = head(f'inf{t}', (5.6, 9.25), -36.5, 10.6, [(-1.6, 1.6, -.45, .6), (-2.1 if t == 9 else -1.05, 1.6 if t == 9 else 1.05, .6, 10.6)], 8.3)
+    else: I, v = head('inf12', (14.3, 15.4), 53.2, 19, [(-4.1, 4.1, -1.1, 2.6), (-2.7, 2.7, 2.6, 19)], 4.5, v0=-14)
+    if t == 1: tone(I, .84, '9a7650', .35)
+    if t == 3: tone(I, 1.12, 'b8cbe6', .25)
+    gm, wr = [('iron', 'leather'), ('iron', 'dleather'), ('steel', 'leather'), ('silver', 'navy'), ('gold', 'wine'), ('gold', 'wine'), ('silver', 'blue'), ('gun', 'dark'), ('gold', 'crimson'), ('gold', 'navy'), ('gold', 'dark'), ('gold', 'dark')][t - 1]
+    def d(b): wrap(b, v - 4, v + 17, wr, 3.6); b.part(ellp(48, v + 19.5, 5), gm, R=5); t in (5, 6, 7, 9, 10, 12) and b.gem(48, v + 19.5, 2.3, 2.3, {5: 'crimson', 6: 'crimson', 7: 'blue', 9: 'amber', 10: 'blue', 12: 'crimson'}[t], rim=None)
+    return under(I, d)
 def w_spear(t):
-    x, y, ax = SPEAR[t]; cut = {7: -3.6, 10: -3.6, 12: -1.15}.get(t, -2.4); top = {7: 8, 10: 9, 12: 7.2, 9: 11.4}.get(t, 10.2); lo = {2: -1.6, 7: 0, 12: -1.2}.get(t, 1.4); side = {2: (-1.1, 3.6), 7: (-4.3, 4.3), 12: (-2, 2)}.get(t, (-1.1, 1.1))
-    bx = [(-1.1, 1.1, cut, lo), (*side, lo, 3.4), (-3.4 if t not in (3, 5) else -5, 5, 3.4, top)]; f = {3: 7.6, 5: 6.9, 7: 8, 9: 8, 12: 9.4}.get(t, 8.8); v0, ln = {3: (0, 98), 5: (1, 96), 4: (-6, 108), 7: (-4, 104), 9: (-5, 108)}.get(t, (-10, 115))
-    I, v = pole(f'pike{t}', 'up' if t == 12 else 'idle', (x, y), ax, cut, .35 if t == 12 else 1.2, top, bx, f, (ln - (top - cut - .5) * f) / f, v0=v0, drop=((0, 100, 0), (14, 255, 255), -2.6) if t == 7 else None)
-    if t in (1, 8): tone(I, *((.8, '9a7650', .4) if t == 1 else (.62, '5a6274', .4)))
-    cap(I, v - 1, ['iron', 'iron', 'steel', 'silver', 'gun', 'teal', 'gold', 'gun', 'gold', 'gold', 'gold', 'gold'][t - 1]); return I.rim()
-LANCE = {1: (9.84, 26.23, 39.6), 2: (9.55, 26, 39.5), 3: (9.84, 26.23, 39.6), 4: (9.84, 26.24, 39.5), 5: (9.47, 25.92, 39.5), 6: (9.26, 25.76, 39.5), 7: (7.92, 24.8, 40), 8: (9.84, 26.24, 39.5), 9: (9.33, 25.82, 39.5), 10: (9.33, 25.83, 39.8), 11: (9.26, 25.75, 39.4), 12: (10.83, 27.04, 39.8)}
+    if t == 12: I, v = head('pike12', (5.5, 15.3), 146.1, 31, [(-5, 0, 12.4, 31)], 4.7, -1, v0=-13)
+    else: lo = {1: 2, 2: 1.9, 3: 1, 4: 1.1, 5: .2, 7: .5, 9: 1.5}.get(t, 1.6); I, v = head(f'pike{t}', (-5.5, 22), 147, 12, [(-.75, .75, lo, 2.4), (-5, -.75, max(lo, 0), 2.4) if t in (5, 7) else (-.75, .75, lo, 2.4), (-5, 5, 2.2, 12)], {3: 6.6, 4: 6.6, 5: 6, 7: 6.6}.get(t, 7.6), v0={3: -3, 4: -4, 5: -3, 7: -7, 9: -10}.get(t, -12))
+    if t == 1: tone(I, .84, '9a7650', .35)
+    st, g = [('dleather', 'iron'), ('dleather', 'iron'), ('leather', 'steel'), ('dleather', 'silver'), ('dleather', 'gold'), ('teal', 'silver'), ('dleather', 'gold'), ('dark', 'gun'), ('dleather', 'gold'), ('gold', 'wine'), ('gold', 'dark'), ('navy', 'gold')][t - 1]
+    def d(b): rod(b, v - 5, 103, st); ring(b, 84, g); cap(b, 101, g); t == 2 and b.part('M44 80 L52 80 C55 88 53 96 48 102 C43 96 41 88 44 80 Z', 'crimson', R=5)
+    return under(I, d)
 def w_lance(t):
-    x, y, ax = LANCE[t]; cut = -1.4 if t != 7 else -2.2; top = {6: 12, 7: 14, 9: 11.8, 10: 11.6, 11: 11.2}.get(t, 10); f = {7: 7}.get(t, 8.4)
-    I, v = pole(f'cav{t}', 'idle', (x, y), ax, cut, 1, top, [(-1, 1, cut, 2.6), (-5.2, 5.2, 2.6, top)] if t != 7 else [(-1, 1, cut, -.6), (-2.6, 1.8, -.6, 1.2), (-2, 1.7, 1.2, top)], f, ((116 if t != 12 else 106) - (top - cut - .4) * f) / f, v0=-12 if t != 12 else -3)
-    if t in (1, 4): tone(I, *((.8, '9a7650', .4) if t == 1 else (1.15, 'c8d4ea', .25)))
-    g, r = [('iron', 'leather'), ('iron', 'orange'), ('steel', 'iron'), ('silver', 'wine'), ('gold', 'blue'), ('crimson', 'gold'), ('silver', 'gold'), ('gun', 'gold'), ('crimson', 'gold'), ('gold', 'amber'), ('dark', 'gold'), ('white', 'gold')][t - 1]
-    I.part('M44 72 L52 72 C53 79 57 85 62 88 Q48 94 34 88 C39 85 43 79 44 72 Z', g, R=9); I.line('M35.5 87 Q48 92 60.5 87', r + '3', 1.6); I.part('M43.4 70 L52.6 70 L52.6 74 L43.4 74 Z', r, R=3); cap(I, v - 1, g); return I.rim()
-STAFF = {1: (6.93, 18.5, 86.2), 2: (6.93, 18.51, 86.2), 3: (7.22, 17.49, 86.6), 4: (7.36, 18, 87.1), 5: (7.15, 16.49, 88.5), 6: (7.49, 18.17, 86.2), 7: (7.82, 16, 88.5), 8: (7.45, 17.99, 85.9), 9: (7.42, 17.76, 85.9), 10: (7.59, 17.99, 86.8), 11: (9.07, 16.99, 85.2), 12: (8.6, 14.54, 86.5)}
+    if t == 12: I, v = head('cav12', (6.5, 20), 33.5, 26.5, [(-.95, .95, 1.4, 8), (-4.6, 4.6, 8, 26.5)], 4.3, v0=-14)
+    else: I, v = head(f'cav{t}', (7, 20.4), 33.5, 13, [(-.75, .75, .3, 4), (-3 if t in (7, 9) else -1.2, 4.2, 4, 13)], 7.4 if t != 2 else 7, v0=-12 if t != 2 else -8)
+    if t == 1: tone(I, .84, '9a7650', .35)
+    if t == 4: tone(I, 1.12, 'c8d4ea', .2)
+    g, r = [('iron', 'leather'), ('iron', 'orange'), ('steel', 'iron'), ('silver', 'wine'), ('gold', 'blue'), ('crimson', 'gold'), ('silver', 'gold'), ('gun', 'gold'), ('crimson', 'gold'), ('gold', 'amber'), ('dark', 'gold'), ('gold', 'blue')][t - 1]
+    def d(b): rod(b, v - 5, 100, {5: 'blue', 8: 'dark', 10: 'gold', 11: 'gold', 12: 'navy'}.get(t, 'dleather' if t != 3 else 'steel'), 3.2); b.part('M44 72 L52 72 C53 79 57 85 62 88 Q48 94 34 88 C39 85 43 79 44 72 Z', g, R=9); b.line('M35.5 87 Q48 92 60.5 87', r + '3', 1.6); ring(b, 70, r); cap(b, 101, g)
+    J = under(I, d); return J
+MIR = {1: .1, 2: .05, 3: .3, 4: .1, 5: .1, 6: .55, 7: .35, 8: .15, 9: .35, 10: .15, 11: .15}      # 머리의 가운데. 왼쪽 반은 머리카락에 가려 있어 오른쪽 반을 뒤집어 붙인다
 def w_staff(t):
-    if t == 12:      # 날개와 겹쳐 있어 새로 그린다
-        I = Icon().turn(45); m = I.part('M44.4 24 L51.6 24 L51.6 103 L44.4 103 Z', 'white', R=4); [I.part(f'M42.6 {y} L53.4 {y} L52.4 {y + 5} L43.6 {y + 5} Z', 'gold', R=3) for y in (30, 68, 97)]; I.part('M48 38 C40 36 33 30 31 20 C38 26 44 26 48 26 C52 26 58 26 65 20 C63 30 56 36 48 38 Z', 'gold', R=6)
-        I.glow(star(48, 13, 27, .5, 8), 'ffe98a', 7, .8); I.part(star(48, 13, 25, .4, 4, -90), 'amber', R=8, sh=.3); I.part(star(48, 13, 15, .5, 4, -45), 'amber', R=8, sh=.3); I.gem(48, 13, 6, 6, 'cyan'); cap(I, 104, 'gold', 4.6); return I.rim(th=190)
-    x, y, ax = STAFF[t]; x, y = x - (y - 14.55) / np.tan(np.radians(ax)), 14.55; base, xl, xr = {1: (7.5, 1.7, 1.8), 2: (7.5, 1.75, 2.2), 3: (5.5, 2.1, 2.3), 4: (6.3, 1.9, 2.2), 5: (6, 1.5, 2), 6: (6.8, 3, 2.6), 7: (5.3, 2.5, 2.8), 8: (6.3, 1.9, 3), 9: (7, 4, 4), 10: (6.3, 4, 4), 11: (1, 1.4, 1.6), 12: (8, 4, 4)}[t]
-    top = {1: 12.6, 2: 12.6, 3: 12.7, 4: 12.1, 7: 12.3, 11: 12.4}.get(t, 13.4); f = 7.4
-    bx = {3: [(-1, 1, .8, base), (-xl, xr, base, 9.55), (-1.1, xr, 9.55, 10.3), (-1.95, xr, 10.3, top)], 7: [(-1, 1, .8, base), (-2.5, 2.8, base, 9.9), (-1.95, 2.8, 9.9, top)], 8: [(-1.2, 1.2, .8, 8), (-1.75, 3, 8, top)]}.get(t, [(-1, 1, .8, base), (-xl, xr, base, top)])
-    I, v = pole(f'mage{t}', 'idle', (x, y), ax, .8, .9 if t not in (5, 11) else 2.4, top, bx, f, ({9: 104, 10: 104}.get(t, 111) - (top - 1.2) * f) / f, sym=t in (6, 9, 10), v0={9: -4, 10: -4, 4: -7, 3: -7}.get(t, -8), gray=t == 5); cap(I, v - 1, ['wood', 'iron', 'silver', 'gold', 'violet', 'silver', 'gold', 'silver', 'gold', 'gold', 'gold', 'gold'][t - 1], 3.8); return I.rim(th=190)
-MACE = {1: (6.32, 6.3, 88.8), 2: (6.35, 6.3, 90.1), 3: (6.66, 6.3, 89.8), 4: (8.22, 6.3, 89.9), 5: (8.26, 6.3, 90), 6: (6.53, 6.3, 89.9), 7: (8, 6.3, 89.9), 8: (6.28, 6.3, 90), 9: (6.29, 6.3, 89.9), 10: (8.14, 6.3, 89.9), 11: (8.34, 6.3, 90), 12: (14.86, 17.75, 8)}
+    if t == 12: I, v = head('mage12', (10.5, 17), 79.5, 21.5, [(-6.4, 6.6, 9.9, 21.5)], 4.6, v0=-11)
+    else: c = MIR[t]; a = np.radians(86.5 - 90); I, v = head(f'mage{t}', (7.65 + c * np.cos(a), 16 + c * np.sin(a)), 86.5, 10.4, [(0, 2.9, 3 if t != 7 else 2.6, 10.4)], 7.4, 1, v0=-11 if t != 3 else -13)
+    st, g = [('leather', 'leather'), ('leather', 'iron'), ('steel', 'blue'), ('wood', 'gold'), ('dleather', 'purple'), ('steel', 'navy'), ('leather', 'gold'), ('steel', 'gun'), ('leather', 'gold'), ('gold', 'purple'), ('dleather', 'gold'), ('navy', 'gold')][t - 1]
+    def d(b): rod(b, v - 6, 103, st); t > 2 and ring(b, v + 6, g); t > 2 and ring(b, 82, g); cap(b, 101, g); t == 12 and b.part(f'M40 {v - 5} L56 {v - 5} L52 {v + 5} L44 {v + 5} Z', 'gold', R=4)
+    return under(I, d)
 def w_mace(t):
-    x, y, ax = MACE[t]; y += 8 if t < 12 else 0; xl, xr = {3: (2, 2), 4: (1.7, 1.7), 5: (3, 3), 6: (3.6, 3.6), 7: (2.1, 2.2), 8: (2.1, 3.2), 9: (3, 3), 10: (3, 3), 12: (3.6, 3.6)}.get(t, (1.6, 1.6)); cut, base = (.05, 2) if t < 12 else (-3.3, -2.4)
-    f = {8: 8, 5: 10, 6: 8.6, 12: 9.6, 10: 10.4}.get(t, 11); v0, ln = {5: (7, 90), 6: (4, 94), 8: (-3, 103), 10: (-3, 102), 9: (-4, 104), 12: (-3, 102), 4: (-4, 104), 7: (-4, 104)}.get(t, (-7, 109)); top = {1: 5.9, 2: 5.9, 4: 6.05, 7: 6.05, 8: 8.7, 11: 6, 12: 3}.get(t, 6.7); L = {1: 5.6, 2: 5.6, 3: 5.8, 4: 6.1, 5: 5.9, 6: 6.4, 7: 6.1, 8: 8.4, 9: 6.3, 10: 6.3, 11: 5.7, 12: 5.4}[t]; I, v = pole(f'priest{t}', 'idle' if t < 12 else 'hit', (x, y), ax, cut, .55 if t < 12 else .3, top, {4: [(-1, 1, cut, base), (-xl, xr, base, 5.1), (-.8, .8, 5.1, top)], 7: [(-1, 1, cut, base), (-xl, xr, base, 5), (-.8, .8, 5, top)], 8: [(-1, 1, cut, base), (-xl, xr, base, 5.4), (.2, xr, 5.4, top)]}.get(t, [(-1, 1, cut, base), (-xl, xr, base, top)]), f, (ln - L * f) / f, sym=t in (5, 6, 9, 10), v0=v0, drop=((0, 45, 60), (30, 255, 255), 5) if t == 8 else None)
-    g, w = [('gold', 'leather'), ('steel', 'leather'), ('silver', 'blue'), ('gold', 'crimson'), ('gold', 'leather'), ('gold', 'white'), ('gold', 'crimson'), ('silver', 'navy'), ('gold', 'crimson'), ('gold', 'wine'), ('gold', 'dark'), ('gold', 'white')][t - 1]
-    m = I.part(f'M43 {v - 25} L53 {v - 25} L53 {v - 5} L43 {v - 5} Z', w, R=5); [I.line(f'M42 {v - 20 + i * 5} L54 {v - 23 + i * 5}', w + '0', 1.1, clip=m) for i in range(4)]; I.part(f'M42 {v - 28} L54 {v - 28} L54 {v - 24.5} L42 {v - 24.5} Z', g, R=3); cap(I, v - 1, g, 5.4); return I.rim(th=190)
+    if t == 12: I, v = head('priest12', (9.6, 14), 81, 24.6, [(-1, 1, 7, 11.8), (-4, 6.4, 11.8, 14.2), (-6.6, 6.6, 14.2, 24.6)], 4.7, v0=-13)
+    else: s = {5: .06, 6: .12, 7: .02}.get(t); I, v = head(f'priest{t}', (5.7 + (s or 0), 14.4), 83.5, 6.8, [(-.8, .8, -.4, .6), (-.8 if s is None else 0, .8, .6, 2.2), ({4: -1.6, 8: -1.5}.get(t, -1.72) if s is None else 0, .55 if t == 9 else 3.9, 1.4, {2: 4.85, 3: 5, 4: 5.15, 8: 4.95, 9: 5.75}.get(t, 5.4)), (0, 3.6, 1.4, 4.25)], {1: 9.6, 2: 8.6, 6: 9}.get(t, 10), 1 if s is not None else 0, v0={2: -1, 5: -4, 6: -1, 4: -9}.get(t, -11))
+    g, w, st = [('gold', 'leather', 'wood'), ('steel', 'dleather', 'dleather'), ('silver', 'blue', 'silver'), ('gold', 'crimson', 'wood'), ('gold', 'leather', 'gold'), ('gold', 'wine', 'gold'), ('gold', 'crimson', 'wood'), ('silver', 'navy', 'silver'), ('gold', 'crimson', 'gold'), ('gold', 'wine', 'gold'), ('gold', 'dark', 'gold'), ('gold', 'sky', 'gun')][t - 1]
+    def d(b): rod(b, v - 5, 80, st); ring(b, 70, g); wrap(b, 74, 98, w); cap(b, 100, g, 5.2)
+    return under(I, d)
 def w_bow(t):      # 그림의 활은 가늘고 손에 가려져 있어 단마다의 색과 장식을 따라 새로 그린다
     I = Icon().turn(45, x=48 if t != 12 else 54, k=.97 if t != 12 else .88); up = lambda d: re.sub(r'(-?[\d.]+) (-?[\d.]+)', lambda q: f'{q[1]} {96 - float(q[2]):g}', d)      # 아래위로 뒤집기
     mat, tr, gr = [('wood', 'leather', 'leather'), ('leather', 'iron', 'leather'), ('dleather', 'steel', 'wood'), ('silver', 'blue', 'leather'), ('leather', 'gold', 'green'), ('mint', 'green', 'gold'), ('forest', 'silver', 'leather'), ('dark', 'blue', 'dark'), ('crimson', 'gold', 'dleather'), ('gold', 'amber', 'wine'), ('dark', 'gold', 'dark'), ('white', 'gold', 'gold')][t - 1]
@@ -253,37 +228,26 @@ def w_bow(t):      # 그림의 활은 가늘고 손에 가려져 있어 단마�
     if t > 4: I.gem(61, 48, 4, 4, {5: 'green', 6: 'cyan', 7: 'green', 8: 'blue', 9: 'red', 10: 'blue', 11: 'amber', 12: 'cyan'}[t], cut=1)
     if t in (6, 8, 11, 12): I.glow(limb, {6: '7dffc8', 8: '4aa8ff', 11: 'ffd95a', 12: 'ffeeb0'}[t], 5, .5); I.glow(up(limb), {6: '7dffc8', 8: '4aa8ff', 11: 'ffd95a', 12: 'ffeeb0'}[t], 5, .5)
     return I.rim(th=215)
-def paint(k, n, S, b, polys, mat=None, pad=0):      # 신발 한 켤레: 두 짝을 잘라 놓는다. mat: (목, 발) 색을 바꾼다
-    im = view(k, n, S, *b); ms = [poly(im.shape, snap(im, P)) for P in polys]
+def paint(k, polys, mat=None, pad=(3.2, 3.9), S=24):      # 신발 한 켤레: 두 짝을 잘라 놓는다. mat: (목, 발) 색을 바꾼다. pad: 짝마다 목과 발이 나뉘는 높이
+    A = sum(polys, []); x0, x1, y0, y1 = min(x for x, _ in A) - 1, max(x for x, _ in A) + 1, min(y for _, y in A) - 1, max(y for _, y in A) + 1; im = view(k, 'idle', S, x0, x1, y0, y1); ms = [poly(im.shape, snap(im, [((x - x0) * S, (y1 - y) * S) for x, y in P], r=.35 * S)) for P in polys]
     if mat:
-        m = ms[0] | ms[1]; L = im[..., :3].max(2) / np.maximum(im[..., 3], 1); hi, lo = np.percentile(L[m > 200], [97, 6]); q = np.clip((L - lo) / (hi - lo), 0, 1); out = np.zeros_like(im[..., :3])
-        for name, sel in zip(mat, (_row(im) < pad, _row(im) >= pad)): c = np.stack([hexc(h) for h in MAT[name]]); out[sel] = np.stack([np.interp(q, [0, .3, .6, .85, 1], c[:, i]) for i in range(3)], -1)[sel]
-        im = np.dstack([out * (im[..., 3:] / 255), im[..., 3]]).astype(np.float32)
+        L = im[..., :3].max(2) / np.maximum(im[..., 3], 1); hi, lo = np.percentile(L[(ms[0] | ms[1]) > 200], [97, 6]); q = np.clip((L - lo) / (hi - lo), 0, 1); o = np.zeros_like(im[..., :3]); row = np.repeat(np.arange(im.shape[0])[:, None], im.shape[1], 1)
+        for m, p in zip(ms, pad):
+            for name, sel in zip(mat, (row < (y1 - p) * S, row >= (y1 - p) * S)): sel = sel & (m > 0); c = np.stack([hexc(h) for h in MAT[name]]); o[sel] = np.stack([np.interp(q, [0, .3, .6, .85, 1], c[:, i]) for i in range(3)], -1)[sel]
+        im = np.dstack([o * (im[..., 3:] / 255), im[..., 3]]).astype(np.float32)
     e = [(np.nonzero(m.max(0) > 60)[0], np.nonzero(m.max(1) > 60)[0]) for m in ms]; d = e[0][0].max() - e[1][0].min() - 22; x0, x1 = e[0][0].min(), e[1][0].max() + d; y0, y1 = min(e[0][1].min(), e[1][1].min()), e[0][1].max(); I = Icon(); g = min(176 / (x1 - x0), 172 / (y1 - y0))
     for m, sh in ((ms[1], d), (ms[0], 0)): I.put(keep(im, m), [[g, 0, B / 2 - g * ((x0 + x1) / 2 - sh)], [0, g, B / 2 - g * (y0 + y1) / 2]]); I.rim(.6)      # 벌어진 두 짝을 겹쳐 놓는다
     return I
-_row = lambda im: np.repeat(np.arange(im.shape[0])[:, None], im.shape[1], 1)
-HBOOT = {1: ([(20, 66), (90, 68), (85, 90), (75, 110), (75, 150), (60, 166), (20, 161), (15, 145), (28, 110), (25, 90)], [(138, 62), (205, 65), (200, 90), (190, 100), (228, 130), (225, 146), (150, 140), (148, 90)]),
-    2: ([(25, 60), (100, 60), (92, 90), (82, 110), (78, 150), (60, 166), (22, 158), (20, 140), (32, 110), (28, 90)], [(145, 60), (210, 60), (205, 90), (232, 130), (228, 146), (155, 138), (155, 95)]),
-    3: ([(30, 45), (55, 35), (85, 45), (88, 80), (82, 110), (80, 150), (60, 166), (22, 158), (20, 140), (32, 110), (30, 75)], [(165, 45), (190, 28), (215, 40), (212, 75), (232, 130), (228, 146), (155, 138), (155, 80)]),
-    4: ([(35, 35), (65, 23), (100, 40), (100, 65), (85, 95), (78, 120), (78, 150), (55, 167), (18, 160), (15, 145), (28, 115), (32, 75)], [(140, 38), (175, 20), (202, 35), (195, 60), (195, 105), (235, 130), (232, 147), (145, 140), (148, 75)]),
-    5: ([(10, 25), (35, 8), (75, 20), (78, 50), (62, 75), (60, 115), (55, 155), (40, 167), (5, 160), (2, 140), (12, 110), (12, 75)], [(145, 35), (165, 8), (192, 15), (190, 60), (185, 100), (220, 130), (217, 147), (130, 140), (134, 70)]),
-    6: ([(35, 50), (55, 27), (90, 38), (88, 60), (75, 80), (70, 110), (62, 150), (45, 167), (10, 160), (8, 145), (20, 110), (25, 70)], [(135, 38), (170, 13), (200, 30), (198, 60), (188, 95), (225, 125), (222, 147), (145, 138), (145, 70)]),
-    7: ([(28, 45), (60, 18), (98, 38), (95, 68), (82, 90), (75, 120), (75, 150), (50, 169), (10, 162), (8, 140), (25, 115), (30, 70)], [(140, 40), (185, 13), (205, 35), (200, 70), (195, 100), (237, 130), (235, 148), (145, 138), (150, 70)]),
-    8: ([(18, 35), (50, 8), (90, 28), (88, 55), (68, 75), (58, 110), (58, 150), (45, 166), (5, 160), (2, 140), (15, 105), (18, 70)], [(140, 35), (180, 8), (200, 30), (192, 60), (185, 100), (222, 130), (218, 147), (140, 138), (140, 70)]),
-    9: ([(20, 45), (45, 12), (85, 20), (85, 55), (78, 70), (72, 110), (65, 150), (45, 167), (8, 162), (5, 140), (18, 110), (20, 70)], [(145, 45), (165, 18), (198, 20), (198, 60), (188, 95), (230, 130), (227, 147), (145, 138), (148, 70)]),
-    10: ([(35, 40), (60, 18), (98, 33), (98, 60), (85, 85), (80, 115), (75, 150), (55, 167), (18, 160), (15, 145), (30, 110), (32, 75)], [(155, 40), (175, 8), (210, 18), (208, 55), (198, 95), (238, 130), (235, 147), (150, 138), (152, 70)]),
-    11: ([(28, 45), (60, 10), (100, 28), (98, 55), (75, 75), (75, 115), (72, 150), (50, 169), (10, 160), (8, 145), (25, 110), (30, 70)], [(145, 38), (175, 10), (205, 30), (203, 65), (195, 100), (237, 130), (232, 148), (150, 140), (150, 70)]),
-    12: ([(42, 30), (70, 13), (102, 30), (100, 60), (80, 85), (78, 115), (72, 150), (55, 169), (20, 162), (15, 145), (32, 110), (35, 65)], [(140, 35), (180, 8), (208, 28), (205, 60), (198, 95), (233, 125), (230, 147), (150, 138), (150, 70)])}
-LBOOT = {0: ([(45, 60), (110, 62), (108, 90), (98, 110), (95, 155), (75, 169), (38, 162), (35, 145), (50, 115), (48, 85)], [(155, 55), (218, 52), (218, 75), (210, 100), (258, 125), (255, 148), (165, 140), (165, 85)]),
-    4: ([(50, 28), (80, 3), (110, 23), (108, 50), (98, 60), (95, 150), (75, 169), (38, 160), (35, 145), (50, 110), (55, 60)], [(180, 13), (205, 3), (222, 20), (218, 45), (210, 100), (255, 130), (252, 148), (165, 140), (168, 60)]),
-    6: ([(65, 60), (125, 62), (122, 90), (112, 110), (112, 155), (90, 169), (55, 162), (52, 145), (65, 115), (65, 85)], [(175, 58), (235, 55), (232, 80), (228, 100), (274, 122), (274, 148), (185, 140), (185, 85)]),
-    8: ([(48, 28), (85, 3), (115, 23), (112, 55), (100, 70), (95, 155), (75, 169), (38, 162), (35, 145), (50, 110), (50, 65)], [(165, 28), (200, 3), (220, 13), (215, 60), (212, 100), (255, 130), (252, 148), (165, 140), (165, 70)])}
-def b_heavy(t): return paint(f'inf{t}', 'idle', 24, (HB[t], HB[t] + 11, -1, 7.4), [[(x, y + 9.6) for x, y in P] for P in HBOOT[t]]).rim()
-def b_light(t):
-    own = t in (4, 6, 8); x0 = -4 if t == 6 else -6; I = paint(f'arc{t}' if own else 'arc1', 'idle', 24, (x0, x0 + 13, -1, 7.4), [[(x, y + 9.6) for x, y in P] for P in LBOOT[t if own else 0]],
-        None if own else {1: ('leather', 'leather'), 2: ('lime', 'leather'), 3: ('iron', 'dleather'), 5: ('gold', 'forest'), 7: ('silver', 'green'), 9: ('gold', 'green'), 10: ('wfur', 'gold'), 11: ('gold', 'dark'), 12: ('gold', 'white')}[t], 104)
-    return I.rim()
+_F, _K = [(-2.1, 2.2), (-2.2, .6), (-3, .05), (-4.1, .4), (-4.1, 1.4), (-3.6, 3)], [(2.7, 3.5), (4.2, 2.6), (4.2, 1.9), (3, 1.65), (.9, 2.1)]
+LOW = ([(-3.55, 3.95), (-1.75, 3.7)] + _F, [(.9, 4.5), (2.7, 4.6)] + _K)
+TALL = ([(-2.6, 6.6), (-.85, 6.35), (-.9, 4.6), (-2, 2.2), (-2.1, .5), (-3, 0), (-4.1, .5), (-4.1, 1.5), (-3.5, 3), (-2.7, 5)], [(1.3, 6.8), (2.8, 6.9), (3.2, 6), (2.8, 4), (2.7, 3.3), (4.2, 2.6), (4.3, 1.9), (3, 1.65), (1, 2), (1.1, 3.6)])
+HBOOT = {1: LOW, 2: ([(-3.5, 4.9), (-1.3, 4.5), (-1.5, 3.7)] + _F, [(.7, 5.4), (2.9, 5.4), (2.9, 4.5)] + _K),
+    12: ([(.9, 6.3), (1.8, 6.9), (3, 6.7), (3.4, 5.8), (3.1, 4.2), (2.6, 3), (2.3, 2.2), (2.1, .8), (1.2, .25), (-.2, .4), (-.4, 1.3), (.1, 2.4), (.4, 3.8), (.5, 4.7), (.8, 5.5)], [(5, 5.6), (6.2, 6.1), (7.3, 7), (7.7, 6.7), (7.6, 5.2), (7.1, 4), (7, 3.1), (8.3, 2.3), (8.9, 1.6), (8.6, 1.1), (6, 1.1), (5, 1.6), (5, 3)])}
+LBOOT = {2: ([(-3.3, 5.9), (-1.1, 5.3), (-1.3, 4.2)] + _F + [(-3.7, 4.4)], [(.8, 6.9), (3.1, 7), (3.1, 5), (2.8, 4.6)] + _K + [(.8, 4.8)]), 4: TALL, 6: TALL, 8: TALL,
+    12: ([(-1, 6), (.9, 6.8), (1.5, 5.4), (.6, 4.2), (.1, 2.8), (-.1, 1.8), (-.3, .5), (-1.2, .1), (-2, .5), (-2, 1.7), (-1.5, 2.7), (-1.2, 4), (-1, 5.2)], [(3.9, 5.8), (5.4, 7), (5.7, 6.2), (5.4, 5), (5, 4), (5.1, 3), (6.3, 2.7), (6.7, 2), (5.7, 1.6), (3.6, 1.9), (3.1, 2.5), (3.3, 3.5), (3.3, 5.2)])}
+DYE = {3: ('iron', 'dleather'), 5: ('gold', 'forest'), 7: ('silver', 'green'), 9: ('gold', 'green'), 10: ('wfur', 'gold'), 11: ('gold', 'dark')}      # 그림에서는 모두 같은 갈색 장화라 그 단의 옷 빛깔로 물들인다
+def b_heavy(t): return paint(f'inf{t}', HBOOT.get(t, TALL)).rim()
+def b_light(t): return paint(f'arc{t}', LBOOT.get(t, LOW), DYE.get(t)).rim()
 
 # ---------- 새로 그리는 것 ----------
 def emblem(I, k, x, y, r, mat='gold', sh=.1):
@@ -307,6 +271,7 @@ def crown(I, mat, gem, y=0, line=None):
     if line: I.line(f'M20 {42 + y} L15 {15 + y} L30 {28 + y} L36 {8 + y} L43 {25 + y} L48 {3 + y} L53 {25 + y} L60 {8 + y} L66 {28 + y} L81 {15 + y} L76 {42 + y} C62 {37 + y} 34 {37 + y} 20 {42 + y} Z', line, 2.4, clip=m)
     I.gem(48, 29 + y, 4, 5, gem); I.gem(32, 32 + y, 2.6, 2.6, gem, rim=None, cut=2)
 def h_heavy(t):
+    if t == 12: return helm()
     I = Icon(); mt, tr = [('iron', 'leather'), ('iron', 'leather'), ('steel', 'iron'), ('silver', 'steel'), ('gun', 'gold'), ('cream', 'gold'), ('silver', 'gold'), ('dark', 'gun'), ('crimson', 'gold'), ('gold', 'amber'), ('dark', 'gold'), ('white', 'gold')][t - 1]; closed = t in (4, 5, 6, 8, 9, 11, 12); low = 4 if t > 9 else 0
     I.turn(0, k=1 if t < 10 else .96); D = lambda y: y + low
     if t in (4, 5): m = I.part('M44 18 C40 4 58 -2 74 5 C90 12 95 32 90 52 C86 40 80 31 71 26 C62 21 52 22 44 18 Z', 'blue' if t == 4 else 'red', R=9); I.line('M50 14 C64 10 80 18 87 38 M54 18 C66 17 76 24 82 32', ('blue' if t == 4 else 'red') + '1', 1.2, clip=m)

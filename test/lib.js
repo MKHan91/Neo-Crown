@@ -3,8 +3,10 @@ const ENV = require('./env');
 const { chromium } = ENV.playwright();
 const path = require('path'), fs = require('fs');
 const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
-const BUILD = process.env.BUILD_DIR || path.join(__dirname, '..', 'build'), TYPE = { '.html': 'text/html; charset=utf-8', '.webp': 'image/webp' };
-const serve = () => new Promise(ok => { const s = require('http').createServer((q, r) => { const f = path.join(BUILD, path.normalize(q.url.split('?')[0]).replace(/^\/$/, '/index.html')); if (!f.startsWith(BUILD) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TYPE[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); }).listen(0, '127.0.0.1', () => ok(s)); });      // 그림 파일을 읽으려면 file:// 로는 안 된다
+const BUILD = process.env.BUILD_DIR || path.join(__dirname, '..', 'build'), TYPE = { '.html': 'text/html; charset=utf-8', '.webp': 'image/webp', '.mp4': 'video/mp4' };
+const serve = () => new Promise(ok => { const s = require('http').createServer((q, r) => { const f = path.join(BUILD, path.normalize(q.url.split('?')[0]).replace(/^\/$/, '/index.html')); if (!f.startsWith(BUILD) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); }
+  const n = fs.statSync(f).size, m = /^bytes=(\d+)-(\d*)$/.exec(q.headers.range || ''), a = m ? +m[1] : 0, b = m && m[2] ? Math.min(+m[2], n - 1) : n - 1;      // 영상을 되감을 때 사파리는 파일의 일부만 달라고 한다
+  r.writeHead(m ? 206 : 200, Object.assign({ 'content-type': TYPE[path.extname(f)] || 'application/octet-stream', 'accept-ranges': 'bytes', 'content-length': b - a + 1 }, m && { 'content-range': `bytes ${a}-${b}/${n}` })); fs.createReadStream(f, { start: a, end: b }).pipe(r); }).listen(0, '127.0.0.1', () => ok(s)); });      // 그림 파일을 읽으려면 file:// 로는 안 된다
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function open(opts) {

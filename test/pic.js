@@ -18,21 +18,25 @@ const { open } = require('./lib');
     for (const z of ['town', 'meadow', 'forest', 'mine', 'marsh', 'citadel', 'abyss']) { await page.evaluate(z => { while (UI.stack.length) closeModal(); if (B.on) B.on = false; dbgParty(40, ['inf', 'priest', 'arc', 'mage']); G.s.tips = { battle: 1, srpg: 1, auto: 1 }; go(z); sim(.3); }, z); await sleep(500); await shot('7_' + z); if (z !== 'town') { await page.evaluate(() => fight({})); await sleep(1500); await shot('7_' + z + '_b'); } }
     return 'ok';
   });
-  await step('every story place has its picture, and a meeting shows it behind the talk', async () => {
-    const r = await page.evaluate(async () => { const ids = [...new Set(STORY.flatMap(s => s.lines.filter(l => /^@\w/.test(l)).map(l => l.slice(1))))], pics = ids.filter(k => ART_META['b_' + k]); pics.forEach(k => artFetch('b_' + k)); for (let i = 0; i < 100 && pics.some(k => !ART['b_' + k].ok); i++) await new Promise(r => setTimeout(r, 100)); return { ids, miss: pics.length ? ids.filter(k => !pics.includes(k)) : [], none: !pics.length }; });
-    for (const [id, map] of [['kai', 'forest'], ['fin', 'mine'], ['noa', 'marsh'], ['leon', 'citadel'], ['siel', 'abyss']]) {
-      const s = await page.evaluate(([id, map]) => { while (UI.stack.length) closeModal(); if (B.on) B.on = false; dbgParty(60, ['inf', 'priest', 'pike']); G.s.cmd[1].who = 'girl'; go(map); storyPlay(Object.assign({}, STORY.find(x => x.id === id), { after: null })); storyNext(); storyNext(); storyNext(); return { map: document.getElementById('story').classList.contains('map'), hid: document.getElementById('st-bg').hidden }; }, [id, map]);
-      if (s.map !== r.none || s.hid !== r.none) throw new Error(id + JSON.stringify([s, r])); await sleep(500); await shot('8_meet_' + id); await page.evaluate(() => storyEnd());
-    }
-    if (r.miss.length) throw new Error('no picture ' + r.miss); return r;
-  });
-  await step('the story has a large portrait for every face it asks for', async () => {
+  await step('every story picture arrives: places, large portraits, moving faces', async () => {
     const r = await page.evaluate(async () => {
-      const need = new Set(), miss = []; for (const sc of STORY) { let uni = false; for (const l of sc.lines) { if (l[0] === '%') uni = l === '%uni'; const m = l.match(/^(\w+)\.(\w+)\??\|/); if (m) for (const n of m[1] === 'hero' && uni ? ['uni'] : CAST[m[1]] ? [talkName(m[1], 'f'), talkName(m[1], 'm')] : [m[1]]) need.add(n + '-' + m[2]); } }      // 동료는 두 성별 모두
-      const have = Object.keys(TALK_ART).flatMap(n => TALK_ART[n].map(x => n + '-' + x)); have.forEach(talkFetch); for (let i = 0; i < 100 && have.some(k => !TALK[k].ok); i++) await new Promise(r => setTimeout(r, 100));
-      if (have.length) for (const k of need) if (!have.includes(k)) miss.push(k); return { need: need.size, have: have.length, miss, bad: have.filter(k => !TALK[k].ok) };
+      const L = [...new Set(STORY.flatMap(s => s.lines.filter(l => /^@\w/.test(l)).map(l => 'art/b_' + l.slice(1) + '.webp')))].filter(f => ART_META[f.slice(4, -5)]), n = [L.length];
+      for (const k in TALK_ART) for (const x of TALK_ART[k]) L.push('art/talk/' + k + '-' + x + '.webp'); n.push(L.length - n[0]); for (const k in TALK_FACE) L.push('art/face/' + k + '.webp');
+      const im = L.map(picGet); for (let i = 0; i < 200 && im.some(x => !x.ok); i++) await new Promise(r => setTimeout(r, 100)); const bad = L.filter((_, i) => !im[i].ok);
+      for (const k in TALK_FACE) for (const x in TALK_FACE[k]) { const a = picGet('art/face/' + k + '.webp'), t = picGet('art/talk/' + k + '-' + x + '.webp'); if (!(TALK_ART[k] || []).includes(x)) bad.push('face without portrait ' + k + '-' + x); else for (const q of Object.values(TALK_FACE[k][x])) if (q[0] + q[2] > a.width || q[1] + q[3] > a.height || q[4] < 0 || q[5] < 0 || q[4] + q[2] > t.width || q[5] + q[3] > t.height * .75) bad.push('piece outside ' + k + '-' + x); }
+      return { places: n[0], portraits: n[1], faces: Object.values(TALK_FACE).reduce((a, f) => a + Object.keys(f).length, 0), bad };
     });
-    if (r.miss.length || r.bad.length) throw new Error(JSON.stringify(r)); return r;      // 그림을 하나도 넣지 않은 빌드에서는 작은 인물이 대신 선다
+    if (r.bad.length) throw new Error(JSON.stringify(r).slice(0, 500)); return r;
+  });
+  await step('a portrait blinks, speaks, and changes its face softly', async () => {
+    const r = await page.evaluate(async () => {
+      if (!TALK_ART.hero) return 'no pictures'; while (UI.stack.length) closeModal(); if (B.on) B.on = false; dbgParty(20, ['inf', 'priest']); G.s.cmd[1].who = 'girl'; const wait = ms => new Promise(r => setTimeout(r, ms));
+      storyPlay({ id: 'x', title: 'x', lines: ['@temple', 'hero.calm|가나다라마바사아자차카타파하 가나다라마바사아자차카타파하 가나다라마바사.', 'hero.sad|가.', 'girl.smile|나.'] }, null, true); STY.tt = 0; $('st-title').hidden = true; await wait(900);
+      const cv = $('st-l'), g = cv.getContext('2d'), sum = () => { const d = g.getImageData(0, 0, cv.width, Math.round(cv.height * .6)).data; let h = 0; for (let i = 0; i < d.length; i += 4) h = (h * 31 + d[i] + d[i + 1]) | 0; return h; }, o = { size: cv.width }, F = TALK_FACE.hero && TALK_FACE.hero.calm;
+      const b = BUST.l; cancelAnimationFrame(STY.raf); STY.on = false; b.shut = b.open = 0; bustPaint('l'); const base = sum(); b.shut = 1; bustPaint('l'); o.blink = sum() !== base; b.shut = 0; b.open = 1; bustPaint('l'); o.mouth = sum() !== base; b.open = 0; o.need = !!F; STY.on = true; STY.last = performance.now(); STY.raf = requestAnimationFrame(storyTick);
+      let open = 0, n = 0; STY.n = 0; STY.t0 = STY.t; for (let i = 0; i < 40; i++) { await wait(25); n++; if (BUST.l.open) open++; } o.talk = open > 4 && open < 36; storyNext(); if (STY.i < 2) storyNext(); o.fade = BUST.l.f < 1; await wait(400); o.done = BUST.l.f === 1 && BUST.l.ex === 'sad'; storyNext(); if (STY.i < 3) storyNext(); await wait(400); o.two = !$('st-r').hidden && $('st-r').classList.contains('on') && !$('st-l').classList.contains('on'); storyHide(); G.paused = 0; return o;
+    });
+    if (r !== 'no pictures' && (r.need && !(r.blink && r.mouth && r.talk) || !r.fade || !r.done || !r.two)) throw new Error(JSON.stringify(r)); return r;
   });
   await T.done();
 })();

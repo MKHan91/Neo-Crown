@@ -12,7 +12,7 @@ const winRing = (u, r, col, k) => { V('shock', u.x, u.y, { dur: .5, r, col, u, u
 const winPetal = (u, n) => { vPart(u.x, u.y - 1, n, 'leaf', ['#ff9ad0', '#ffd0e8', '#ffffff'], { up: 1, out: 3.4, r: 1.8, dur: 1, g: 2.4, spread: 1.6 }); vPart(u.x, u.y - 2, Math.round(n / 4), 'heart', ['#ff6ab0', '#ff9ad0'], { up: 2, out: 2.6, r: 1.9, dur: .9 }); };
 const WIN = {
   inf: {      // 오른쪽과 왼쪽으로 베고, 앞으로 공중제비를 돌아 내려앉으며 칼을 하늘로
-    col: '#ffcf5a', end: 1.15, gh: [.55, 1], tip(a, u) { const L = [12, 12, 12, 14.5, 15, 15.5, 18, 15, 15.5, 16, 15.5, 17.5][u.tier - 1]; return [a.arm.x + SWING_ARM.at[0] + L * .59, a.arm.y + SWING_ARM.at[1] - L * .81]; },
+    col: '#ffcf5a', end: 1.15, gh: [.55, 1], tip(a, u) { return a.arm ? [a.arm.x + 13.3, a.arm.y + 3.2] : winTop(a, u); },
     pose(t, S, O, J) {
       return {
         k: t < .42 ? 'hit' : 'idle', turn: 3.1416 * (S(.2, .28) + S(.42, .5)), x: 4.5 * O(0, .13) - 8 * O(.22, .34) + 3.5 * S(.46, .94), y: 15 * J(.54, .96), flip: 6.2832 * S(.56, .95),
@@ -22,10 +22,10 @@ const WIN = {
     },
     at: [[0, null, 'slash'], [.22, null, 'slash'], [.54, u => dust(u.x, u.y, 4), 'slash'], [.96, u => winRing(u, 24, '#ffe9a0', .22), 'hitH'], [1.12, null, 'crit']],
     light(c, t, P, a, f) {
-      if (!f) return; const S = (x, y) => winS(t, x, y), th = .94 - P.arm + P.flip;
+      if (!f) return; const S = (x, y) => winS(t, x, y), th = .86 - P.arm + P.flip;
       for (const [d, m] of [[0, 1], [.22, -1]]) if (t > d && t < d + .3) { c.save(); c.scale(m, 1); winArc(c, 2, -15, 21, -2.1 + 1.6 * S(d + .06, d + .28), -2.1 + 3 * winO(t, d, d + .13), 9, this.col, 1 - S(d + .13, d + .29)); c.restore(); }
       if (t > .56 && t < 1.02) winArc(c, P.x, -P.y - 14, 19, th - Math.min(2.6, P.flip), th, 8, this.col, 1 - S(.86, 1.02));
-      if (t > 1.05) winArc(c, P.x + a.arm.x + 3.5, -14.3, 15, .94 - P.arm + 2.3 * (1 - S(1.12, 1.3)), .94 - P.arm, 7, this.col, 1 - S(1.14, 1.32));
+      if (a.arm && t > 1.05) winArc(c, P.x + a.arm.x + 3.5, -14.3, 15, .86 - P.arm + 2.3 * (1 - S(1.12, 1.3)), .86 - P.arm, 7, this.col, 1 - S(1.14, 1.32));
     }
   },
   pike: {      // 창을 끼고 풍차처럼 돌다가 길게 찌르고, 창끝을 하늘로
@@ -72,7 +72,7 @@ const WIN = {
     }
   },
   mage: {      // 지팡이로 원을 그리고, 떠올라 돌며 별을 부른다
-    col: '#c88aff', end: .95, tip: (a, u) => [[6.8, 9, 12, 11.2, 11.4, 11.5, 12.3, 10.2, 12, 11.2, 14.8, 10.2][u.tier - 1], u.tier > 10 ? 27.8 : 29],
+    col: '#c88aff', end: .95, tip: (a, u) => winTop(a, u),
     pose(t, S, O, J) {
       return { k: t < .4 ? 'mid' : 'up', turn: 6.2832 * S(.24, .56), y: 9 * S(.26, .7) + .9 * Math.sin((t - .7) * 4) * S(.7, 1), bend: -.1 * S(.7, .9) };
     },
@@ -83,7 +83,7 @@ const WIN = {
     }
   },
   priest: {      // 두 바퀴 돌고 지팡이를 들어 빛을 부른다
-    col: '#ffe9a0', end: .82, tip: (a, u) => [[8, 6.8, 7, 9.7, 8.3, 6.9, 9.6, 9.6, 10, 9.1, 11.6, 9.6][u.tier - 1], 28.8],
+    col: '#ffe9a0', end: .82, tip: (a, u) => winTop(a, u),
     pose(t, S, O, J) {
       return { k: t < .56 ? 'idle' : 'up', turn: 12.566 * S(0, .5), y: 3 * J(0, .5) + 8 * J(.58, .96), sq: 1 - .16 * (S(.46, .56) - S(.58, .64)) - .1 * (S(.94, .98) - S(1, 1.08)), bend: .07 * Math.sin((t - 1) * 5) * S(1, 1.2) };
     },
@@ -91,18 +91,30 @@ const WIN = {
     light(c, t, P, a, f) { if (t > .7) return; const al = Math.min(1, t * 8) * (1 - winS(t, .5, .7)); for (let i = 0; i < 26; i++) { const k = i / 26, an = t * 15 - k * 5.2, z = Math.sin(an); if ((z > 0) !== !!f) continue; gl(c, Math.cos(an) * (13 - 3 * k), -(P.y + 4 + (1 - k) * 25 * winS(t, 0, .45)) + z * 4, 2.5 * (1 - k) + .8, i % 2 ? '#ffffff' : this.col, al * (1 - k)); } }
   },
   girl: {      // 좌우로 깡충깡충 뛰다가 한 바퀴 돌며 높이
-    col: '#ff9ad0', end: 1.06, gh: [.64, 1.04], tip: (a, u) => u.tier > 11 && u.sex === 'm' ? [-4.3, 28] : [[12, 7, 10, 14, 8.5, 8, 11, 9.7, 12.4, 12.4, 13, 8.2][u.tier - 1], 29],
+    col: '#ff9ad0', end: 1.06, gh: [.64, 1.04], tip: (a, u) => winTop(a, u),
     pose(t, S, O, J) {
       const w = J(0, .27) - J(.28, .55); return { k: 'up', x: 4 * S(0, .26) - 8 * S(.28, .54) + 4 * S(.62, 1), y: 6 * J(0, .27) + 6 * J(.28, .55) + 15 * J(.62, 1.04), turn: 6.2832 * S(.64, 1.02), rot: .1 * w, bend: .14 * w + .1 * Math.sin((t - 1.04) * 7) * S(1.04, 1.2), sq: 1 - .18 * (S(.53, .58) - S(.61, .67)) - .18 * (S(1.02, 1.06) - S(1.08, 1.16)) };
     },
     at: [[0, u => winPetal(u, 4), 'swap'], [.28, u => winPetal(u, 4), 'swap'], [.62, u => winPetal(u, 8), 'magic'], [1.04, u => { winPetal(u, 16); winRing(u, 28, '#ffc0e0', .08); }, 'heal']], light() { }
   }
 };
+/* 지팡이(12단 보병은 대검)를 치켜든 그림(up)에서 잰 끝의 자리. 단마다 x, y */
+const WIN_TIP = {
+  mage: [9.4, 35.1, 6.1, 34.3, 8.6, 35.8, -5.4, 30, 7.2, 34.4, 7.4, 33.8, 6.9, 32.4, 7.9, 33.8, 7.9, 33.8, -5.3, 28.2, -7.9, 27.9, 12.5, 39.4],
+  magef: [8.6, 28.9, 6.1, 34.4, -8.5, 27.5, -5.6, 27.9, -5, 27.9, -5.3, 27.9, -6.4, 28.2, 6.9, 33.3, -6, 27.8, -5.7, 28.6, -8.5, 28.6, 13.1, 40],
+  priest: [4.4, 34.2, -6, 27.8, -3.3, 28, -4.4, 27.8, -3.5, 27.8, 7.6, 33, -7.6, 28, -3.6, 28.5, -2.9, 27.5, -3.8, 27.9, 7.6, 30.3, -4.2, 33.3],
+  priestf: [-5.7, 27.8, -5.6, 27.9, -5.1, 27.9, -4.7, 27.2, -5.6, 27.8, -6.5, 27.5, -5.3, 28.2, -4.4, 27.8, -5.3, 28.2, -4.7, 27.8, -4.9, 27.5, 8, 35.1],
+  girlm: [12.9, 24.3, 9.4, 36.1, 13.3, 24.7, 8.5, 34.7, 11.4, 36.5, -8, 33.8, 7.9, 34.7, 8.8, 35.1, 8.6, 34.2, 11.1, 28.6, 8.8, 33.8, 13.7, 39],
+  girl: [13.5, 25, -8, 28.2, -7.2, 29.3, 9, 36.5, 12, 35.8, 9.7, 34.4, -4.2, 28.3, 12.9, 27.2, 9.4, 35.1, -6.5, 27.9, 11.1, 28.6, -8.7, 31.9],
+  inf: [13.3, 41.3], inff: [14.8, 40]
+};
+const winTop = (a, u) => WIN_TIP[artName(u.cls, '', u.who, u.sex)].slice(u.cls === 'inf' ? 0 : u.tier * 2 - 2).slice(0, 2);
 const winKind = c => c.who === 'girl' && c.cls === 'priest' ? 'girl' : c.cls;
 const winOn = u => u.kind === 'cmd' && !u.dead && B.on && B.win && !!u.spr.raw;      // 지금 이 동작을 하는 유닛인가. 시나리오는 결과 창이 떠 있는 동안에도 마지막 자세로 있다
 const winAt = u => WIN_T - B.endT - allies().indexOf(u) * WIN_GAP;      // 이 유닛의 동작이 시작된 뒤 몇 초
 function winPose(u, t) {
   const K = WIN[winKind(u.c)], P = Object.assign({ k: 'idle', x: 0, y: 0, turn: 0, flip: 0, rot: 0, px: 0, bend: 0, sq: 1, arm: 0 }, t > 0 ? K.pose(t, (a, b) => winS(t, a, b), (a, b) => winO(t, a, b), (a, b) => winJ(t, a, b)) : null);
+  if (K === WIN.inf && u.c.tier > 11 && t > .54) P.k = 'up';      // 팔을 오리지 않는 12단은 칼을 치켜든 그림으로
   P.sq += .014 * winS(t, K.end + .1, K.end + .4) * Math.sin((t - K.end) * 6); return P;      // 버티는 동안의 숨
 }
 function winBeat(dt) {      // 전투 갱신 한 번 동안에 낼 효과와 소리. 그동안 둘레는 어두워지고 이긴 사람만 빛난다
@@ -128,14 +140,14 @@ function winGlint(c, x, y, t, col) {      // 무기 끝의 번쩍임: 크게 터
 }
 
 /* ---------- 몸 ---------- */
-/* 보병: 서 있는 그림에서 칼 든 팔만 오려 돌린다. 남녀 열두 단의 몸과 팔 자리가 같아서 선 하나로 오려진다. 좌표는 팔 기준점에서 잰 게임 단위(위가 +)이고 at 은 어깨, f 는 여자 그림의 기준점(남자는 얼굴 자리).
-   망토나 날개가 팔 뒤에 있는 4·6·12단은 더 바짝(tight) 자른다. 보병을 새로 그리면 다시 잰다(test/art.js 가 알려 준다) */
+/* 보병: 서 있는 그림에서 칼 든 팔만 오려 돌린다. 남녀 열두 단의 몸과 팔 자리가 같아서 선 하나로 오려진다. 좌표는 팔 기준점에서 잰 게임 단위(위가 +)이고 at 은 어깨, 가로 기준은 얼굴 자리이고 여자는 거기서 f 만큼 오른쪽.
+   망토가 있는 4단부터는 더 바짝(tight) 자른다. 12단은 서 있는 자세가 달라서 오리지 않고 칼을 치켜든 그림(up)을 쓴다. 보병을 새로 그리면 다시 잰다(test/art.js 가 알려 준다) */
 const SWING_ARM = {
-  at: [3.5, 14.3], f: [.13, 0, .09, .1, -3.92, -1.8, -1.87, -2.93, -4.58, -4.45, -1.45, -1.6],
+  at: [3.5, 14.3], f: .93,
   cut: [[2.9, 14.6], [2.95, 13.2], [3, 10.9], [3.1, 10.2], [3.45, 9.3], [3.72, 8.5], [3.87, 7.6], [3.87, 6.9], [16, -5.2], [22, -5.2], [22, 12.9], [5.6, 12.9], [4.9, 14], [4.3, 14.9]],
   tight: [[2.9, 14.6], [2.95, 13.2], [3, 10.9], [3.1, 10.2], [3.45, 9.75], [3.75, 9.1], [3.9, 8.5], [3.95, 7.6], [4.9, 7.2], [5.6, 6.95], [8.5, 4.15], [16, -3.3], [22, -3.3], [22, 12.9], [4.75, 12.9], [4.65, 13.6], [4.3, 14.9]]
 };
-function armOf(k) { const q = /^inf(f?)(\d+)$/.exec(k); return q && { x: q[1] ? SWING_ARM.f[q[2] - 1] : ART_META[k].face[0], y: q[1] ? -.3 : 0, cut: /^(4|6|12)$/.test(q[2]) ? SWING_ARM.tight : SWING_ARM.cut, front: q[2] === '12' }; }
+function armOf(k) { const q = /^inf(f?)(\d+)$/.exec(k); return q && q[2] !== '12' ? { x: ART_META[k].face[0] + (q[1] ? SWING_ARM.f : 0), y: q[1] ? -.3 : 0, cut: q[2] > 3 ? SWING_ARM.tight : SWING_ARM.cut } : null; }
 /* 창병과 궁병: 다리는 딛고 선 채 윗몸을 크게 젖힌다. 허리는 잘게 썰어 이어지게 굽히고, 그 바깥(무기, 망토, 머리)은 한 덩어리로 돌린다. 어디까지가 다리와 허리인지는 그림에서 잰다 */
 const WAIST = [9, 14.5, 18];      // 굽는 허리의 아래와 위 높이, 써는 수
 function winShape(f) {      // 발의 왼쪽 끝(l)과, 높이 13 부터 반 단위씩 6.5 까지 몸통과 활 사이의 자리(r). 그림을 읽을 수 없으면(file:// 로 열었을 때) 1단 그림의 값
@@ -146,8 +158,8 @@ function winShape(f) {      // 발의 왼쪽 끝(l)과, 높이 13 부터 반 단
   } catch (e) { return { l: -7.3, r: [3.4, 3.4, 3.4, 3.4, 3.4, 3.5, 3.9, 4.2, 4.5, 4.7, 5, 5.3, 5.4, 5.8] }; }
 }
 function winWaist(a, m) {      // 허리와 다리의 둘레: 다리 왼쪽 → 옆구리 → 무기 쪽
-  const pike = a.cut === 'pike', l = m.l - .5, h = Math.max(l, pike ? -5.5 : -4.7), e = m.r[13] + .35;
-  return [[l, -2], [l, 1], [h, 8], [h - .7, 8], [h - .7, 14.2]].concat(pike ? [[7.8, 14.2], [7.8, 8.6], [99, 8.6]] : m.r.map((x, i) => [x, i ? 13 - i / 2 : 14.2]).concat([[e, 5.4], [e, 3], [99, 3]]));
+  const pike = a.cut === 'pike', l = m.l - (pike ? 1 : .5), h = Math.max(l, pike ? -5.5 : -4.7), e = m.r[13] + .35;
+  return [[l, -2], [l, pike ? 3.4 : 1], [h, 8], [h - .7, 8], [h - .7, 14.2]].concat(pike ? [[7.8, 14.2], [7.8, 8.6], [99, 8.6]] : m.r.map((x, i) => [x, i ? 13 - i / 2 : 14.2]).concat([[e, 5.4], [e, 3], [99, 3]]));
 }
 function winCut(g, a, part, k, sp) {      // 그림에서 한 조각만 남긴다. 1 칼 든 팔 · 2 팔을 뺀 나머지 · 3 허리 바깥 · 4 허리와 다리
   const p = new Path2D(), poly = L => { L.forEach(([x, y], i) => i ? p.lineTo(x, -y) : p.moveTo(x, -y)); p.closePath(); };
@@ -170,10 +182,9 @@ function winBody(c, sp, P, how) {      // 자세대로 몸 하나. how: 없으�
   const at = (n, draw) => { c.save(); c.translate(0, -H0); for (let i = 1; i <= n; i++) { c.rotate(P.bend / N); if (i < n) c.translate(0, -d); } c.translate(0, H0 + (n - 1) * d); draw(); c.restore(); };      // 허리의 n 번째 조각이 놓이는 자리
   c.save(); c.translate(P.x, -P.y - 14); c.rotate(P.flip); c.translate(P.px, 14); c.rotate(P.rot); c.translate(-P.px, 0); c.scale((w < 0 ? -1 : 1) * (.4 + .6 * Math.abs(w)) * (1.6 - P.sq * .6), P.sq);
   const swing = a.arm && P.k === 'idle' && P.arm, big = P.bend && a.cut, f = sp.raw(P.k, swing ? 2 : (big ? 4 : 0)), arm = () => at(N, () => { const X = a.arm.x + SWING_ARM.at[0], Y = -a.arm.y - SWING_ARM.at[1]; c.translate(X, Y); c.rotate(-P.arm); c.translate(-X, -Y); slice(sp.raw('idle', 1), -99, 99); });
-  if (swing && !a.arm.front) arm();      // 어깨 이음매가 어깨받이에 가리게 팔을 먼저. 날개가 있으면(front) 칼이 날개에 가리지 않게 나중에
+  if (swing) arm();      // 어깨 이음매가 어깨받이에 가리게 팔을 먼저
   if (!P.bend) slice(f, -99, 99);
   else { if (big) at(N, () => slice(sp.raw(P.k, 3), -99, 99)); slice(f, -99, H0 + .4); for (let i = 1; i <= N; i++) at(i, () => slice(f, H0 + (i - 1) * d - .7, i < N ? H0 + i * d : 99)); }
-  if (swing && a.arm.front) arm();
   c.restore();
 }
 function winDraw(c, u, px, py, P) {      // 05 의 softUnit 이 부른다. (px, py) 는 발밑

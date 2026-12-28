@@ -330,6 +330,7 @@ function softHi(c, ox, oy) {      // 화면 px 로 그리는 것: 색조, 안개
     softText(c, cut.name, tx, y + 11 * d, cut.col, 34 * d); softText(c, cut.who, tx, y - 17 * d, '#ffffff', 13 * d);
     c.globalAlpha = 1;
   }
+  if (STY.on) return;      // 장면이 나오는 동안에는 이름표를 걸지 않는다. 제목과 겹친다
   const nr = m.fine && W.ctrl && !W.ctrl.way && !UI.stack.length ? townNear(3.4) : null;
   for (const u of W.units) {
     if (u.kind !== 'npc') continue;

@@ -125,9 +125,9 @@ function freshCmd(name, cls, lv) {      // 능력 포인트는 나눠 두지 않
 }
 function freshSave(name, cls) {
   return {
-    v: 7, savedAt: Date.now(), play: 0, gold: 120, inv: { hp1: 5, mp1: 2 }, gear: [], cmd: [Object.assign(freshCmd(name, cls, 1), { who: 'hero' })], active: 0, story: {},
+    v: 8, savedAt: Date.now(), play: 0, gold: 120, inv: { hp1: 5, mp1: 2 }, gear: [], cmd: [Object.assign(freshCmd(name, cls, 1), { who: 'hero' })], active: 0, story: {},
     pets: [], petActive: -1, egg: null, eggs: {}, q: { i: 0, n: 0 }, flags: {}, asks: {}, seen: { town: 1 }, kills: 0, map: 'town', x: 15, y: 13,
-    opt: { sfx: true, bgm: true, shake: true, flash: true, fast: false }, tips: {}
+    opt: { sfx: true, bgm: true, shake: true, flash: true, fast: false, film: !(navigator.connection || {}).saveData }, tips: {}      // 데이터 절약 모드를 켠 기기는 이야기 영상 대신 그림만 받는다
   };
 }
 
@@ -202,14 +202,14 @@ const MON = {
   garg: { name: '가고일', lv: 84, arm: 'N', fly: 1, hp: 1.2, def: 1.2, spd: .24, int: 1.9, aggro: 5, skills: [SK_CHARGE(4, 1.5, 7, '급강하')] },
   dkcap: { name: '흑철 근위대장', lv: 86, arm: 'S', elite: 1, spd: .28, int: 1.8, aggro: 6, skills: [{ k: 'around', r: 1, mult: 1.6, wind: .9, cd: 6, name: '회전 참격' }, { k: 'line', len: 3, mult: 1.8, wind: .8, cd: 5, name: '가르기' }] },
   darklord: {
-    name: '칠흑의 군주', lv: 88, arm: 'S', boss: 1, bossHp: 24, atk: 1.25, spd: .3, int: 1.8, aggro: 8, skills: [
+    name: '검은 갑옷의 왕', lv: 88, arm: 'S', boss: 1, bossHp: 24, atk: 1.25, spd: .3, int: 1.8, aggro: 8, skills: [
       { k: 'summon', mon: 'dkS', n: 2, hpBelow: .8, once: 'a', wind: 1, name: '근위 소집' },
       { k: 'summon', mon: 'dkR', n: 2, hpBelow: .55, once: 'b', wind: 1, name: '근위 소집' },
       { k: 'summon', mon: 'dkH', n: 2, hpBelow: .3, once: 'c', wind: 1, name: '근위 소집' },
-      { k: 'ring', r0: 2, r1: 3, mult: 1.6, type: 'magic', wind: 1.2, cd: 9, name: '멈춘 시간', drain: 1 },
-      { k: 'cross', r: 5, mult: 1.8, wind: 1.2, cd: 8, name: '칠흑의 십자' },
+      { k: 'ring', r0: 2, r1: 3, mult: 1.6, type: 'magic', wind: 1.2, cd: 9, name: '빼앗는 어둠', drain: 1 },
+      { k: 'cross', r: 5, mult: 1.8, wind: 1.2, cd: 8, name: '검은 십자' },
       { k: 'line', len: 5, mult: 2.0, wind: .8, cd: 5, name: '대검 가르기' },
-      { k: 'multi', n: 3, range: 9, mult: 1.5, type: 'magic', wind: 1.3, cd: 7, name: '밤의 낙인' }]
+      { k: 'multi', n: 3, range: 9, mult: 1.5, type: 'magic', wind: 1.3, cd: 7, name: '마왕의 낙인' }]
   },
   // 심연의 회랑 (전직 11·12단 구간)
   abS: { name: '심연 검병', lv: 90, arm: 'S', hp: 1.1, spd: .3, int: 1.9, aggro: 4, fam: 'ab', look: 'dkS', tint: '#8a6cff' },
@@ -219,13 +219,13 @@ const MON = {
   abH: { name: '심연 사제', lv: 102, arm: 'M', range: 4, dtype: 'magic', proj: 'dark', hp: .9, spd: .36, int: 2.3, aggro: 5, fam: 'ab', look: 'dkH', tint: '#8a6cff', skills: [{ k: 'heal', pct: .25, wind: 1.0, cd: 7, name: '심연의 치유' }] },
   abG: { name: '심연 가고일', lv: 105, arm: 'N', fly: 1, hp: 1.2, def: 1.2, spd: .24, int: 1.9, aggro: 5, look: 'garg', tint: '#8a6cff', skills: [SK_CHARGE(4, 1.5, 7, '급강하')] },
   nox: {
-    name: '밤을 먹는 자 녹스', lv: 109, arm: 'M', boss: 1, bossHp: 24, atk: 1.2, fly: 1, range: 3, dtype: 'magic', proj: 'dark', spd: .34, int: 1.9, aggro: 8, skills: [
-      { k: 'summon', mon: 'abS', n: 2, hpBelow: .8, once: 'a', wind: 1, name: '밤의 군세' },
-      { k: 'summon', mon: 'abH', n: 2, hpBelow: .5, once: 'b', wind: 1, name: '밤의 군세' },
-      { k: 'summon', mon: 'abG', n: 2, hpBelow: .25, once: 'c', wind: 1, name: '밤의 군세' },
-      { k: 'multi', n: 4, range: 9, mult: 1.5, type: 'magic', wind: 1.3, cd: 6, name: '별을 삼키는 비' },
+    name: '마왕', lv: 109, arm: 'M', boss: 1, bossHp: 24, atk: 1.2, fly: 1, range: 3, dtype: 'magic', proj: 'dark', spd: .34, int: 1.9, aggro: 8, skills: [
+      { k: 'summon', mon: 'abS', n: 2, hpBelow: .8, once: 'a', wind: 1, name: '마왕족의 행렬' },
+      { k: 'summon', mon: 'abH', n: 2, hpBelow: .5, once: 'b', wind: 1, name: '마왕족의 행렬' },
+      { k: 'summon', mon: 'abG', n: 2, hpBelow: .25, once: 'c', wind: 1, name: '마왕족의 행렬' },
+      { k: 'multi', n: 4, range: 9, mult: 1.5, type: 'magic', wind: 1.3, cd: 6, name: '절망의 비' },
       { k: 'ring', r0: 2, r1: 4, mult: 1.6, type: 'magic', wind: 1.2, cd: 9, name: '빛이 꺼지는 고리', drain: 1 },
-      { k: 'cross', r: 5, mult: 1.8, type: 'magic', wind: 1.2, cd: 7, name: '밤의 십자' }]
+      { k: 'cross', r: 5, mult: 1.8, type: 'magic', wind: 1.2, cd: 7, name: '절망의 십자' }]
   },
   abcap: { name: '심연 근위대장', lv: 108, arm: 'S', elite: 1, spd: .28, int: 1.8, aggro: 6, look: 'dkcap', tint: '#8a6cff', skills: [{ k: 'around', r: 1, mult: 1.6, wind: .9, cd: 6, name: '회전 참격' }, { k: 'cross', r: 4, mult: 1.7, type: 'magic', wind: 1.2, cd: 8, name: '심연의 십자' }] },
 };
@@ -245,7 +245,7 @@ function monStats(d, lv) {      // 턴제 기준: 같은 레벨이면 대여섯 
 /* ---------- 지역 ---------- */
 const ZONES = {
   town: { name: '해오름 마을', theme: 'town', w: 30, h: 24, safe: 1, bgm: 'town', seed: 707 },
-  chorong: { name: '초롱숲 마을', theme: 'town', safe: 1, bgm: 'town', seed: 708 }, morugol: { name: '모루골', theme: 'town', safe: 1, bgm: 'town', seed: 709 }, naru: { name: '물안개 나루', theme: 'town', safe: 1, bgm: 'town', seed: 710 }, haemaru: { name: '왕도 해마루', theme: 'town', safe: 1, bgm: 'town', seed: 711 },      // 그림으로 된 마을들(03b). 크기는 그림 자리표에 있다
+  chorong: { name: '초롱숲 마을', theme: 'town', safe: 1, bgm: 'town', seed: 708 }, morugol: { name: '모루골', theme: 'town', safe: 1, bgm: 'town', seed: 709 }, naru: { name: '물안개 나루', theme: 'town', safe: 1, bgm: 'stars', seed: 710 }, haemaru: { name: '왕도 해마루', theme: 'town', safe: 1, bgm: 'royal', seed: 711 },      // 그림으로 된 마을들(03b). 크기는 그림 자리표에 있다
   meadow: {
     name: '이슬 초원', theme: 'meadow', w: 46, h: 36, lv: '1~11', bgm: 'field', seed: 1101, elite: 'kingblob', gearTier: 0,
     spawns: [['blob', 9, 3, 4, 15, 31], ['rabbit', 8, 10, 4, 23, 31], ['acorn', 8, 18, 4, 31, 31], ['leafsw', 8, 26, 4, 39, 31], ['bee', 7, 31, 4, 42, 31]]
@@ -255,27 +255,27 @@ const ZONES = {
     spawns: [['shroom', 8, 4, 4, 15, 35], ['wolf', 8, 9, 4, 25, 35], ['gobS', 8, 16, 4, 33, 35], ['gobP', 8, 23, 4, 40, 35], ['bat', 7, 27, 4, 44, 35], ['gobM', 6, 31, 3, 44, 20]]
   },
   mine: {
-    name: '잿빛 폐광', theme: 'mine', w: 46, h: 38, lv: '31~48', bgm: 'dark', seed: 3303, elite: 'cgolem', gearTier: 2, dark: 1,
+    name: '잿빛 폐광', theme: 'mine', w: 46, h: 38, lv: '31~48', bgm: 'mine', seed: 3303, elite: 'cgolem', gearTier: 2, dark: 1,
     spawns: [['cbat', 8, 2, 20, 20, 35], ['skelS', 8, 6, 14, 26, 33], ['skelP', 8, 12, 10, 32, 29], ['golem', 6, 18, 6, 38, 25], ['wisp', 7, 24, 2, 43, 21], ['skelR', 6, 27, 2, 43, 15]]
   },
   marsh: {
-    name: '안개 습지', theme: 'marsh', w: 48, h: 40, lv: '51~67', bgm: 'dark', seed: 4404, elite: 'gtoad', gearTier: 3,
+    name: '안개 습지', theme: 'marsh', w: 48, h: 40, lv: '51~67', bgm: 'swamp', seed: 4404, elite: 'gtoad', gearTier: 3,
     spawns: [['lizP', 7, 4, 4, 15, 35], ['toad', 7, 9, 4, 23, 35], ['lizR', 7, 15, 4, 29, 35], ['moth', 7, 21, 4, 35, 35], ['lizS', 7, 27, 4, 41, 35], ['witch', 6, 33, 4, 44, 35]]
   },
   citadel: {
-    name: '검은 성채', theme: 'citadel', w: 40, h: 36, lv: '69~86', bgm: 'dark', seed: 5505, elite: 'dkcap', gearTier: 3, dark: 1,
+    name: '검은 성채', theme: 'citadel', w: 40, h: 36, lv: '69~86', bgm: 'fort', seed: 5505, elite: 'dkcap', gearTier: 3, dark: 1,
     spawns: [['dkS', 7, 3, 24, 36, 32], ['dkP', 7, 3, 19, 36, 29], ['dkR', 6, 3, 14, 36, 25], ['dkA', 6, 3, 10, 36, 21], ['dkH', 6, 3, 6, 36, 17], ['garg', 6, 3, 3, 36, 13]]
   },
   abyss: {
-    name: '심연의 회랑', theme: 'abyss', w: 40, h: 36, lv: '90~108', bgm: 'dark', seed: 6606, elite: 'abcap', dark: 1,
+    name: '심연의 회랑', theme: 'abyss', w: 40, h: 36, lv: '90~108', bgm: 'abyss', seed: 6606, elite: 'abcap', dark: 1,
     spawns: [['abS', 7, 3, 24, 36, 32], ['abP', 7, 3, 19, 36, 29], ['abR', 6, 3, 14, 36, 25], ['abA', 6, 3, 10, 36, 21], ['abH', 6, 3, 6, 36, 17], ['abG', 6, 3, 3, 36, 13]]
   },
   scn0: { name: '말랑이 둥지', theme: 'meadow', w: 21, h: 19, scn: 1, bgm: 'boss', seed: 6011 },
   scn1: { name: '족장의 공터', theme: 'forest', w: 21, h: 19, scn: 1, bgm: 'boss', seed: 6101 },
   scn2: { name: '망령의 갱도', theme: 'mine', w: 21, h: 19, scn: 1, bgm: 'boss', seed: 6202, dark: 1 },
   scn3: { name: '군주의 늪', theme: 'marsh', w: 21, h: 19, scn: 1, bgm: 'boss', seed: 6303 },
-  scn4: { name: '멈춘 시간의 옥좌', theme: 'citadel', w: 21, h: 19, scn: 1, bgm: 'boss', seed: 6404, dark: 1 },
-  scn5: { name: '밤의 심장', theme: 'abyss', w: 21, h: 19, scn: 1, bgm: 'boss', seed: 6505, dark: 1 },
+  scn4: { name: '검은 옥좌', theme: 'citadel', w: 21, h: 19, scn: 1, bgm: 'boss', seed: 6404, dark: 1 },
+  scn5: { name: '봉인의 방', theme: 'abyss', w: 21, h: 19, scn: 1, bgm: 'boss', seed: 6505, dark: 1 },
 };
 const FIELD_ORDER = ['meadow', 'forest', 'mine', 'marsh', 'citadel', 'abyss'];
 // 지역 사이 연결: [from, x, y] -> [to, 도착 x, y], need = 선행 시나리오
@@ -308,16 +308,16 @@ const SCN = {
     reward: { gold: 16000, expK: 2, gear: 'c_tick' }, open: '검은 성채로 가는 길이 열렸습니다.'
   },
   s4: {
-    name: '칠흑의 군주', ch: 5, map: 'scn4', rec: 86, boss: 'darklord',
-    intro: '백 년의 밤을 붙든 자가 옥좌에서 기다린다. 틱의 맥박을 믿고, 새벽을 되찾아라.',
+    name: '검은 갑옷의 왕', ch: 5, map: 'scn4', rec: 86, boss: 'darklord',
+    intro: '성채의 가장 높은 방에, 검은 갑옷을 입은 사람이 등을 돌리고 서 있다. 그가 부리는 검은 병사들도 만만치 않다.',
     packs: [[['dkS', 2], ['dkP', 2], ['dkA', 1]], [['dkcap', 1], ['dkH', 1], ['dkA', 1]]], guards: [['dkS', 2], ['dkH', 1]],
-    reward: { gold: 40000, expK: 2, gear: 'c_dawn' }, open: '긴 밤이 끝나고, 대륙에 새벽이 찾아옵니다.'
+    reward: { gold: 40000, expK: 2, gear: 'c_dawn' }, open: '검은 성벽이 하얗게 돌아왔습니다. 성채 북동쪽에, 심연으로 내려가는 길이 열렸습니다.'
   },
   s5: {
-    name: '밤을 먹는 자', ch: 6, map: 'scn5', rec: 106, boss: 'nox',
-    intro: '심연의 바닥에서 밤 그 자체가 눈을 떴다. 이 눈이 감기지 않으면 새벽은 다시 먹힌다.',
+    name: '마왕', ch: 6, map: 'scn5', rec: 106, boss: 'nox',
+    intro: '백 년 동안 닫혀 있던 돌문 안에, 마왕이 있다. 몇 번을 쓰러지더라도, 한 번 더 일어나면 된다.',
     packs: [[['abS', 2], ['abP', 2], ['abA', 1]], [['abcap', 1], ['abH', 1], ['abR', 1]]], guards: [['abG', 2]],
-    reward: { gold: 90000, expK: 1, gear: 'c_str_11' }, open: '심연이 닫혔습니다. 이제 밤은 아침을 기다리는 시간일 뿐입니다.'
+    reward: { gold: 90000, expK: 1, gear: 'c_str_11' }, open: '심연에 백 년 만의 아침이 왔습니다. 해오름 마을로 돌아가 보세요.'
   },
 };
 const SCN_ORDER = ['s0', 's1', 's2', 's3', 's4', 's5'];
@@ -337,11 +337,13 @@ const QUESTS = [
   { t: '망령 기사', d: '시나리오 「망령 기사」 클리어', type: 'scn', id: 's2', rw: { gold: 2500, items: { hp3: 3 } } },
   { t: '습지 원정', d: '폐광 너머 안개 습지에서 몬스터 처치', type: 'kill', zone: 'marsh', n: 25, rw: { gold: 4000, items: { hp3: 5, mp2: 5 } } },
   { t: '늪의 군주', d: '시나리오 「늪의 군주」 클리어', type: 'scn', id: 's3', rw: { gold: 6000, items: { hp3: 5, fruit: 2 } } },
+  { t: '왕도의 부름', d: '안개 습지 북쪽, 왕도 해마루로 가서 국왕을 만나기', type: 'tale', id: 'crown', rw: { gold: 6000, items: { hp3: 5, mp2: 5 } } },
   { t: '성채 진입', d: '습지 동쪽 검은 성채에서 몬스터 처치', type: 'kill', zone: 'citadel', n: 30, rw: { gold: 9000, items: { hp3: 8, mp2: 8 } } },
-  { t: '새벽을 되찾아라', d: '시나리오 「칠흑의 군주」 클리어', type: 'scn', id: 's4', rw: { gold: 20000 } },
+  { t: '검은 갑옷의 왕', d: '시나리오 「검은 갑옷의 왕」 클리어 (검은 성채 북쪽 끝)', type: 'scn', id: 's4', rw: { gold: 20000 } },
   { t: '그랜드마스터', d: '레벨 86에 10단으로 성장하기', type: 'tier', n: 10, rw: { gold: 20000, items: { hp3: 10, mp2: 10 } } },
   { t: '심연의 회랑', d: '검은 성채 북동쪽 문 너머 심연의 회랑에서 몬스터 처치', type: 'kill', zone: 'abyss', n: 40, rw: { gold: 30000, items: { hp3: 10, fruit: 3 } } },
-  { t: '밤을 먹는 자', d: '시나리오 「밤을 먹는 자」 클리어 (심연의 회랑 북쪽 끝)', type: 'scn', id: 's5', rw: { gold: 60000 } },
+  { t: '돌문 앞에서', d: '시나리오 「마왕」 클리어 (심연의 회랑 북쪽 끝)', type: 'scn', id: 's5', rw: { gold: 60000 } },
+  { t: '하늘에 열린 문', d: '해오름 마을로 돌아가기', type: 'tale', id: 'evening', rw: { gold: 60000 } },
   { t: '챌린저기사단', d: '레벨 106에 12단으로 성장하기', type: 'tier', n: 12, rw: { gold: 100000 } },
 ];
 

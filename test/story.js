@@ -1,57 +1,82 @@
-// 이야기: 모든 장면을 끝까지 넘겨 보고(그림·이름·받침), 새 게임의 흐름과 합류, 예전 저장에서 밀린 장면이 이어지는지 본다. SHOTS=1 이면 장면마다 찍는다
+// 이야기: 대본의 모든 줄(글·이름·받침·표정·배경·영상 컷·몸짓)을 확인하고, 새 게임의 첫 장면, 장면이 나오는 차례, 합류, 예전 저장, 다시 보기를 본다. SHOTS=1 이면 장면마다 찍는다
 const { open } = require('./lib');
 (async () => {
   const T = await open({ story: true }), { page, shot, step, sleep } = T;
-  const next = async () => { await page.evaluate(() => { storyNext(); if (STY.on && STY.n < STY.txt.length) storyNext(); }); };
-  await step('new game: prologue plays, the girl joins', async () => {
+  await step('new game: the prologue plays by itself, a tap goes on, the girl joins at the end', async () => {
     await page.click('#btn-new'); await sleep(200); await shot('st-create'); await page.fill('#cmd-name', '명규'); await page.click('.card:nth-child(1)'); await page.click('#btn-start'); await sleep(400);
-    const a = await page.evaluate(() => ({ on: STY.on, id: STY.sc && STY.sc.id, paused: G.paused, shown: !document.getElementById('story').hidden }));
-    if (!a.on || a.id !== 'pro' || !a.shown || a.paused !== 1) throw new Error(JSON.stringify(a));
-    await page.touchscreen.tap(195, 660); await sleep(60); await page.touchscreen.tap(195, 660); await sleep(120);      // 한 번은 글자를 마저, 한 번은 다음 줄
-    if (await page.evaluate(() => STY.i) < 3) throw new Error('tap did not advance');
-    let n = 0; while (await page.evaluate(() => STY.on) && n++ < 60) await next();
-    await sleep(300); await shot('st-sex'); const spr = () => page.evaluate(() => [G.s.cmd[1].sex, artName('priest', 1, 'girl', G.s.cmd[1].sex), JSON.parse(localStorage.getItem(saveKey(0))).cmd[1].sex, UI.stack.length]);
-    const s0 = await spr(); if (!(await page.textContent('.modal h2')).startsWith('리에나가 동료가')) throw new Error('title'); await page.click('.modal [data-sex="m"]'); await sleep(150); await shot('st-sex-m'); await page.click('#btn-sex-ok'); await sleep(150); const s1 = await spr(); if (s0.join() !== 'f,girl1,f,1' || s1.join() !== 'm,girlm1,m,0') throw new Error(JSON.stringify([s0, s1]));      // 합류는 이미 저장돼 있고, 고른 모습이 남는다
-    await page.evaluate(() => { openMenu('cmd'); UI.sel = 1; UI.stack[0].refresh(); }); await page.click('#btn-sex'); await sleep(100); await page.click('.modal [data-sex="f"]'); await page.click('#btn-sex-ok'); await sleep(100); await shot('st-sex-menu'); await page.evaluate(() => closeModal()); if ((await spr())[0] !== 'f') throw new Error('menu');
-    return page.evaluate(() => { const r = { cmd: G.s.cmd.map(c => c.name + '/' + c.cls + '/' + c.who), paused: G.paused, seen: Object.keys(G.s.story) }; if (r.cmd.length !== 2 || r.paused || G.s.cmd[0].sex) throw new Error(JSON.stringify(r)); return r; });
+    const a = await page.evaluate(() => ({ on: STY.on, id: STY.sc && STY.sc.id, paused: G.paused, shown: !$('story').hidden, title: $('st-title').textContent })); await shot('st-title');
+    if (!a.on || a.id !== 'pro' || !a.shown || a.paused !== 1 || !/프롤로그.*새벽 두 시/.test(a.title)) throw new Error(JSON.stringify(a));
+    await page.touchscreen.tap(195, 660); await sleep(120); const i0 = await page.evaluate(() => [STY.i, STY.tt]); await page.touchscreen.tap(195, 660); await sleep(60); await page.touchscreen.tap(195, 660); await sleep(120); const i1 = await page.evaluate(() => STY.i);
+    if (i0[1] > 0 || i1 <= i0[0]) throw new Error('tap ' + JSON.stringify([i0, i1])); await sleep(500); await shot('st-pro');
+    const ids = []; for (let n = 0; n < 300; n++) { const id = await page.evaluate(() => { if (!STY.on) return ''; for (let k = 0; k < 30 && STY.on; k++) storyNext(); return STY.on ? STY.sc.id : 'end'; }); if (!id || id === 'end') break; if (ids[ids.length - 1] !== id) ids.push(id); }
+    await sleep(200); return page.evaluate(() => { const r = { cmd: G.s.cmd.map(c => c.name + '/' + c.cls + '/' + c.who + '/' + (c.sex || '-')), paused: G.paused, seen: Object.keys(G.s.story), modal: UI.stack.length, gone: $('story').hidden }; if (r.cmd.join() !== '명규/inf/hero/-,레이나/priest/girl/f' || r.paused || r.modal || !r.gone || r.seen.join() !== 'pro,arrive,blank') throw new Error(JSON.stringify(r)); return r; });
   });
-  await step('meadow: talk first, then the how-to', async () => {
+  await step('meadow: the scene first, then the how-to', async () => {
     await page.evaluate(() => travel('meadow')); await sleep(1900);
     const a = await page.evaluate(() => ({ id: STY.on && STY.sc.id, modal: UI.stack.length })); await shot('st-first');
     await page.click('#st-skip'); await sleep(200);
     const b = await page.evaluate(() => ({ on: STY.on, modal: UI.stack.length && UI.stack[0].o.title })); if (a.id !== 'first' || a.modal || b.on || b.modal !== '전투 안내') throw new Error(JSON.stringify([a, b]));
     await page.evaluate(() => closeModal()); return [a, b];
   });
-  await step('every scene, every line', async () => {
-    const ids = await page.evaluate(() => { dbgParty(60, ['inf', 'arc']); G.s.cmd[1].who = 'kai'; return STORY.map(x => x.id); }), out = {};
+  /* 그림이 든 빌드에서는 표정·배경·영상 컷이 빠짐없이 있는지도 본다 */
+  for (const [sex, w, h] of [['f', 390, 760], ['m', 844, 390]]) await step('every line of every scene, companions ' + sex + ', ' + w + '×' + h, async () => {
+    await page.setViewportSize({ width: w, height: h }); const ids = await page.evaluate(sex => { while (UI.stack.length) closeModal(); dbgParty(60, ['inf', 'priest', 'pike', 'arc']); const s = G.s; s.cmd.slice(1).forEach((c, i) => { c.who = ['girl', 'kai', 'fin'][i]; c.name = CAST[c.who].name; c.sex = i ? sex : 'f'; }); for (const w of ['noa', 'leon', 'siel']) storyJoin(w, true).sex = sex; s.opt.auto = 0; for (const x of STORY) s.story[x.id] = 1; return STORY.map(x => x.id); }, sex), out = {}, bad = [];
     for (const id of ids) {
-      await page.evaluate(id => { const sc = Object.assign({}, STORY.find(x => x.id === id), { after: null }); storyPlay(sc); }, id);
-      let n = 0; const bad = [];
-      while (n++ < 60) {
-        const s = await page.evaluate(() => { if (!STY.on) return null; STY.n = STY.txt.length; storyType(); const bx = document.getElementById('st-box').getBoundingClientRect(); return { i: STY.i, t: STY.txt, name: document.getElementById('st-name').textContent, top: bx.top, bottom: bx.bottom, h: innerHeight }; });
-        if (!s) break; if (/[{}|]|undefined/.test(s.t + s.name) || s.bottom > s.h || s.top < s.h * .45) bad.push(s);
-        if (process.env.SHOTS && (n % 3 === 1)) { await sleep(190); await shot('scene-' + id + '-' + String(n).padStart(2, '0')); }
-        await page.evaluate(() => storyNext());
-      }
-      if (bad.length) throw new Error(id + ' ' + JSON.stringify(bad)); out[id] = n - 1;
+      const r = await page.evaluate(async id => {
+        const sc = STORY.find(x => x.id === id), bad = [], L = sc.lines, art = Object.keys(TALK_ART).length, film = Object.keys(FILM_ART).length; let f = 0; const inFilm = L.map(l => (l[0] === '~' ? f = l.length > 1 : l[0] === '@' ? f = 0 : 0, f)); storyPlay(sc, null, true); let n = 0, words = 0, last = -1;
+        for (const l of L) {
+          if (l[0] === '^') for (const p of l.slice(1).split(',')) { const k = ACT.q.length; stageRun(p); if (ACT.q.length !== k + 1) bad.push('몸짓 ' + p); ACT.q.length = k; }
+          if (l[0] === '~' && l[1] && film && !filmKey(l.slice(1).replace(/[!*]+$/, ''))) bad.push('컷 없음 ' + l); if (l[0] === '@' && l[1] && ART_META.b_temple && !ART_META['b_' + l.slice(1)]) bad.push('배경 없음 ' + l);
+          if (l[0] === '$' && l[1] && !TRACKS[l.slice(1)]) bad.push('음악 없음 ' + l); if (!/^([|~@^&+#!$%*=]|\w+\.\w+)/.test(l)) bad.push('모르는 줄 ' + l);
+        }
+        while (STY.on && STY.sc === sc && n++ < 400) {
+          if (STY.tt > 0 && !STY.sub) titleOff(); if (STY.i === last) { bad.push('안 넘어감 ' + STY.i); break; } last = STY.i; if (STY.txt && !STY.film) { STY.n = STY.txt.length; storyType(); }
+          if (!STY.film) for (let k = 0; k < (ACT.L.length + ACT.q.length ? 60 : 1); k++) sceneTick(.1); bustTick(.1); filmTick(.1);      // 그려 보기까지 한다
+          const l = L[STY.i] || '', m = l.match(/^(\w+)\.(\w+)/), all = STY.txt + '|' + STY.name + '|' + $('st-card').textContent + '|' + $('st-title').textContent; words += STY.txt.length; if (/[{}]|undefined|null|NaN/.test(all)) bad.push('글 ' + all); if (m && !STY.name) bad.push('이름 없음 ' + l);
+          if (m && art && !STY.film && !inFilm[STY.i]) { const k = bustKey(m[1], m[2]); if (k.split('-')[1] !== m[2]) bad.push('표정 없음 ' + bustName(m[1]) + '-' + m[2]); }
+          for (const q of ['st-box', 'film-sub', 'st-card']) { const e = $(q); if (e.hidden || getComputedStyle(e).visibility === 'hidden') continue; e.getAnimations({ subtree: true }).forEach(a => { try { a.finish(); } catch (x) { } }); if (q === 'st-card' && getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)') bad.push('카드 둘레가 화면을 덮음 ' + e.className); const b = (e.firstElementChild && q === 'st-card' ? e.firstElementChild : e).getBoundingClientRect(); if (b.width && (b.bottom > innerHeight + 1 || b.left < -1 || b.right > innerWidth + 1 || b.top < (q === 'st-card' ? -1 : innerHeight * .3) || e.scrollWidth > e.clientWidth + 2)) bad.push(q + ' 화면 밖 ' + STY.txt.slice(0, 20) + ' ' + [b.top, b.bottom].map(Math.round)); }
+          const t = $('st-text'); if (!$('st-box').hidden && t.scrollHeight > t.clientHeight + 2 && getComputedStyle(t).overflowY !== 'auto') bad.push('글이 넘침 ' + STY.txt.slice(0, 24)); storyNext();
+        }
+        if (STY.on) { storyHide(); G.paused = 0; bad.push('안 끝남 ' + id); } while (UI.stack.length) closeModal(); return { n, words, bad };
+      }, id);
+      out[id] = r.n; if (r.bad.length) bad.push(id + ': ' + r.bad.slice(0, 4).join(' / '));
     }
-    return out;
+    if (bad.length) throw new Error(bad.length + '개 장면 ' + bad.slice(0, 8).join(' || ')); return out;
   });
-  await step('first meetings follow the class, later talks follow the choice', async () => {
+  await page.setViewportSize({ width: 390, height: 760 });
+  if (process.env.SHOTS) for (const id of await page.evaluate(() => STORY.map(x => x.id))) { await page.evaluate(id => storyPlay(STORY.find(x => x.id === id), null, true), id); for (let k = 0; k < 4; k++) { await page.evaluate(k => { for (let i = 0; i < (k ? 9 : 1) && STY.on; i++) storyNext(); }, k); await sleep(700); if (await page.evaluate(() => STY.on)) await shot('scene-' + id + '-' + k); } await page.evaluate(() => { if (STY.on) { storyHide(); G.paused = 0; } while (UI.stack.length) closeModal(); }); }
+  await step('the whole story comes in order: walking, fighting and boss wins bring the next scene', async () => {
+    const r = await page.evaluate(() => {
+      while (UI.stack.length) closeModal(); if (STY.on) storyHide(); G.paused = 0; B.on = false; const s = G.s = freshSave('한별', 'inf'); s.story = {}; s.cmd[0].lv = 100; s.cmd[0].tier = tierForLv(100); s.tips = { battle: 1, srpg: 1, auto: 1, meadow: 1, forest: 1, mine: 1, marsh: 1, citadel: 1, abyss: 1 }; autoAlloc(s.cmd[0]); W.units = []; startGame(false); if (EVO.on) evoEnd(); const seen = [], joined = {};
+      const flow = () => { for (let i = 0; i < 40; i++) { while (UI.stack.length) closeModal(); W.grace = 0; if (!STY.on) storyCheck(); if (!STY.on) return; const id = STY.sc.id; seen.push(id); storyEnd(); joined[id] = s.cmd.length; } seen.push('끝나지 않음'); };
+      const kill = n => { s.kills += n; flow(); }, boss = id => { const p = 'pre_' + id, m = 'mid_' + id; if (scnWait(id)) seen.push('못 감 ' + id + ' ' + scnWait(id)); for (const k of [p, m]) if (STORY.find(x => x.id === k)) { seen.push(k); s.story[k] = Math.max(1, s.kills); } s.flags[id] = 1; go('town'); flow(); };
+      const locked = ['s0', 's1'].map(scnOpen); flow(); go('meadow'); flow(); kill(1); boss('s0'); go('meadow'); flow(); const early = scnOpen('s1'); go('forest'); flow(); const mid = scnOpen('s1'); kill(1); kill(1); boss('s1'); go('mine'); flow(); kill(2); boss('s2'); go('marsh'); flow(); kill(2); boss('s3'); go('marsh'); flow();
+      const P = getMap('marsh').portals.find(p => p.to === 'citadel'); usePortal(P); const gate = [UI.stack.length && UI.stack[0].o.title, W.map.id]; closeModal(); go('haemaru'); flow(); const palace = !!s.story.crown; go('marsh'); flow(); go('citadel'); flow(); boss('s4'); kill(1); go('abyss'); flow(); boss('s5'); go('town'); flow();
+      return { seen, order: STORY.map(x => x.id), joined: s.cmd.map(c => c.who).join(), locked, early, mid, gate, palace, left: STORY.filter(x => !s.story[x.id]).map(x => x.id) };
+    });
+    if (r.seen.join() !== r.order.join() || r.left.length || r.joined !== 'hero,girl,kai,fin,noa,leon,siel' || r.locked.join() !== 'false,false' || r.early || r.mid || r.gate.join() !== '검은 성채,marsh' || !r.palace) throw new Error(JSON.stringify(r)); return [r.seen.length, r.gate];
+  });
+  await step('looks and words follow the companion\'s gender; the girl is always a girl', async () => {
     const r = await page.evaluate(() => { const o = {}; for (const hero of CLASS_ORDER) { while (UI.stack.length) closeModal(); G.s = freshSave('한별', hero); o[hero] = Object.keys(CAST).map(w => storySex(w)).join(''); }
-      G.s = freshSave('한별', 'inf'); const say = () => storyText('{siel?소녀가:소년이}'), a = say(); storyJoin('siel').sex = 'm'; const old = JSON.parse(JSON.stringify(G.s)); old.cmd[1].sex = undefined; old.cmd.push(Object.assign(freshCmd('리에나', 'priest', 1), { who: 'girl' })); const m = migrate(old); o.say = [a, say(), talkName('siel', 'f'), m.cmd.map(c => c.sex || '-').join('')]; return o; });
-    if (r.inf !== 'fmmfmf' || r.mage !== 'fmmmmf' || r.priest !== 'fmmfmm' || r.say.join() !== '소녀가,소년이,sielf,-mf') throw new Error(JSON.stringify(r)); return r;
+      G.s = freshSave('한별', 'inf'); const say = () => storyText('{siel?소녀가:소년이} {n은} {n아} {n이에요}'), a = say(); storyJoin('siel', true).sex = 'm'; const old = JSON.parse(JSON.stringify(G.s)); old.cmd[1].sex = undefined; old.v = 6; old.cmd.push(Object.assign(freshCmd('리에나', 'priest', 1), { who: 'girl', sex: 'm' })); const m = migrate(old); o.say = [a, say()]; o.pic = [talkName('siel', 'f', 2), talkName('kai', 'm', 1), talkName('kai', 'f', 2), talkName('girl', 'f', 2)].join(); o.old = m.cmd.map(c => c.name + (c.sex || '-')).join(); G.s = freshSave('민수', 'inf'); o.jong = storyText('{n은} {n이} {n아} {n이에요}'); return o; });
+    if (r.inf !== 'fmmfmf' || r.say.join() !== '소녀가 한별은 한별아 한별이에요,소년이 한별은 한별아 한별이에요' || r.pic !== 'sielf2,kai,kaif2,girl2' || r.old !== '한별-,시엘m,레이나f' || r.jong !== '민수는 민수가 민수야 민수예요') throw new Error(JSON.stringify(r)); return r;
+  });
+  await step('the one who listens is dimmed softly, and no CSS filter is animated (it can crash WebKit)', async () => {
+    const at = async () => { await sleep(600); return page.evaluate(() => { const c = ['st-l', 'st-r'].map(q => getComputedStyle($(q))); return [BUST.l.dim, BUST.r.dim, c.some(x => x.filter !== 'none' || /filter|all/.test(x.transitionProperty))].join(); }); };
+    await page.evaluate(() => { while (UI.stack.length) closeModal(); if (STY.on) storyEnd(); storyPlay({ id: 'x', title: 'x', lines: ['@temple', 'hero.calm|하나', 'girl.calm|둘', 'hero.calm|셋'] }, null, true); titleOff(); STY.n = 99; storyNext(); }); const a = await at();
+    await page.evaluate(() => { STY.n = 99; storyNext(); }); const b = await at(); await page.evaluate(() => storyEnd()); if (a !== '1,0,false' || b !== '0,1,false') throw new Error(JSON.stringify([a, b])); return [a, b];
   });
   await step('boss scene opens inside the arena, before the fight', async () => {
     await page.evaluate(() => { dbgParty(30, ['inf', 'priest', 'pike']); G.s.cmd[1].who = 'girl'; G.s.cmd[2].who = 'kai'; startScenario('s1'); }); await sleep(700);
     const a = await page.evaluate(() => ({ id: STY.on && STY.sc.id, B: B.on, phase: B.phase })); await shot('st-boss'); await page.keyboard.press('Escape'); await sleep(1500);
-    const b = await page.evaluate(() => ({ on: STY.on, phase: B.phase, turn: B.turn })); if (a.id !== 'pre_s1' || a.phase !== 'intro' || b.on || b.phase !== 'player') throw new Error(JSON.stringify([a, b])); return [a, b];
+    const b = await page.evaluate(() => ({ on: STY.on && STY.sc.id, phase: B.phase, turn: B.turn, modal: UI.stack.length && String(UI.stack[0].o.title) })); if (a.id !== 'pre_s1' || a.phase !== 'intro' || b.on || b.phase !== 'player') throw new Error(JSON.stringify([a, b])); return [a, b];
   });
-  await step('a save from before the story catches up in order', async () => {
-    await page.evaluate(() => { const s = freshSave('예전', 'cav'); s.cmd[0] = freshCmd('예전', 'cav', 32); delete s.story; s.v = 2; s.flags = { s1: 1 }; s.seen = { town: 1, meadow: 1, forest: 1 }; s.tips = { battle: 1, srpg: 1 }; s.kills = 90; s.q = { i: 7, n: 0 }; continueGame(s); });
-    const seen = []; for (let k = 0; k < 40; k++) { await sleep(150); const id = await page.evaluate(() => { while (UI.stack.length) closeModal(); if (!STY.on) return null; const i = STY.sc.id; storyEnd(); return i; }); if (id) seen.push(id); }
-    const r = await page.evaluate(() => ({ cmd: G.s.cmd.map(c => c.name + '/' + c.cls + '/Lv' + c.lv), who: G.s.cmd[0].who }));
-    if (seen.join() !== 'pro,first,win1,tier2,kai,pre_s1,post_s1' || r.cmd.length !== 3 || r.who !== 'hero') throw new Error(JSON.stringify([seen, r])); return [seen, r];
+  await step('an older save keeps its place: passed scenes go to the replay list, the next one plays', async () => {
+    await page.evaluate(() => { const s = freshSave('예전', 'cav'); s.cmd[0] = freshCmd('예전', 'cav', 32); s.v = 7; s.story = { pro: 1, first: 1, win1: 1, kai: 1, pre_s1: 1 }; s.flags = { s0: 1, s1: 1 }; s.seen = { town: 1, meadow: 1, forest: 1 }; s.tips = { battle: 1, srpg: 1 }; s.kills = 90; s.q = { i: 7, n: 0 }; continueGame(s); }); await sleep(1300);
+    const a = await page.evaluate(() => ({ note: UI.stack.length && UI.stack[0].o.title, on: STY.on, cmd: G.s.cmd.map(c => c.name + '/' + c.cls + '/' + (c.sex || '-') + c.lv).join(), seen: Object.keys(G.s.story).length })); await shot('st-old');
+    const b = await page.evaluate(() => { while (UI.stack.length) closeModal(); storyList(); const n = [...document.querySelectorAll('.modal .row button')], r = { rows: n.length, on: n.filter(x => !x.disabled).length }; n[0].click(); r.play = STY.on && STY.sc.id + STY.replay; const k = JSON.stringify(G.s.story); storyEnd(); r.same = JSON.stringify(G.s.story) === k; r.back = UI.stack.length && UI.stack[0].o.title; r.stop = STY.on; while (UI.stack.length) closeModal(); return r; }); await shot('st-list');
+    const c = await page.evaluate(() => { go('mine'); W.grace = 0; storyCheck(); const id = STY.on && STY.sc.id; if (STY.on) storyEnd(); while (UI.stack.length) closeModal(); return id; });
+    if (a.note !== '이야기가 새로 쓰였습니다' || a.on || a.cmd !== '예전/cav/-32,레이나/priest/f1,카이/pike/m1' || a.seen !== 12 || b.rows !== 42 || b.on !== 12 || b.play !== 'protrue' || !b.same || b.back !== '이야기 다시 보기' || b.stop || c !== 'fin') throw new Error(JSON.stringify([a, b, c])); return [a, b, c];
   });
   await step('companions: level 1, four go out, the bench earns nothing, EXP % and catching up', async () => {
     const r = await page.evaluate(() => {

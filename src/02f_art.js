@@ -1,11 +1,15 @@
 /* ================= 02f art · 그림 파일로 된 전직 모습 =================
    art/<이름><단>.webp 한 장에 기본 자세(idle)와 동작 네 장(w1·w2 걷기, up 치켜들기, hit 휘두르기)이 가로로 이어져 있고, 자리는 ART_META 에 있다.
    필요한 단만 그때그때 내려받고, 아직 안 온 동안에는 코드로 그린 인물이 대신 나온다. */
-const ART = {};
-const artName = (cls, tier, who, sex) => (who === 'girl' && cls === 'priest' ? 'girl' + (sex === 'm' ? 'm' : '') : cls + (sex === 'f' ? 'f' : '')) + tier;      // 그림은 직업마다 남자, 이름 끝이 f 면 여자. 리에나는 girl(여자)·girlm(남자)
+const ART = {}, ART_Q = [];
+function artNext() {      // 이야기 영상이 나오는 동안에는 뒤에 가려진 그림을 미룬다: 영상이 다 온 틈에 하나씩 받고, 영상이 아니면 한꺼번에 받는다
+  while (ART_Q.length) { if (filmBusy()) { setTimeout(artNext, 150); return; } const a = ART_Q.shift(); a.go(); if (STY.film) { a.wait.then(artNext); return; } } ART_Q.on = false;
+}
+const artName = (cls, tier, who, sex) => (who === 'girl' && cls === 'priest' ? 'girl' + (sex === 'm' ? 'm' : '') : cls + (sex === 'f' ? 'f' : '')) + tier;      // 그림은 직업마다 남자, 이름 끝이 f 면 여자. 레이나는 girl
 function artFetch(k) {
   if (!ART_META[k]) return Promise.resolve(); if (ART[k]) return ART[k].wait;
-  const a = ART[k] = Object.assign({ im: new Image(), ok: false, arm: armOf(k), cut: (/^(pike|arc)/.exec(k) || [])[1] }, ART_META[k]); return a.wait = new Promise(done => { a.im.onload = () => { a.ok = true; done(); artReady(k); }; a.im.onerror = done; a.im.src = 'art/' + k + '.webp'; });
+  const a = ART[k] = Object.assign({ im: new Image(), ok: false, arm: armOf(k), cut: (/^(pike|arc)/.exec(k) || [])[1] }, ART_META[k]); a.wait = new Promise(done => { a.go = () => { a.im.onload = () => { a.ok = true; done(); artReady(k); }; a.im.onerror = done; a.im.src = 'art/' + k + '.webp'; }; });
+  ART_Q.push(a); if (!ART_Q.on) { ART_Q.on = true; setTimeout(artNext); } return a.wait;
 }
 function artOf(cls, tier, who, sex) { const k = artName(cls, tier, who, sex); artFetch(k); return ART[k] && ART[k].ok ? ART[k] : null; }
 function artReady(k) {      // 뒤늦게 온 그림: 이미 서 있는 사람과 얼굴 칸도 새 그림으로
@@ -14,7 +18,6 @@ function artReady(k) {      // 뒤늦게 온 그림: 이미 서 있는 사람과
   for (const u of W.units || []) if (u.c) u.spr = cmdSprite(u.c.cls, u.c.tier, u.c.who, u.c.sex); HUD.pk = ''; if (HUD.faceKey) { HUD.faceKey = null; hudDirty(); }
   if (!G.started && R.cv) { if (ART_TITLE.includes(k) && !$('title').classList.contains('key')) paintTitleBg(); }
   const top = UI.stack[UI.stack.length - 1]; if (top && (!G.started || top.body.querySelector('[data-sex]')) && !/INPUT/.test((document.activeElement || {}).tagName)) top.refresh();      // 첫 화면의 창과 모습 고르는 창. 이름을 적는 중이면 건드리지 않는다
-  if (k === 'uni' && STY.on && STY.uni && !$('st-l').hidden) storyWho('l', 'hero', STY.ex || 'calm');
 }
 function artParty(s) { const L = []; for (const c of (s && s.cmd) || []) for (const t of [c.tier, c.tier + 1]) L.push(artName(c.cls, t, c.who, c.sex)); return L; }
 const ART_TITLE = ['pike5', 'girl8', 'inf9'];      // 풍경을 못 받았을 때 코드로 그리는 첫 화면의 세 사람

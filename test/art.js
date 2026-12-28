@@ -54,7 +54,8 @@ const { open } = require('./lib');
     const r = await t.page.evaluate(async () => {
       const bad = [], c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }); let worst = 0;
       for (const s of ['inf', 'inff']) for (let q = 1; q <= NT; q++) {      // 팔을 오리는 선이 그림과 맞는지: 몸·팔·손·칼이 제자리에 있고 팔 밖은 비어 있다. 보병을 새로 그려 걸리면 05d_win.js 의 SWING_ARM 을 다시 잰다
-        await artFetch(s + q); const a = ART[s + q], [x, y, w, h, ax, ay, px] = a.f.idle; c.width = w; c.height = h; g.drawImage(a.im, x, y, w, h, 0, 0, w, h); const on = (u, v) => g.getImageData(Math.round(ax + (a.arm.x + u) * px), Math.round(ay - (a.arm.y + v) * px), 1, 1).data[3] > 128;
+        await artFetch(s + q); const a = ART[s + q], [x, y, w, h, ax, ay, px] = a.f.idle; if (!a.arm) { if (q !== NT || winPose({ c: { cls: 'inf', sex: s === 'inff' ? 'f' : 'm', tier: q } }, WIN_T).k !== 'up') bad.push(s + q + ' does not raise the sword'); continue; }      // 12단은 칼을 치켜든 그림을 쓴다
+        c.width = w; c.height = h; g.drawImage(a.im, x, y, w, h, 0, 0, w, h); const on = (u, v) => g.getImageData(Math.round(ax + (a.arm.x + u) * px), Math.round(ay - (a.arm.y + v) * px), 1, 1).data[3] > 128;
         if (![[2, 12], [3.8, 12.2], [4.5, 9.4]].every(p => on(...p)) || on(6.2, 12.3) || ![5.8, 6.5, 7.2, 8].every(u => [12.8, 13.4, 14, 14.6].some(v => on(u, v - u)))) bad.push(s + q + ' arm is elsewhere');
       }
       c.width = 240; c.height = 220; const shot = draw => { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 240, 220); g.setTransform(4, 0, 0, 4, 120, 180); draw(); return g.getImageData(0, 0, 240, 220).data; };

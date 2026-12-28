@@ -275,7 +275,7 @@ function tabCmd(M) {
     h('div', { class: 'xbar' }, h('i', { style: 'width:' + expPct(c, 1) + '%' }), h('b', null, c.lv >= MAXLV ? '경험치 MAX' : '경험치 ' + expPct(c, 2) + '%')),
     c.lv >= MAXLV ? null : h('div', { class: 'small muted' }, fmt(c.exp) + ' / ' + fmt(expNeed(c.lv)) + ' · 다음 레벨까지 ' + fmt(expNeed(c.lv) - c.exp)),
     h('div', { class: 'small', style: 'margin-top:4px' }, cl.tip, h('br'), c.tier < NT ? '레벨 ' + TIER_LV[c.tier] + '에 성장 ▶ ' + cl.tiers[c.tier] : '더 오를 곳이 없는 경지'))));
-  if (i > 0) frag.append(h('div', { class: 'm-foot', style: 'justify-content:flex-start;margin-top:4px' }, h('button', { class: 'btn sm', id: 'btn-sex', onclick: () => sexWin(c, () => M.refresh()) }, '모습 바꾸기 · 지금 ' + (c.sex === 'f' ? '여자' : '남자'))));
+  if (i > 0 && c.who !== 'girl') frag.append(h('div', { class: 'm-foot', style: 'justify-content:flex-start;margin-top:4px' }, h('button', { class: 'btn sm', id: 'btn-sex', onclick: () => sexWin(c, () => M.refresh()) }, '모습 바꾸기 · 지금 ' + (c.sex === 'f' ? '여자' : '남자'))));
   const cell = sl => { const it = c.eq[sl]; return h('button', { class: 'eq' + (it ? ' b' + (it.q | 0) : ''), 'aria-label': slotName(c.cls, sl) + ' ' + (it ? gearName(it) : '비어 있음'), onclick: () => equipPicker(i, sl, M) }, h('i', null, it ? gearIcon(gearInfo(it.id), it) : h('span', { class: 'muted' }, '+')), h('span', null, h('small', null, slotName(c.cls, sl)), it ? gearLabel(it) : h('span', { class: 'muted' }, '비어 있음'))); };
   frag.append(h('h3', null, '장비 · 전투력 ' + fmt(cmdPower(c))), h('div', { class: 'doll' }, h('div', null, ['h', 'w', 'g', 'l'].map(cell)), h('div', null, ['a', 'o', 'b', 'r'].map(cell))));
   frag.append(h('div', { class: 'm-foot', style: 'justify-content:flex-start;margin-top:8px' }, h('button', { class: 'btn sm', disabled: !s.gear.length, onclick: () => { const n = wearBest(c); uiLog(n ? c.name + ': 더 좋은 장비 ' + n + '개로 갈아입었습니다.' : '가방에 더 좋은 장비가 없습니다.', n ? 'good' : 'tip'); afterCmdChange(M); } }, '가방에서 가장 좋은 것으로')));
@@ -427,8 +427,9 @@ function questNote(q) {
 function tabQuest() {
   const s = G.s, q = curQuest(), frag = h('div', null);
   frag.append(h('h3', null, '지금 목표'));
-  frag.append(q ? questNote(q) : h('div', { class: 'note' }, '모든 퀘스트를 마쳤습니다. 새벽이 돌아온 대륙을 마음껏 누비세요.'));
+  frag.append(q ? questNote(q) : h('div', { class: 'note' }, '모든 퀘스트를 마쳤습니다. 이제 이 세계를 마음껏 누비세요.'));
   { const L = Object.keys(s.asks).filter(t => s.asks[t].on && askOf(t)[1]); if (L.length) frag.append(h('h3', null, '마을 부탁'), ...L.map(askNote)); }
+  frag.append(h('h3', null, '이야기'), rowEl(null, '이야기 다시 보기', '지나온 장면 ' + STORY.filter(x => s.story[x.id]).length + ' / ' + STORY.length, h('button', { class: 'btn sm gold', id: 'btn-story', onclick: () => storyList() }, '열기'), true));
   frag.append(h('h3', null, '시나리오'));
   SCN_ORDER.forEach(id => { const sc = SCN[id]; frag.append(rowEl(null, '제' + sc.ch + '장 · ' + sc.name, '권장 Lv.' + sc.rec + ' · 보스 ' + MON[sc.boss].name, h('span', { class: 'ds ' + (s.flags[id] ? 'good' : '') }, s.flags[id] ? '클리어' : '미클리어'), true)); });
   frag.append(h('h3', null, '지역'));
@@ -446,14 +447,14 @@ function helpBlock() {
 }
 function tabSys(M) {
   const s = G.s, o = s.opt, frag = h('div', null);
-  const tog = (label, key, fn) => rowEl(null, label, null, h('button', { class: 'btn sm' + (o[key] ? ' gold' : ''), onclick: () => { o[key] = !o[key]; if (fn) fn(); G.dirty = true; M.refresh(); sfx('ui'); } }, o[key] ? '켬' : '끔'), true);
+  const tog = (label, key, fn, note) => rowEl(null, label, note || null, h('button', { class: 'btn sm' + (o[key] ? ' gold' : ''), onclick: () => { o[key] = !o[key]; if (fn) fn(); G.dirty = true; M.refresh(); sfx('ui'); } }, o[key] ? '켬' : '끔'), true);
   frag.append(h('h3', null, '저장'), h('p', { class: 'small muted' }, saveStatusText()),
     h('div', { class: 'm-foot', style: 'justify-content:flex-start;margin:0 0 6px' },
       h('button', { class: 'btn sm gold', onclick: () => { saveGame(true); M.refresh(); uiLog('저장했습니다.', 'good'); } }, '지금 저장'),
       h('button', { class: 'btn sm', onclick: () => { saveGame(true); toTitle(); } }, '저장하고 첫 화면으로'),
       W.mode === 'field' ? h('button', { class: 'btn sm', onclick: () => { if ((s.inv.scroll || 0) > 0) { closeModal(); useItem('scroll'); } else uiDeny('귀환 주문서가 없습니다'); } }, '마을로 귀환 (주문서 ' + (s.inv.scroll || 0) + ')') : null));
   frag.append(h('h3', null, '저장 칸'), ...slotRows('sys', () => M.refresh()));
-  frag.append(h('h3', null, '소리와 편의'), tog('효과음', 'sfx'), tog('배경 음악', 'bgm', () => bgmPlay(W.map && W.map.def.bgm)), tog('타격 때 화면 흔들림', 'shake'), tog('타격 때 번쩍임', 'flash'), tog('전투 2배속', 'fast'));
+  frag.append(h('h3', null, '소리와 편의'), tog('효과음', 'sfx'), tog('배경 음악', 'bgm', () => bgmPlay(W.map && W.map.def.bgm)), tog('타격 때 화면 흔들림', 'shake'), tog('타격 때 번쩍임', 'flash'), tog('전투 2배속', 'fast'), tog('이야기 영상', 'film', null, '끄면 그림만 받아 데이터를 아낍니다'));
   frag.append(h('h3', null, '조작법'), helpBlock());
   // 공유·댓글 단추는 뷰어가 내어 줄 때만 그려진다. 그려졌을 때만 제목을 보여서 빈 칸이 남지 않게 한다
   const shareRow = h('div', { style: 'display:flex;gap:8px;align-items:center' }, h('claude-share'), h('claude-comment')), shareHead = h('h3', { hidden: true }, '공유');
@@ -493,8 +494,8 @@ function npcMark(n) {      // 머리 위의 표시: 할 말이 있으면 !, 부�
 function npcChief() {
   const q0 = curQuest(), first = q0 && q0.type === 'talk'; if (first) questEvent('talk', 'chief');
   const q = curQuest(), s = G.s, lines = [];
-  if (first) lines.push('신전의 아이가 정말로 용사를 데려왔구먼. 떨고 있나? 괜찮네. 백 년 동안 이 마을에서 안 떨어 본 사람은 없으니. 우선 가까운 초원부터 천천히 둘러보게.');
-  else lines.push(s.flags.s4 ? '하늘을 보게. 자네가 되찾아 준 새벽일세.' : '검은 성채의 군주가 시간을 붙든 뒤로 밤이 끝나질 않네. 서두르지 말고, 한 턴 한 턴 틱을 아껴 쓰며 나아가게.');
+  if (first) lines.push('신전의 아이가 정말로 용사를 데려왔구먼. 떨고 있나? 괜찮네. 처음이라는 건 원래 떨리는 법이야. 우선 가까운 초원부터 천천히 둘러보게.');
+  else lines.push(s.flags.s5 ? '하늘이 참 맑구먼. 자네들이 지켜 준 하늘일세.' : '봉인이 풀리면서 마물이 부쩍 늘었네. 서두르지 말고, 한 턴 한 턴 틱을 아껴 쓰며 나아가게.');
   lines.push(q ? questNote(q) : '자네에게 더 맡길 일은 없네. 고맙네.');
   uiNotice(NPCS.chief.name, lines, '알겠습니다');
 }
@@ -709,7 +710,7 @@ function classCards(sel, onSel) {
 /* 동료의 모습. 처음 만날 때는 직업을 따르고(SEX_OF), 함께하게 될 때와 메뉴 ▶ 지휘관에서 고른다. 주인공은 고르지 않는다 */
 function sexCards(c, pick) {      // c: { cls, tier, who, sex }
   return h('div', { class: 'cards two' }, ['f', 'm'].map(x => {
-    const n = c.who && talkName(c.who, x), L = n && TALK_ART[n];
+    const n = c.who && talkName(c.who, x, G.s && G.s.story.square ? 2 : 1), L = n && TALK_ART[n];
     return h('button', { class: 'card' + (x === c.sex ? ' on' : ''), 'aria-pressed': x === c.sex ? 'true' : 'false', 'data-sex': x, onclick: () => { sfx('ui'); pick(x); } },
       L ? h('img', { class: 'talk', alt: '', src: 'art/talk/' + n + '-' + (L.includes('smile') ? 'smile' : 'calm') + '.webp' }) : null, h('div', { class: 'pic' }, unitPic(cmdSprite(c.cls, c.tier, c.who, x), 72)), h('b', null, x === 'f' ? '여자' : '남자'));
   }));
@@ -774,14 +775,18 @@ function npcInn(id) {
     G.dirty = true; saveGame();
   });
 }
-function scnOpen(id) { const i = SCN_ORDER.indexOf(id); return i === 0 || !!G.s.flags[SCN_ORDER[i - 1]]; }
+function scnWait(id) {      // 아직 못 가는 까닭. 앞 장의 보스와, 그 장에서 먼저 볼 이야기
+  const s = G.s, i = SCN_ORDER.indexOf(id); if (s.flags[id]) return ''; if (i > 0 && !s.flags[SCN_ORDER[i - 1]]) return '앞선 시나리오를 먼저 끝내세요.';
+  const [sc, z] = SCN_FIRST[id]; return s.story[sc] ? '' : josa(ZONES[z].name, '을', '를') + (s.seen[z] ? ' 조금 더 둘러보며 싸워 보세요. 아직 남은 일이 있습니다.' : ' 먼저 찾아가 보세요. 그곳에서 시작되는 이야기가 있습니다.');
+}
+const scnOpen = id => !scnWait(id);
 function npcBoard() {
   openModal({
     title: NPCS.board.name, body: () => {
       const s = G.s, frag = h('div', null, h('p', { class: 'small muted' }, '시나리오는 전장 전체에서 치르는 큰 전투입니다. 멀리 있는 무리는 다가가기 전까지 움직이지 않습니다. 떠나기 전에 여관에서 쉬고 물약을 챙기세요.'));
       SCN_ORDER.forEach(id => {
         const sc = SCN[id], open = scnOpen(id), done = !!s.flags[id], mate = Object.keys(CAST).find(k => CAST[k].ch === sc.ch), met = s.cmd.some(c => c.who === mate);
-        frag.append(rowEl(null, ['제' + sc.ch + '장 · ' + sc.name + ' ', h('span', { class: 'small ' + (done ? 'good' : 'muted') }, done ? '클리어' : (open ? '도전 가능' : '잠김'))], h('span', null, '권장 Lv.' + sc.rec + ' · 보스 ' + MON[sc.boss].name + ' · 중간 보스 ' + MON[scnMid(id)].name, h('br'), '이 장의 동료 · ' + (met ? CAST[mate].name : '아직 만나지 못함') + (done ? ' · 재도전 보상 30%' : '')),
+        frag.append(rowEl(null, ['제' + sc.ch + '장 · ' + sc.name + ' ', h('span', { class: 'small ' + (done ? 'good' : 'muted') }, done ? '클리어' : (open ? '도전 가능' : '잠김'))], h('span', null, '권장 Lv.' + sc.rec + ' · 보스 ' + MON[sc.boss].name + ' · 중간 보스 ' + MON[scnMid(id)].name, h('br'), '이 장의 동료 · ' + (met ? CAST[mate].name : '아직 만나지 못함') + (done ? ' · 재도전 보상 30%' : ''), open ? null : h('br'), scnWait(id)),
           h('button', { class: 'btn sm gold', disabled: !open, onclick: () => { closeModal(); uiScnPrompt(id, false); } }, '살펴보기'), true));
       });
       return frag;
@@ -791,7 +796,7 @@ function npcBoard() {
 function uiScnPrompt(id, blocked) {
   const sc = SCN[id], s = G.s; if (UI.stack.length) return;
   W.intent = null;
-  if (!scnOpen(id)) { uiNotice(sc.name, ['아직 이곳에 도전할 수 없습니다. 앞선 시나리오를 먼저 끝내세요.'], '돌아간다'); return; }
+  if (!scnOpen(id)) { uiNotice(sc.name, ['아직 이곳에 도전할 수 없습니다.', scnWait(id)], '돌아간다'); return; }
   const P = crew(), avg = Math.round(P.reduce((a, c) => a + c.lv, 0) / P.length);
   openModal({
     title: '시나리오 · ' + sc.name, cls: 'small', body: () => h('div', null,
@@ -814,7 +819,7 @@ function uiScnResult(win, sn, first, gold, exp, got) {
   });
 }
 function uiEnding() {
-  uiNotice('새벽', ['백 년 동안 멈춰 있던 시간이 다시 흐르기 시작했습니다. 하지만 검은 성채 북동쪽에서, 심연으로 가는 문이 열렸습니다.',
+  uiNotice('1부 · 이어지는 역사 끝', ['마왕은 사라졌고, 겁 많던 소년은 새로운 군주가 되었습니다. 함께해 주셔서 고맙습니다.',
     h('div', { class: 'note small' }, '플레이 ' + fmtTime(G.s.play) + ' · 처치 ' + fmt(G.s.kills) + ' · 「여명의 문장」을 얻었습니다. 모험은 계속할 수 있습니다.')], '계속 모험하기');
 }
 function npcWay(id) {

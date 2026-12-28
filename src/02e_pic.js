@@ -46,13 +46,12 @@ function mapBase(m) {      // 지도 그림: 바닥 그림을 줄이고, 나무�
   return c;
 }
 function picPreload(m) {      // 지역에 들어설 때 그곳에 나올 그림을 미리 받는다
-  const L = new Set(['c_' + m.def.theme, 'g_' + m.id]), meet = { forest: 'grove', mine: 'tunnel', marsh: 'snare', citadel: 'gate', abyss: 'hall' }[m.id]; if (meet) L.add('b_' + meet);      // 새 동료를 만나는 자리
+  const L = new Set(['c_' + m.def.theme, 'g_' + m.id]);
   const T = TOWNS[m.id]; if (m.pic) { L.add(m.pic); for (const [k] of T.walkers || []) { L.add(k === 'dog' ? 'm_dog' : 'n_' + k); L.add('nm_' + k); } for (const n of m.npcs) L.add('nm_' + n.id); } else if (m.id === 'town') for (const k of ['n_kid', 'n_girl2', 'n_granpa', 'm_dog']) L.add(k); for (const p of m.portals) if (townPic(p.to)) L.add('t_' + p.to);      // 곧 갈 수 있는 마을 그림도 미리
   for (const row of m.objs) for (const o of row) L.add('o_' + o.k); for (const n of m.npcs) L.add(n.obj ? 'o_' + n.obj : 'n_' + n.id); for (const g of m.def.spawns || []) L.add('m_' + ((MON[g[0]] || {}).look || g[0])); L.forEach(artFetch);
 }
 function picReady(k) {      // 뒤늦게 온 그림: 구워 둔 옛 모습을 버린다
   if (k.startsWith('o_')) { const n = k.slice(2); if (G.spr.obj) { delete G.spr.obj[n]; for (const u of W.units || []) if (u.nobj === n) { const o = G.spr.obj[n], q = Array.isArray(o) ? o[0] : o; u.spr = { fr: [q], mode: 'one', h: q.h }; } if (W.map) { W.map.mini = null; HUD.miniT = .5; } } }      // 사물 그림은 줄줄이 오니 모아서 한 번에 지도를 고친다
-  else if (k.startsWith('b_')) { if (STY.on && STY.bg === k.slice(2)) storyBg(STY.bg, true); }
   else if (k.startsWith('p_')) { if (G.spr.pet) delete G.spr.pet[k.slice(2, -1)]; }
   else if (/^[gct]_/.test(k) && W.map) { const m = W.map, big = k === 'g_' + m.id || k === m.pic; if (big) m.mini = null; if (big || k === 'c_' + m.def.theme) { ISO.rect = null; ISO.rockOf = null; } }
 }
