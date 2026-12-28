@@ -207,6 +207,26 @@ function softAura(c, u, px, py, front) {      // 걸린 효과가 몸을 감싼�
   c.save(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round'; for (const k of L.slice(R.q > 1 ? -2 : -4)) { const d = AURA[k][front ? 'f' : 'b']; if (d) { c.save(); d(c, px, py, h, R.time + u.id * .37, u); c.restore(); } } c.restore();
 }
 
+/* 12단(챌린저기사단)의 기운: 발밑에서 도는 금빛 문양, 병종 색으로 타오르는 불길, 몸을 타고 오르는 불티. 밝은 풀밭에서도 보이게 불길 바깥은 그냥 칠하고 속만 빛으로 더한다 */
+const CHAMP = { inf: '#ff3d24', pike: '#3f78ff', cav: '#2f66ff', arc: '#1fd868', mage: '#9a45ff', priest: '#38c4ff', girl: '#ff5aa0' }, champCol = c => CHAMP[c.who === 'girl' && c.cls === 'priest' ? 'girl' : c.cls];
+function champAura(c, u, px, py, front) {
+  const col = champCol(u.c), t = R.time + u.id * .71, H = u.spr.top || u.spr.h, w = u.spr.mode === 'ride' ? 1.4 : 1, n = R.q > 1 ? 5 : 9; c.save();
+  if (front) {
+    c.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < n - 2; i++) { const k = (t * (.5 + hr(i + 3) * .3) + hr(i)) % 1, x = px + (i % 2 ? 1 : -1) * (6.5 + hr(i + 9) * 5) * w + Math.sin(t * 3 + i * 2) * 1.2, y = py + 1 - k * (H + 5), r = (1 - k) * 1.5 + .3; gl(c, x, y, r * 3.2, i % 3 ? col : '#ffd86a', .7 * Math.sin(k * 3.1416)); c.globalAlpha = Math.sin(k * 3.1416); c.fillStyle = i % 3 ? '#ffffff' : '#fff2b8'; softStar(c, x, y, r); }
+    c.restore(); return;
+  }
+  const fl = (key, a, b) => vSpr(key + col, 48, 96, g => { const q = g.createLinearGradient(0, 96, 0, 0); q.addColorStop(0, rgba(a, 0)); q.addColorStop(.16, rgba(a, .85)); q.addColorStop(.55, rgba(b, .6)); q.addColorStop(1, rgba(b, 0)); g.shadowColor = b; g.shadowBlur = 9; g.fillStyle = q; g.beginPath(); g.moveTo(24, 3); g.bezierCurveTo(27, 30, 40, 44, 38, 68); g.bezierCurveTo(37, 84, 30, 91, 24, 92); g.bezierCurveTo(18, 91, 11, 84, 10, 68); g.bezierCurveTo(8, 44, 21, 30, 24, 3); g.fill(); });
+  c.save(); c.translate(px, py + .4); c.scale(1, .44); c.globalAlpha = .42; c.fillStyle = col; sEll(c, 0, 0, 12.4 * w, 12.4 * w); c.fill(); c.globalCompositeOperation = 'lighter'; gl(c, 0, 0, 20 * w, col, .5 + .2 * Math.sin(t * 2.6)); c.globalCompositeOperation = 'source-over';
+  for (const [r, lw, k, al] of [[13.2, 1.7, col, .55], [13.2, .8, '#ffe58a', 1], [10.2, .5, '#ffe58a', .8]]) vEr(c, 0, 0, r * w, r * w, k, lw, al);
+  c.rotate(t * .8); c.globalAlpha = 1; for (let i = 0; i < 8; i++) { c.rotate(.7854); const L = 13.2 * w, z = i % 2 ? 1.2 : 2.3; c.fillStyle = col; vPg(c, [L + z * 1.35, 0, L, z * .92, L - z * 1.35, 0, L, -z * .92]); c.fillStyle = '#fff0b0'; vPg(c, [L + z, 0, L, z * .6, L - z, 0, L, -z * .6]); } c.restore();
+  for (const [key, a, b, op, k0, wd] of [['fo', col, col, .5, 1, 6.4], ['fi', '#fff0c0', col, .42, .74, 4]]) {
+    if (key === 'fi') c.globalCompositeOperation = 'lighter'; const im = fl(key, a, b);
+    for (let i = 0; i < n; i++) { const q = (i + .5) / n * 2 - 1, h = (H + 7) * k0 * (1 - .42 * q * q) * (.8 + .2 * Math.sin(t * (6 + i % 3 * 1.3) + i * 2.1)); c.globalAlpha = op; c.drawImage(im, px + q * 10.5 * w - wd + Math.sin(t * 4 + i) * .8, py + 2.4 - h, wd * 2, h); }
+  }
+  c.restore();
+}
+
 /* ---------- 스킬 아이콘: -10~10 칸 안의 그림. A 밝은 색, D 짙은 색 ---------- */
 const SKG = (() => {
   const pg = (c, p, f) => { c.fillStyle = f; vPg(c, p); }, ln = (c, p, f, w) => { c.strokeStyle = f; c.lineWidth = w; c.beginPath(); c.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.stroke(); };

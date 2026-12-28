@@ -340,7 +340,7 @@ function onTap(cx, cy) {
 }
 function fieldSpace() {      // Space: 옆 사람과 대화하거나, 가까운 몬스터에게 다가가 전투
   const u = W.ctrl; if (!u || u.dead || B.on) return;
-  if (W.map.fine) { let n = null, bd = 3.4; for (const v of W.units) if (v.kind === 'npc') { const d = Math.hypot(v.fx - u.fx, (v.fy - u.fy) * 1.4); if (d < bd) { bd = d; n = v; } } if (n) W.intent = { type: 'npc', npc: n }; return; }
+  if (W.map.fine) { const n = townNear(3.4); if (n) W.intent = { type: 'npc', npc: n }; return; }
   const n = W.units.find(v => v.kind === 'npc' && cheb(v.x, v.y, u.x, u.y) <= 1); if (n) { uiNpc(n.nid); return; }
   let best = null, bd = 8; for (const m of W.units) if (m.kind === 'mon' && !m.dead) { const d = cheb(m.x, m.y, u.x, u.y); if (d < bd) { bd = d; best = m; } }
   if (best) cmdTapUnit(best);
@@ -357,7 +357,7 @@ function inputUpdate(dt) {
   if (K.ArrowLeft || K.a) dx = -1; else if (K.ArrowRight || K.d) dx = 1; else if (K.ArrowUp || K.w) dy = -1; else if (K.ArrowDown || K.s) dy = 1;
   if (B.on) { IN.kt -= dt; if ((dx || dy) && IN.kt <= 0) { IN.kt = 0.17; bMoveKey(dx, dy); } else if (!dx && !dy) IN.kt = 0; return; }
   const u = W.ctrl; if (!u || u.dead) return;
-  if (IN.down && performance.now() - IN.t0 > 260) {
+  if (IN.down && !IN.two && performance.now() - IN.t0 > 260) {
     IN.hold = true; IN.holdT -= dt;
     if (IN.holdT <= 0) {
       IN.holdT = 0.12; const p = screenToTile(IN.lx, IN.ly), tx = Math.floor(p.x), ty = Math.floor(p.y);
@@ -378,11 +378,13 @@ function bindInput() {
   cv.addEventListener('pointerdown', e => {
     auInit(); if (!G.started) return;
     B.endLeft = B.endMax;      // 화면에 손을 대면 저절로 넘어가는 시간을 다시 센다
+    if (IN.down && e.pointerId !== IN.id && W.map && W.map.fine && !B.on) { IN.two = { id: e.pointerId, x: e.clientX, y: e.clientY, d: Math.max(20, Math.hypot(e.clientX - IN.lx, e.clientY - IN.ly)), z: townZ() }; IN.hold = true; IN.drag = true; W.intent = null; if (W.ctrl) W.ctrl.way = null; e.preventDefault(); return; }      // 마을에서 두 손가락: 화면을 넓히고 좁힌다
     IN.down = true; IN.id = e.pointerId; IN.sx = IN.lx = e.clientX; IN.sy = IN.ly = e.clientY; IN.t0 = performance.now(); IN.hold = false; IN.holdT = 0; IN.drag = false;
     try { cv.setPointerCapture(e.pointerId); } catch (_) { }
     e.preventDefault();
   });
   cv.addEventListener('pointermove', e => {
+    if (IN.two && IN.down) { if (e.pointerId === IN.two.id) { IN.two.x = e.clientX; IN.two.y = e.clientY; } else if (e.pointerId === IN.id) { IN.lx = e.clientX; IN.ly = e.clientY; } townZoom(IN.two.z * Math.hypot(IN.two.x - IN.lx, IN.two.y - IN.ly) / IN.two.d); return; }
     if (!IN.down || e.pointerId !== IN.id) return;
     if (B.on) {      // 전투 중 끌기: 전장이 화면보다 클 때 둘러본다
       if (!IN.drag && Math.hypot(e.clientX - IN.sx, e.clientY - IN.sy) > 12) IN.drag = true;
@@ -390,8 +392,9 @@ function bindInput() {
     }
     IN.lx = e.clientX; IN.ly = e.clientY;
   });
-  cv.addEventListener('pointerup', e => { if (!IN.down || e.pointerId !== IN.id) return; IN.down = false; if (!IN.hold && !IN.drag) onTap(e.clientX, e.clientY); IN.hold = false; IN.drag = false; });
-  cv.addEventListener('pointercancel', () => { IN.down = false; IN.hold = false; });
+  cv.addEventListener('pointerup', e => { if (IN.two) { if (e.pointerId === IN.id || e.pointerId === IN.two.id) { IN.two = null; IN.down = IN.hold = IN.drag = false; } return; } if (!IN.down || e.pointerId !== IN.id) return; IN.down = false; if (!IN.hold && !IN.drag) onTap(e.clientX, e.clientY); IN.hold = false; IN.drag = false; });
+  cv.addEventListener('pointercancel', () => { IN.down = false; IN.hold = false; IN.two = null; });
+  cv.addEventListener('wheel', e => { if (!G.started || !W.map || !W.map.fine || B.on || UI.stack.length) return; e.preventDefault(); townZoom(townZ() * Math.exp(-e.deltaY * .0012)); }, { passive: false });
   cv.addEventListener('contextmenu', e => e.preventDefault());
   $('evo').addEventListener('pointerdown', e => { evoClose(); e.preventDefault(); });
   $('story').addEventListener('click', e => { auInit(); if (e.target.id === 'st-skip') storyEnd(); else storyNext(); });
@@ -409,13 +412,13 @@ function bindInput() {
     if (mk && B.on) { bMoveKey(mk[0], mk[1]); IN.kt = 0.26; return; }      // 전투에서는 누르는 순간 한 칸, 누르고 있으면 이어서
     if (k === ' ') { if (B.on) battleSpace(); else fieldSpace(); }
     else if (k === 'Enter') { if (B.on) bEndTurn(); else fieldSpace(); }
-    else if (k >= '1' && k <= '9') bSkill(+k - 1); else if (k === '0') bBasic();
+    else if (W.map.fine && !B.on && k >= '1' && k <= '9') townVisit(townPlaces()[+k - 1]); else if (k >= '1' && k <= '9') bSkill(+k - 1); else if (k === '0') bBasic();
     else if (k === 'z') bUndo(); else if (k === 'x') bWait();
     else if (k === 'q') usePotion('hp'); else if (k === 'e') usePotion('mp'); else if (k === 'f') toggleAuto();
     else if (k === 'm' || k === 'c') openMenu('cmd'); else if (k === 'i') openMenu('bag'); else if (k === 'Tab') cycleCmd();
   });
   window.addEventListener('keyup', e => { const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; IN.keys[k] = false; });
-  window.addEventListener('blur', () => { IN.keys = {}; IN.down = false; });
+  window.addEventListener('blur', () => { IN.keys = {}; IN.down = false; IN.two = null; });
   window.addEventListener('resize', () => { resize(); });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { IN.keys = {}; IN.down = false; if (G.started) saveGame(true); if (AU.ctx) auState(false); }
@@ -471,7 +474,7 @@ function boot(d) {
   G.spr = buildSoftSprites();
   try { R.q = clamp((localStorage.getItem(QKEY) | 0) - 1, 0, QCAP.length - 1); } catch (e) { }      // 지난번보다 한 단계 좋은 화질로 시작해 본다: 한때 느렸다고 내내 흐려지지 않게
   R.cap = QCAP[R.q];
-  hudInit(); resize(); bindInput(); R.cv.addEventListener('contextrestored', resize);      // 그래픽 장치가 초기화된 뒤에도 이어서 그린다
+  R.keys = !!(window.matchMedia && window.matchMedia('(hover:hover)').matches); hudInit(); resize(); bindInput(); R.cv.addEventListener('contextrestored', resize);      // 그래픽 장치가 초기화된 뒤에도 이어서 그린다
   readSlots(); cloudInit();
   loadFont();
   let sv = null; try { if (d && d.save) sv = migrate(JSON.parse(d.save)); } catch (e) { sv = null; }

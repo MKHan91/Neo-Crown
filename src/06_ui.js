@@ -7,7 +7,7 @@ function iconEl(spr, scale) {
   const c = mkCanvas(spr.c.width, spr.c.height); c.getContext('2d').drawImage(spr.c, 0, 0);
   c.className = 'ico'; c.style.width = spr.w * k + 'px'; c.style.height = spr.h * k + 'px'; return c;
 }
-function unitPic(sp, px) { const f = sp.get('idle', 0), k = px / sp.h, el = iconEl(f, 2); el.style.width = f.w * k + 'px'; el.style.height = f.h * k + 'px'; el.style.margin = (sp.h - f.ay) * k + 'px 0 ' + (f.ay - f.h) * k + 'px'; return el; }      // 여백이 아니라 인물 키를 px에 맞춘다
+function unitPic(sp, px) { const f = sp.get('idle', 0), H = sp.top || sp.h, k = px / H, el = iconEl(f, 2); el.style.width = f.w * k + 'px'; el.style.height = f.h * k + 'px'; el.style.margin = (H - f.ay) * k + 'px 0 ' + (f.ay - f.h) * k + 'px'; return el; }      // 여백이 아니라 인물 키(투구 꼭대기까지)를 px에 맞춘다
 function gearIcon(g) { return iconEl(G.spr.icon[g.icon] || G.spr.icon.ring, 2); }
 function gearLabel(it) { return h('span', { class: 'q' + (it.q | 0) }, gearName(it)); }      // 희귀도 색 이름
 function gearDesc(it) { const o = gearOps(it); return h('span', null, gearStat(it), o ? h('span', { class: 'q1' }, h('br'), o) : null); }
@@ -38,7 +38,7 @@ function hudInit() {
   $('btn-hp').onclick = () => usePotion('hp'); $('btn-mp').onclick = () => usePotion('mp');
   $('btn-auto').onclick = () => toggleAuto();
   $('btn-wait').onclick = () => bWait(); $('btn-end').onclick = () => bEndTurn(); $('btn-undo').onclick = () => bUndo(); $('btn-flee').onclick = () => bFlee();
-  $('quest').onclick = () => openMenu('quest');
+  $('quest').onclick = () => openMenu('quest'); for (const k of ['mini', 'zone']) $(k).onclick = () => { if (W.map && W.map.fine && !B.on) openTownMap(); };
   hudIcons();
 }
 function hudIcons() { for (const [id, k] of [['btn-hp', 'potR'], ['btn-mp', 'potB']]) { const b = $(id), old = b.querySelector('canvas'); if (old) old.remove(); b.prepend(iconEl(G.spr.icon[k], 3)); } }
@@ -75,7 +75,7 @@ function hudRebuild() {
   const fk = c.cls + c.tier + c.who + c.sex; if (HUD.faceKey !== fk) { HUD.faceKey = fk; $('me-face').replaceChildren(faceCanvas(c)); }
   $('exp-fill').style.width = expPct(c, 1) + '%'; $('exp-txt').textContent = 'Exp ' + expPct(c, 2) + '%';
   $('gold').textContent = fmt(s.gold) + ' G'; $('btn-menu').classList.toggle('pt', s.cmd.some(x => x.sp > 0 || skCan(x)));
-  $('zone').textContent = W.map ? W.map.name + (W.map.def.lv ? ' · Lv.' + W.map.def.lv : '') : '';
+  $('zone').textContent = W.map ? W.map.name + (W.map.def.lv ? ' · Lv.' + W.map.def.lv : W.map.fine ? ' · 지도' : '') : '';
   const q = curQuest();
   $('quest').textContent = q ? ('▶ ' + q.t + (q.type === 'kill' ? ' ' + Math.min(s.q.n, q.n) + '/' + q.n : '')) : '▶ 모든 퀘스트 완료';
   const pe = $('party');
@@ -119,7 +119,7 @@ function hudRebuild() {
     if (!af.childNodes.length) af.append(h('span', { class: 'muted' }, '상성 보통'));
     af.append(h('span', { class: 'muted' }, '사거리 ' + t.range + ' · 이동 ' + Math.floor((t.maxTick - t.ac) / t.mvc) + '칸'));
   } else te.hidden = true;
-  const mc = $('mini'); if (W.map) { const k = W.map.mk || 1; if (mc.width !== W.map.w * k || mc.height !== W.map.h * k) { mc.width = W.map.w * k; mc.height = W.map.h * k; } }
+  townBar(); const mc = $('mini'); if (W.map) { const k = W.map.mk || 1; if (mc.width !== W.map.w * k || mc.height !== W.map.h * k) { mc.width = W.map.w * k; mc.height = W.map.h * k; } }
   HUD.miniT = 0;
 }
 function setW(el, key, v) { v = Math.round(v * 100); if (HUD.last[key] !== v) { HUD.last[key] = v; el.style.width = v + '%'; } }
@@ -147,7 +147,38 @@ function hudUpdate(dt) {
   }
   const t = W.target;
   if (t && !t.dead) { setW($('tg-hp'), 'tgh', clamp(t.hp / t.maxHp, 0, 1)); setT($('tg-hptxt'), 'tgt', Math.ceil(Math.max(0, t.hp)) + '/' + t.maxHp); }
-  HUD.miniT -= dt; if (HUD.miniT <= 0) { HUD.miniT = 0.25; drawMini(); }
+  HUD.miniT -= dt; if (HUD.miniT <= 0) { HUD.miniT = 0.25; drawMini(); townBar(); }
+}
+/* 그림 마을: 아래에 이 마을 사람들의 얼굴이 한 줄로 나온다. 누르면 그 사람에게 뛰어간다(03b_towns 의 townVisit). 번호는 마을 지도, 숫자 글쇠와 같다 */
+function placePic(q, px) {      // 얼굴: 서 있는 그림에서 머리와 어깨만. 사물은 통째로, 나가는 길은 화살표
+  const cv = mkCanvas(96, 96), g = cv.getContext('2d'); cv.style.width = cv.style.height = px + 'px'; g.imageSmoothingQuality = 'high';
+  if (q.p) { g.strokeStyle = '#fbf5e3'; g.lineWidth = 9; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(24, 48); g.lineTo(70, 48); g.moveTo(52, 28); g.lineTo(72, 48); g.lineTo(52, 68); g.stroke(); return cv; }
+  const a = q.n.isObj ? null : picOf('n_' + q.id), z = NPC_BUST[q.id] || .42; if (a) { const [x, y, w, H, ax, , p] = a.f.idle, k = 96 / (a.h * p * z); g.drawImage(a.im, x, y, w, H, 48 - ax * k, 6, w * k, H * k); return cv; }
+  const f = q.n.spr.get ? q.n.spr.get('idle', 0) : q.n.spr.fr[0], W0 = f.c.width, H0 = f.c.height, k = q.n.isObj ? 86 / Math.max(W0, H0) : 96 / (q.n.spr.h * z * H0 / f.h); g.drawImage(f.c, 48 - W0 * k / 2, q.n.isObj ? 92 - H0 * k : 6 - (f.ay - q.n.spr.h) * H0 / f.h * k, W0 * k, H0 * k); return cv;
+}
+const NPC_BUST = { chief: .46, coal: .48, ferry: .47, fisher: .47, flower: .46, trainer: .44 };      // 얼굴 칸에 담을 크기(키에 견주어). 모자가 큰 사람은 넓게
+function townBar() {      // 0.25초마다 부른다. 단추는 사람·표시·화면 크기가 바뀔 때만 새로 만들어, 연달아 눌러도 두 번째 누름을 잃지 않는다
+  const el = $('tgo'), on = !!(W.map && W.map.fine && !B.on); $('hud').classList.toggle('town', on); if (!on) { HUD.tk = ''; HUD.pad = 0; HUD.rc = null; return; }
+  const L = townPlaces(), go = W.intent && W.ctrl && W.ctrl.way ? W.intent.q : '', wide = R.w > R.h, key = [W.map.id, R.w, R.h].concat(L.map(q => (q.n ? npcMark(q.n) : '') + (ART['n_' + q.id] && ART['n_' + q.id].ok ? 1 : 0))).join();
+  if (HUD.tk !== key) {
+    HUD.tk = key; el.style.setProperty('--n', wide || L.length < 6 ? L.length : Math.ceil(L.length / 2));
+    el.replaceChildren(...L.map((q, i) => { const m = q.n ? npcMark(q.n) : ''; return h('button', { class: 'tg' + (q.p ? ' out' : ''), 'data-go': q.id, 'aria-label': q.name + ' · ' + q.role + ' · 바로 가기', onclick: () => townVisit(q) }, h('kbd', null, i + 1), h('i', null, placePic(q, 40)), h('span', null, q.p ? q.name : q.role), m ? h('b', null, m) : null); }));
+    const H = el.offsetHeight; HUD.pad = H - 14; $('hud').style.setProperty('--tgh', H + 'px'); if (!G.s.tips.tgo) { G.s.tips.tgo = 1; G.dirty = true; uiLog('아래 얼굴을 누르면 그 사람에게 갑니다. 한 번 더 누르면 바로 도착합니다. 작은 지도를 누르면 마을 전체가 보입니다. ' + (R.keys ? '숫자 글쇠와 휠도 됩니다.' : '두 손가락으로 화면을 넓혀 볼 수 있습니다.'), 'tip'); }
+  }
+  for (const b of el.children) b.classList.toggle('on', b.dataset.go === go);
+  HUD.rc = [...document.querySelectorAll('#me,.pmw,#gold,#btn-menu,#mini,#zone,#quest,.tg')].map(e => e.getBoundingClientRect());      // 이름표가 피할 자리
+}
+function openTownMap() {      // 마을 안내도: 그림 한 장 위의 번호와 아래 목록
+  const m = W.map, L = townPlaces(), go = q => { closeModal(); townVisit(q); }, at = (X, Y) => 'left:' + (X / (m.w * 16) * 100).toFixed(2) + '%;top:' + (Y / (m.h * 16) * 100).toFixed(2) + '%';
+  openModal({
+    title: m.name + ' 지도', cls: 'tmap', body: () => {
+      const [hx, hy] = feet(W.ctrl), put = [], spot = L.map(q => { const [X, Y] = q.n ? feet(q.n) : [q.p.X, q.p.Y]; return [X, Y - (q.n ? q.n.spr.h * .5 * townScale(m, Y) : 0)]; }), up = {};      // up: 이름표를 번호 위에 다는 곳. 아래에 달면 다른 번호나 그림 끝에 걸리는 곳이다
+      const hit = (x, y) => y > m.h * 16 - 24 || spot.some(q => Math.abs(q[0] - x) < 52 && Math.abs(q[1] - y) < 19) || put.some(q => Math.abs(q[0] - x) < 74 && Math.abs(q[1] - y) < 17); spot.map((q, i) => i).sort((a, b) => spot[b][1] - spot[a][1]).forEach(i => { const [x, y] = spot[i]; if (hit(x, y + 26)) up[i] = 1; put.push([x, y + (up[i] ? -26 : 26)]); });
+      const nx = spot.filter(q => Math.hypot(q[0] - hx, q[1] - hy) < m.w * 1.4).map(q => q[0])[0], side = nx == null ? '' : hx >= nx ? ' r' : ' l';      // 곁의 번호를 가리지 않게 비켜 선다
+      const pic = h('div', { class: 'tm-pic', style: 'aspect-ratio:' + m.w + '/' + m.h }, h('img', { src: 'art/' + m.pic + '.webp', alt: '' }), L.map((q, i) => h('button', { class: 'tm-pin' + (q.p ? ' out' : '') + (up[i] ? ' up' : ''), style: at(...spot[i]), 'aria-label': q.name, onclick: () => go(q) }, i + 1, h('span', null, q.p ? q.name : q.role))), h('div', { class: 'tm-me' + side, style: at(hx, hy) }, faceCanvas(W.ctrl.c, 22)));
+      return h('div', { class: 'tm' }, pic, h('div', { class: 'tm-list' }, L.map((q, i) => { const k = q.n ? npcMark(q.n) : ''; return h('button', { class: 'tm-row', onclick: () => go(q) }, h('b', null, i + 1), h('i', null, placePic(q, 30)), h('span', null, q.name, h('small', null, q.role)), k ? h('em', null, k) : null); })));
+    }
+  });
 }
 function drawMini() {
   const m = W.map, mc = $('mini'); if (!m || !m.mini) return;

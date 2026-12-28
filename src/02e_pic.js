@@ -4,7 +4,7 @@
 function picOf(k) { if (!ART_META[k]) return null; artFetch(k); const a = ART[k]; return a.ok ? a : null; }
 function picWrap(key, base, make) {      // 코드로 그린 몸(base)과 그림을 하나로 묶는다. 화면 코드는 어느 쪽인지 모른다
   if (!ART_META[key] || !base) return base; let sp = null; const now = () => { const a = picOf(key); return a ? sp || (sp = make(a)) : base; };
-  return { rig: 1, mode: base.mode, big: base.big, fly: base.fly, bow: base.bow, get n() { return now().n; }, get h() { return now().h; }, get face() { return now().face; }, get fr() { return now().fr; }, get(st, i) { return now().get(st, i); }, drop() { if (sp) sp.drop(); if (base.drop) base.drop(); } };
+  return { rig: 1, mode: base.mode, big: base.big, fly: base.fly, bow: base.bow, get n() { return now().n; }, get h() { return now().h; }, get top() { return now().top; }, get face() { return now().face; }, get fr() { return now().fr; }, get(st, i) { return now().get(st, i); }, drop() { if (sp) sp.drop(); if (base.drop) base.drop(); } };
 }
 /* 짐승·새·덩어리: 한 장을 통째로 누르고 기울여 움직이고, 덤비는 동안에는 공격 그림으로 바꾼다 */
 function picBeast(a, base) {

@@ -70,5 +70,50 @@ const { open } = require('./lib');
     });
     return need(!r.bad.length && !r.none.length, r);
   });
+  await t.step('shortcut row: one button for every place, it runs there and opens the right window; a second press stands there at once', async () => {
+    const r = await page.evaluate(() => {
+      const f0 = fadeTo, bad = [], o = { n: 0, sec: 0, slow: 0 }; fadeTo = fn => fn(); dbgParty(40, ['inf', 'priest'], { q: { i: 2, n: 0 }, asks: {} }); Object.assign(G.s.flags, { s1: 1, s2: 1, s3: 1, s4: 1 });
+      const open = q => { const top = document.querySelector('.modal'); return q.p ? W.map.id === q.p.to || !!top : !!top && (q.n.isObj || top.textContent.includes(NPCS[q.id].name)); };
+      for (const z in TOWNS) for (const twice of [0, 1]) {
+        go(z); for (let i = 0, N = townPlaces().length; i < N; i++) {
+          while (UI.stack.length) closeModal(); if (W.map.id !== z) go(z); const q = townPlaces()[i]; HUD.tk = ''; townBar(); const el = document.querySelectorAll('#tgo .tg'); if (el.length !== N || el[i].dataset.go !== q.id) { bad.push(z + ' buttons ' + el.length + '/' + N); break; }
+          if (q.n && !q.n.isObj && !W.units.includes(q.n)) { bad.push(z + ' ' + q.id); continue; } const spot = q.n ? talkSpot(q.n) : [q.p.X, q.p.Y]; o.n++;
+          el[i].click(); let s = 0; const step = () => { townCtl(W.ctrl, 1 / 30); if (W.ctrl.way) { wayStep(W.ctrl, 1 / 30, true); onArrive(W.ctrl); } s += 1 / 30; }; step(); if (twice && W.ctrl.way) { townBar(); if (!el[i].isConnected || !el[i].classList.contains('on')) bad.push(z + ' ' + q.id + ' not lit'); el[i].click(); const [X, Y] = feet(W.ctrl); if (q.n && Math.hypot(X - spot[0], Y - spot[1]) > 9) bad.push(z + ' ' + q.id + ' not there'); }
+          while (!open(q) && s < 12) step(); if (!open(q)) bad.push(z + ' ' + q.id + (twice ? ' twice' : ' once') + ' no window'); if (twice) o.slow = Math.max(o.slow, s); else o.sec = Math.max(o.sec, s);
+        }
+      }
+      while (UI.stack.length) closeModal(); fadeTo = f0; return { bad, ...o };
+    });
+    return need(!r.bad.length && r.n >= 70 && r.sec < 5 && r.slow < .3, r);
+  });
+  await t.step('town map: opens from the small map, lists every place, and a row takes the hero there', async () => {
+    await page.evaluate(() => { dbgParty(40, ['inf', 'priest'], { q: { i: 2, n: 0 } }); go('haemaru'); hudRebuild(); }); await page.click('#mini'); await sleep(200);
+    const r = await page.evaluate(() => { const L = townPlaces(), o = { pins: document.querySelectorAll('.tm-pin').length, rows: document.querySelectorAll('.tm-row').length, n: L.length, me: !!document.querySelector('.tm-me'), out: [...document.querySelectorAll('.tm-pin')].filter(e => { const a = e.getBoundingClientRect(), b = e.parentNode.getBoundingClientRect(); return a.left + 11 < b.left || a.right - 11 > b.right || a.top + 11 < b.top || a.bottom - 11 > b.bottom + 1; }).length }; document.querySelectorAll('.tm-row')[2].click(); o.closed = !UI.stack.length; o.go = W.intent && W.intent.q === L[2].id; return o; });
+    return need(r.pins === r.n && r.rows === r.n && r.me && !r.out && r.closed && r.go, r);
+  });
+  await t.step('wheel and two fingers widen the view, never past the edge of the picture; fields and battles keep their size', async () => {
+    const r = await page.evaluate(() => {
+      const o = {}, cv = R.cv, ev = (type, id, x, y) => cv.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: x, clientY: y, bubbles: true, cancelable: true, pointerType: 'touch' })); dbgParty(20, ['inf']); go('town'); W.intent = null; const z0 = townZ();
+      for (let i = 0; i < 40; i++) cv.dispatchEvent(new WheelEvent('wheel', { deltaY: 400, cancelable: true })); camSnap(); o.all = [cv.width / R.S / 16 / W.map.w, cv.height / R.S / 16 / W.map.h].map(v => +v.toFixed(3)); for (let i = 0; i < 40; i++) cv.dispatchEvent(new WheelEvent('wheel', { deltaY: -400, cancelable: true })); o.near = townZ(); G.s.opt.tz = z0;
+      ev('pointerdown', 1, 100, 300); ev('pointerdown', 2, 200, 300); ev('pointermove', 2, 230, 300); o.pinch = +(townZ() / z0).toFixed(2); ev('pointerup', 2, 230, 300); ev('pointerup', 1, 100, 300); o.idle = !W.intent && !IN.down && !IN.two; go('meadow'); hudRebuild(); camSnap(); o.field = R.S === R.S0; o.bar = getComputedStyle(document.querySelector('#tgo')).display; return o;
+    });
+    return need(Math.max(...r.all) <= 1.002 && Math.max(...r.all) > .97 && r.near === 1.5 && Math.abs(r.pinch - 1.3) < .03 && r.idle && r.field && r.bar === 'none', r);
+  });
+  await t.step('arrow keys: with open ground ahead the hero never gets stuck, and seldom crawls', async () => {
+    const r = await page.evaluate(() => {
+      dbgParty(30, ['inf'], { q: { i: 2, n: 0 } }); const o = {}, rnd = mulberry32(7), oa = onArrive; onArrive = () => { };
+      for (const z in TOWNS) {
+        go(z); const u = W.ctrl, m = W.map, F = m.fine, open = []; for (let i = 0; i < F.b.length; i++) if (F.b[i]) open.push(i); let n = 0, stuck = 0, slow = 0;
+        for (let k = 0; k < 200; k++) {
+          const [X, Y] = fineXY(F, open[Math.floor(rnd() * open.length)]), a = Math.floor(rnd() * 8), dx = [1, 1, 0, -1, -1, -1, 0, 1][a], dy = [0, 1, 1, 1, 0, -1, -1, -1][a], s = townScale(m, Y), L = Math.hypot(dx, dy * .82), base = Math.atan2(dy * .82, dx);
+          if (![0, .3, -.3, .6, -.6, .95, -.95].some(w => { const q = [X + Math.cos(base + w) * 14 * s, Y + Math.sin(base + w) * 14 * s]; return fineAt(F, q[0], q[1]) && fineClear(F, [X, Y], q); })) continue;
+          townPut(u, (X - 8) / 16, (Y - 14) / 16); u.keyGo = 0; IN.npcLock = true; const p0 = feet(u); for (let i = 0; i < 30; i++) townKeys(u, dx, dy, 1 / 60); const p1 = feet(u), d = ((p1[0] - p0[0]) * dx + (p1[1] - p0[1]) * dy * .82) / L, full = TOWN_V * s * .5; n++; if (d < full * .1) stuck++; else if (d < full * .5) slow++;
+        }
+        o[z] = [stuck / n, slow / n, n];
+      }
+      onArrive = oa; IN.npcLock = false; return o;
+    });
+    return need(Object.values(r).every(q => q[0] < .02 && q[1] < .28 && q[2] > 120), r);
+  });
   await t.shot('towns'); await t.done();
 })();

@@ -265,7 +265,7 @@ function isoRender() {
       for (const ob of m.objs[y]) if (ob.x === x && ob.k !== m.wallKey) objs.push([ob, x, y]);
     }); flush();
     if (night) { c.fillStyle = 'rgba(8,6,24,' + FEEL.dark.toFixed(3) + ')'; c.fillRect(ox - 40, oy - 40, vw + 80, vh + 80); softFx(c, true); W.units.filter(u => !u.off && u.kind !== 'npc').sort((a, b) => a._d - b._d).forEach(u => softUnit(c, u)); }      // 큰 기술: 세상이 어두워지고 싸우는 사람과 기술의 빛만 떠오른다
-    const s = B.sel; if (s && !s.dead) { const ay = s.fy * 16 + 14 - s.spr.h - 9 + Math.sin(t * 6) * 1.2, ax = s.fx * 16 + 8; sPoly(c, [ax - 2.8, ay - 2.4, ax + 2.8, ay - 2.4, ax, ay + 1.4], .6); c.fillStyle = '#ffd23f'; c.fill(); c.strokeStyle = 'rgba(27,21,38,.85)'; c.lineWidth = .5; c.stroke(); }
+    const s = B.sel; if (s && !s.dead) { const ay = s.fy * 16 + 14 - (s.spr.top || s.spr.h) - 9 + Math.sin(t * 6) * 1.2, ax = s.fx * 16 + 8; sPoly(c, [ax - 2.8, ay - 2.4, ax + 2.8, ay - 2.4, ax, ay + 1.4], .6); c.fillStyle = '#ffd23f'; c.fill(); c.strokeStyle = 'rgba(27,21,38,.85)'; c.lineWidth = .5; c.stroke(); }
     softProj(c); softFx(c, false); softParts(c); c.globalAlpha = 1;
     if (L.sun) { for (let i = 0; i < 18; i++) { const k = (t * .05 + i * .37) % 1, X = ox + ((i * 97.3 + t * 3) % (vw + 20)) - 10, Y = oy + vh * (1 - k) + Math.sin(t + i) * 5; c.globalAlpha = Math.sin(k * 3.14) * .7; sEll(c, X, Y, .6, .6); c.fillStyle = '#fffbe0'; c.fill(); } c.globalAlpha = 1; }      // 햇빛에 떠다니는 꽃가루
     if (m.dark) { softLight(c, ox, oy); c.setTransform(base); }

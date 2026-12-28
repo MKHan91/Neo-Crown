@@ -72,7 +72,7 @@ function artDraw(g, a, P, wp, col) {
 function artBox(a, k) { const [, , w, h, ax, ay, px] = a.f[k] || a.f.idle; return [-ax / px - 9, -Math.max(ay / px, a.h) - 8, Math.max((w - ax) / px + 9, 16), Math.max(6, (h - ay) / px + 3)]; }
 function artSprite(a, wp, rider, col) {      // rigSprite 와 같은 모양이라 화면 코드는 둘을 구별하지 않는다
   a.ride = !!rider; if (rider) wp = 'lance'; const cache = {}, sp = {
-    rig: 1, n: ART_N, mode: rider ? 'ride' : 'walk', big: false, h: a.h, face: a.face, bow: wp === 'bow',
+    rig: 1, n: ART_N, mode: rider ? 'ride' : 'walk', big: false, h: a.h, top: a.top || a.h, face: a.face, bow: wp === 'bow',
     get(st, i) { const s = st === 'blink' ? 'idle' : st; return frameOf(cache, s + i, () => { const P = artPose(s, i, a), b = artBox(a, P.k); if (P.hit > .05) b[2] = Math.max(b[2], 40, a.tip ? a.tip[0] + 11 : 0); if (P.flip) [b[0], b[2]] = [-b[2], -b[0]]; if (P.rot < -.2 || P.dx > 7 || P.dy < -5) { b[0] -= 10; b[1] -= 14; b[2] += 10; b[3] += 6; } if (P.glow > .05) { b[0] = Math.min(b[0], -a.h * .8); b[2] = Math.max(b[2], a.h * .8); } return sprS(b[0], b[1], b[2], b[3], g => artDraw(g, a, P, wp, col)); }); },
     drop() { for (const n in cache) delete cache[n]; }
   };
