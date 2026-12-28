@@ -4713,7 +4713,7 @@ function checkEnd() {
 }
 function battleUpdate(dt) {
   B.t += dt;
-  if (B.phase === 'intro') { if (B.t > 0.85 && !battleBusy()) { if (B.ambush) { for (const u of allies()) u.tick = 0; beginPhase('enemy'); } else beginPhase('player'); } return; }      // 기습당하면 적이 먼저 움직인다
+  if (B.phase === 'intro') { const bs = B.scn && W.scn && W.scn.boss; if (bs) focus(B.t < 1.7 ? bs : W.ctrl); if (B.t > (bs ? 2.4 : .85) && !battleBusy()) { if (B.ambush) { for (const u of allies()) u.tick = 0; beginPhase('enemy'); } else beginPhase('player'); } return; }      // 기습당하면 적이 먼저 움직인다. 보스전은 보스부터 비추고 우리 편으로 온다
   if (B.phase === 'done' || B.phase === 'mid') return;      // mid: 고비 장면이 끝나면 midRise 가 이어 간다
   if (B.phase === 'end') { if (B.win) winBeat(dt); B.endT -= dt; if (B.endT <= 0 && !battleBusy()) { B.phase = 'done'; battleEnd(B.win); } return; }
   if (battleBusy()) return;

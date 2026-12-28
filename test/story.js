@@ -68,7 +68,7 @@ const { open } = require('./lib');
   });
   await step('boss scene opens inside the arena, before the fight', async () => {
     await page.evaluate(() => { dbgParty(30, ['inf', 'priest', 'pike']); G.s.cmd[1].who = 'girl'; G.s.cmd[2].who = 'kai'; startScenario('s1'); }); await sleep(700);
-    const a = await page.evaluate(() => ({ id: STY.on && STY.sc.id, B: B.on, phase: B.phase })); await shot('st-boss'); await page.keyboard.press('Escape'); await sleep(1500);
+    const a = await page.evaluate(() => ({ id: STY.on && STY.sc.id, B: B.on, phase: B.phase })); await shot('st-boss'); await page.keyboard.press('Escape'); await sleep(3200);
     const b = await page.evaluate(() => ({ on: STY.on && STY.sc.id, phase: B.phase, turn: B.turn, modal: UI.stack.length && String(UI.stack[0].o.title) })); if (a.id !== 'pre_s1' || a.phase !== 'intro' || b.on || b.phase !== 'player') throw new Error(JSON.stringify([a, b])); return [a, b];
   });
   await step('an older save keeps its place: passed scenes go to the replay list, the next one plays', async () => {
@@ -144,6 +144,12 @@ const { open } = require('./lib');
   await step('the next touch brings the sound back after the phone has cut it off', async () => {
     const r = await page.evaluate(() => { auInit(); const c = AU.ctx; if (!c) return 'no sound here'; let n = 0; const at = st => { Object.defineProperty(c, 'state', { configurable: true, get: () => st }); auInit(); }; c.resume = () => { n++; return Promise.resolve(); }; at('running'); const a = n; at('interrupted'); const b = n; at('suspended'); delete c.state; delete c.resume; return [a, b, n]; });
     if (Array.isArray(r) && r.join() !== '0,1,2') throw new Error(JSON.stringify(r)); return r;
+  });
+  await step('a boss battle shows the boss first, then comes back to the party', async () => {
+    const r = await page.evaluate(() => {
+      while (UI.stack.length) closeModal(); if (STY.on) storyHide(); G.paused = 0; B.on = false; dbgParty(108, ['inf', 'priest', 'pike', 'arc']); for (const x of STORY) G.s.story[x.id] = 1; W.auto = false; const o = [], see = u => { isoCam(true); const P = isoP(u.x + .5, u.y + .5, isoZ(u.x, u.y)), x = (P[0] - R.ox) * R.S / R.dpr, y = (P[1] - R.oy) * R.S / R.dpr; return x > 24 && x < innerWidth - 24 && y > 60 && y < innerHeight - 60; };
+      for (const id of ['s0', 's1', 's2', 's3', 's4', 's5']) { B.on = false; scnBegin(id); for (let i = 0; i < 12; i++) worldUpdate(.05); const a = see(W.scn.boss); settle(8); o.push([a, B.phase, see(B.sel || W.ctrl)].join()); } B.on = false; uiBattle(false); W.scn = null; go('town'); return o;
+    }); if (r.some(x => x !== 'true,player,true')) throw new Error(JSON.stringify(r)); return r.length;
   });
   await T.done();
 })();
