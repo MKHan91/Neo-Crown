@@ -6425,6 +6425,7 @@ function bannerTick(dt) {
   const el = $('banner');
   if (HUD.bannerT > 0) { HUD.bannerT -= dt; if (HUD.bannerT <= 0) el.hidden = true; return; }
   const n = HUD.banners.shift(); if (!n) return;
+  el.style.top = UI.stack.length ? '9%' : '';      // 창이 열려 있으면 위로 비켜서 글을 가리지 않는다
   el.querySelector('.bn-a').textContent = n[0]; el.querySelector('.bn-b').textContent = n[1];
   el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; HUD.bannerT = 2.2;
 }

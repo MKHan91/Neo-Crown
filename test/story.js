@@ -135,5 +135,8 @@ const { open } = require('./lib');
       for (const k of ['cmd', 'tree', 'bag', 'pet', 'quest', 'sys']) { openMenu(k); await new Promise(requestAnimationFrame); scan(k); while (UI.stack.length) closeModal(); } return bad;
     }); await page.setViewportSize({ width: 390, height: 760 }); if (r.length) throw new Error(r.slice(0, 8).join(' · '));
   });
+  await step('a notice moves up out of the way of an open window', async () => {
+    const r = await page.evaluate(() => { while (UI.stack.length) closeModal(); const el = $('banner'), top = () => { HUD.banners = [['시험', '알림']]; HUD.bannerT = 0; bannerTick(.01); const r = Math.round(el.getBoundingClientRect().top / innerHeight * 100); HUD.bannerT = 0; el.hidden = true; return r; }, a = top(); openMenu('quest'); const b = top(); closeModal(); return [a, b]; }); if (!(r[0] > 15 && r[1] < 8)) throw new Error(JSON.stringify(r)); return r;
+  });
   await T.done();
 })();
