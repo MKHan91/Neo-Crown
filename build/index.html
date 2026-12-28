@@ -4641,7 +4641,7 @@ function turnStart(u) {
   let i = 0; for (const k in b) if (ST[k].dot) {      // 화상·출혈·중독
     const d = Math.max(1, u.dot[k] | 0); u.hp -= d; floatText(u.x + (i++ - .5) * .5, u.y - .8, ST[k].n + ' ' + d, 'dmg', 0, { pop: 1 }); fx('burst', u.x, u.y, { dur: .3, col: ST[k].col });
   }
-  if (u.hp <= 0) { kill(u); u.done = true; }
+  if (u.hp <= 0) { kill(u); if (u.dead) u.done = true; }
 }
 function turnEnd(u) {
   const b = u.buffs, sn = b.snipe; for (const k in b) if (--b[k] <= 0) delete b[k];

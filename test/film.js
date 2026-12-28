@@ -107,5 +107,9 @@ const { open } = require('./lib');
     await boss(); const r = await page.evaluate(() => { const b = W.scn.boss; hit(allies()[0], b, { mult: 9999 }); sim(4); const low = allies().map(a => a.hp).join(), s = migrate(JSON.parse(JSON.stringify(serialize()))); storyEnd(); return [low, s.cmd.every(c => c.hp === calcStats(c).maxHp && c.mp === calcStats(c).maxMp)]; });
     if (r.join('|') !== '1,1,1,1|true') throw new Error(JSON.stringify(r)); return r;
   });
+  await step('"once more" keeps his turn when a burn is what brought him down', async () => {
+    await boss(true); const r = await page.evaluate(() => { const u = allies().find(a => a.ci === 0); B.again = 0; u.hp = 5; u.buffs.burn = 3; u.dot.burn = 9999; turnStart(u); return [u.dead, u.done, u.hp > 5, u.tick > 0, !!u.buffs.burn]; });
+    if (r.join() !== 'false,false,true,true,false') throw new Error(JSON.stringify(r)); return r;
+  });
   await T.done();
 })();
