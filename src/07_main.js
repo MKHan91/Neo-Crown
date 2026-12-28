@@ -2,7 +2,7 @@
 /* ---------- 소리 (전부 합성음) ---------- */
 const AU = { ctx: null, master: null, sfxG: null, bgmG: null, cur: null, want: null, timer: 0, step: 0, next: 0, noise: null };
 function auInit() {
-  if (AU.ctx) { if (AU.ctx.state === 'suspended') auState(true); return; }
+  if (AU.ctx) { if (AU.ctx.state !== 'running') auState(true); return; }      // 아이폰은 화면이 꺼지거나 전화가 오면 'suspended' 가 아니라 'interrupted' 로 바꾼다
   try {
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
     const a = new C(); auGraph(a);

@@ -141,5 +141,9 @@ const { open } = require('./lib');
   await step('switching the music off quiets the notes already on their way', async () => {
     const r = await page.evaluate(async () => { auInit(); if (!AU.ctx || AU.ctx.state !== 'running') return 'no sound here'; G.paused++; bgmPlay('town'); await new Promise(ok => setTimeout(ok, 300)); const a = AU.bgmG.gain.value; bgmPlay(null); await new Promise(ok => setTimeout(ok, 800)); const b = AU.bgmG.gain.value; bgmPlay('town'); await new Promise(ok => setTimeout(ok, 200)); const c = AU.bgmG.gain.value; bgmPlay(null); G.paused--; return [a, b, c].map(v => +v.toFixed(3)); }); if (Array.isArray(r) && !(r[0] > .05 && r[1] < .01 && r[2] > .05)) throw new Error(JSON.stringify(r)); return r;
   });
+  await step('the next touch brings the sound back after the phone has cut it off', async () => {
+    const r = await page.evaluate(() => { auInit(); const c = AU.ctx; if (!c) return 'no sound here'; let n = 0; const at = st => { Object.defineProperty(c, 'state', { configurable: true, get: () => st }); auInit(); }; c.resume = () => { n++; return Promise.resolve(); }; at('running'); const a = n; at('interrupted'); const b = n; at('suspended'); delete c.state; delete c.resume; return [a, b, n]; });
+    if (Array.isArray(r) && r.join() !== '0,1,2') throw new Error(JSON.stringify(r)); return r;
+  });
   await T.done();
 })();
