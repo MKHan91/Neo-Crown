@@ -58,5 +58,17 @@ const { open } = require('./lib');
     const r = await page.evaluate(() => { dbgParty(20, ['inf']); go('haemaru'); const u = W.ctrl, n = W.units.find(v => v.nid === 'flower'), q = talkSpot(n); townGo(u, q[0], q[1]); let off = 0, i = 0; for (; i < 3000 && u.way; i++) { wayStep(u, 1 / 60, true); const [X, Y] = feet(u), F = W.map.fine; if (!fineAt(F, X, Y)) { const c = fineXY(F, fineNear(F, X, Y)); if (Math.hypot(c[0] - X, c[1] - Y) > 8) off++; } } const [X, Y] = feet(u), [a, b] = feet(n); return { sec: +(i / 60).toFixed(1), off, near: Math.round(Math.hypot(X - a, Y - b)) }; });
     return need(r.sec > 2 && r.sec < 30 && !r.off && r.near < 32, r);
   });
+  await t.step('motion frames: every villager has them, each cell is cut clean, and the picture really changes', async () => {
+    const r = await page.evaluate(async () => {
+      const bad = [], o = {}, ks = Object.keys(ART_META).filter(k => k.startsWith('nm_')); await Promise.all(ks.map(artFetch)); const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+      for (const k of ks) for (const act in ART[k].m) {
+        const A = ART[k].m[act], [, , w, h] = A.r, u = { clip: k.slice(3), id: 0, dist: 0, way: act === 'walk' ? [] : null }, t0 = R.time, sums = new Set(), seen = new Set(); c.width = w; c.height = h;
+        const span = act === 'walk' ? A.step : (A.q ? A.len / 1000 : 2 * A.n / A.fps + 9); for (let i = 0; i < 400; i++) { R.time = i / 400 * span; u.dist = i / 400 * span; const f = clipFrame(u); if (seen.has(f.i)) continue; seen.add(f.i); g.clearRect(0, 0, w, h); g.drawImage(f.c, ...f.s, 0, 0, w, h); const d = g.getImageData(0, 0, w, h).data; let edge = 0, s = 0; for (let y = 0; y < h; y++) edge += (d[(y * w) * 4 + 3] > 90) + (d[(y * w + w - 1) * 4 + 3] > 90); for (let j = 3; j < d.length; j += 52) s = (s * 31 + d[j] + d[j - 1]) | 0; sums.add(s); if (edge > 3) bad.push(k + ':' + act + f.i + ' ' + edge); }
+        R.time = t0; if (sums.size < Math.min(8, A.n)) bad.push(k + ' only ' + sums.size); o[k.slice(3) + '.' + act] = seen.size;
+      }
+      const none = []; for (const z in TOWNS) for (const [id, , , p] of TOWNS[z].people) if (!(p && p.obj) && !ART_META['nm_' + id]) none.push(id); return { bad, none, o };
+    });
+    return need(!r.bad.length && !r.none.length, r);
+  });
   await t.shot('towns'); await t.done();
 })();

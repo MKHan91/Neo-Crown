@@ -45,7 +45,7 @@ function clipFrame(u) {      // 짧은 영상에서 뽑은 주민의 움직임(t
   if (go) i = Math.floor((u.dist || 0) / A.step * n) % n;
   else if (A.q) { let t = (R.time * 1000 + u.id * 700) % A.len, k = 0; u.hitT = (t - A.hit) / 1000; while (k < A.q.length - 1 && t >= A.q[k][1]) t -= A.q[k++][1]; i = A.q[k][0]; }      // 박자가 있는 일. hitT: 내려친 지 몇 초
   else { const len = A.how === 'pong' ? 2 * n - 2 : n, rest = A.rest || 0, t = (R.time + u.id * 1.7) % (len / A.fps + rest), k = Math.min(len - 1, Math.floor(t * A.fps)); i = k < n ? k : 2 * n - 2 - k; if (rest && t * A.fps >= len) i = A.how === 'pong' ? 0 : n - 1; }
-  return { c: a.im, s: [x + (i % cols) * w, y + (i / cols | 0) * h, w, h], i, ax: ax / px, ay: ay / px, w: w / px, h: h / px, at: A.at };
+  return { c: a.im, s: [x + (i % cols) * (w + 2), y + (i / cols | 0) * (h + 2), w, h], i, ax: ax / px, ay: ay / px, w: w / px, h: h / px, at: A.at };
 }
 function unitFrame(u) {
   if (u.clip) { const f = clipFrame(u); if (f) return f; }
