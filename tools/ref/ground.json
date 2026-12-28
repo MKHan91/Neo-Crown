@@ -1,38 +1,38 @@
 {
 "forest": [
-"ground/forest/50.png",
-"ground/forest/w1_0.png",
-"ground/forest/w2_1.png",
-"ground/forest/w1_2.png",
-"ground/forest/w1_3.png"
+"ground/flat2/forest.png",
+"ground/forest/q31_0.png",
+"ground/forest/q31_1.png",
+"ground/forest/q31_2.png",
+"ground/forest/q31_3.png"
 ],
 "meadow": [
-"ground/meadow/9.png",
-"ground/meadow/w1_0.png",
-"ground/meadow/w1_1.png",
-"ground/meadow/w1_2.png",
-"ground/meadow/w1_3.png"
+"ground/flat2/meadow.png",
+"ground/meadow/q31_0.png",
+"ground/meadow/q41_1.png",
+"ground/meadow/q31_2.png",
+"ground/meadow/q31_3.png"
 ],
 "marsh": [
-"ground/marsh/51.png",
-"ground/marsh/w1_0.png",
-"ground/marsh/w1_1.png",
-"ground/marsh/w1_2.png",
-"ground/marsh/w1_3.png"
+"ground/flat2/marsh.png",
+"ground/marsh/q31_0.png",
+"ground/marsh/q31_1.png",
+"ground/marsh/q31_2.png",
+"ground/marsh/q31_3.png"
 ],
 "mine": [
-"ground/mine/6.png",
-"ground/mine/w1_0.png",
-"ground/mine/w1_1.png",
-"ground/mine/w1_2.png",
-"ground/mine/w1_3.png"
+"ground/flat2/mine.png",
+"ground/mine/q51_0.png",
+"ground/mine/q51_1.png",
+"ground/mine/q51_2.png",
+"ground/mine/q54_3.png"
 ],
 "citadel": "ground/citadel/2.png",
 "abyss": "ground/abyss/2.png",
-"scn0": "ground/scn0/8.png",
-"scn1": "ground/scn1/4.png",
-"scn3": "ground/scn3/4.png",
-"scn2": "ground/scn2/2.png",
+"scn0": "ground/scn0/a3.png",
+"scn1": "ground/scn1/a3.png",
+"scn3": "ground/scn3/a2.png",
+"scn2": "+mine",
 "scn4": "ground/scn4/2.png",
 "scn5": "ground/scn5/2.png"
 }

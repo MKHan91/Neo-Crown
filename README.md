@@ -87,7 +87,7 @@ sh build.sh
 | `src/02b_softkit.js` `02a_rig.js` `02c_softmon.js` `02d_softobj.js` | 그림: 그리기 도구, 관절 캐릭터와 동작·표정·무기, 몬스터·펫, 건물·사물·아이콘·바닥 |
 | `src/03_maps.js` | 지도 |
 | `src/03b_towns.js` `tools/town.py` `tools/towns/` | 그림 마을 다섯 곳: 주민·문·산책 자리, 길 찾기, 집 뒤로 가려지기, 물결·연기·불빛 / 마을 그림에서 걷는 땅과 가림막을 뽑아 넣는 도구와 마을마다의 자리표 |
-| `tools/ground.py` `tools/ref/ground.json` | 들판과 보스 땅의 바닥 그림: 칸 지도에서 밑그림을 만들고, 네 조각으로 나눠 그린 그림을 이음매 없이 붙임 |
+| `tools/ground.py` `tools/ref/ground.json` `tools/ref/deco.json` | 들판과 보스 땅의 바닥 그림: 칸 지도에서 색 밑그림을 만들고, 그림 조각을 이음매 없이 붙인 뒤, 따로 그린 풀·꽃·조약돌을 사람 크기에 맞게 길가와 나무 밑에 심음 |
 | `tools/npc-anim.py` | 주민의 짧은 영상(Wan2.2로 만듦)에서 걷기와 일하는 동작을 뽑아 한 장으로 줄임. 대장장이는 망치가 모루에 닿는 순간에 불티가 튐 |
 | `src/04_engine.js` | 월드 시뮬레이션, 피해 계산, 스킬, 타격감 |
 | `src/04a_vfx.js` `05b_vfxdraw.js` | 스킬 효과: 스킬마다 무엇이 언제 나오는지, 그 그림과 몸에 남는 효과 |

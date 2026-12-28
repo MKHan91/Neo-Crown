@@ -3,8 +3,8 @@ const { open } = require('./lib');
 (async () => {
   const t = await open({ story: true });
   const { page, step, shot, sleep, errors } = t;
-  const tap = async (x, y) => {      // 화면이 멈춘 뒤에 누른다: 바쁜 컴퓨터에서는 아직 움직이는 중이라 옆 칸을 누를 수 있다
-    let p, q; for (let i = 0; i < 40; i++) { q = p; p = await page.evaluate(([x, y]) => t2s(x, y), [x, y]); if (q && Math.hypot(p[0] - q[0], p[1] - q[1]) < 1) break; await sleep(50); } await page.touchscreen.tap(p[0], p[1]);
+  const tap = async (x, y) => {      // 화면이 멈춘 뒤에 누른다: 바쁜 컴퓨터에서는 아직 움직이는 중이라 옆 칸을 누를 수 있다. 화면이 새로 그려진 뒤에 재야 멈춘 줄 착각하지 않는다
+    let p, q; for (let i = 0, still = 0; i < 60 && still < 2; i++) { q = p; p = await page.evaluate(([x, y]) => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(t2s(x, y))))), [x, y]); still = q && Math.hypot(p[0] - q[0], p[1] - q[1]) < 1 ? still + 1 : 0; await sleep(40); } await page.touchscreen.tap(p[0], p[1]);
   };
   const waitFor = async (fn, ms, what, arg) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await page.evaluate(fn, arg)) return; await sleep(120); } throw new Error('timeout: ' + what); };
   await step('title', async () => {
