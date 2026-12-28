@@ -4,7 +4,7 @@
    '~컷' 영상 build/film/<컷>.webp·mp4 (이어지는 말은 자막이 되고 저절로 넘어간다. 끝의 ! 는 한 번만 틀고 멈추기, * 는 추억처럼 바랜 빛)
    '@temple' 배경 그림 앞의 대화 화면 · '@' 지금 지도 위에서 · '^…' 작은 인물의 연기(stageRun) · '&글' 작은 제목 · '+4' 말없이 4초
    '#win|글' 상태창, #stone 비문, #letter 편지, #memo 쪽지, #phone 휴대전화 · '!evo2' 효과음 · '$town' 음악('$' 만 있으면 고요) · '%uni' 교복, '%gear' 지금 차림 */
-const STY = { on: false, sc: null, i: 0, uni: false, era: 1, txt: '', n: 0, t: 0, raf: 0, last: 0, tt: 0, wait: 0, bg: '', film: false, done: null, replay: false };
+const STY = { on: false, sc: null, i: 0, uni: false, era: 1, txt: '', n: 0, t: 0, raf: 0, last: 0, tt: 0, wait: 0, bg: '', film: false, done: null, replay: false, cut: -1e9 };
 function wag(el, frames, ms, opt) { if (!FEEL.calm && el.animate) return el.animate(frames, Object.assign({ duration: ms, easing: 'ease-in-out' }, opt)); }      // 짧은 몸짓. 움직임 줄이기를 켠 기기에서는 하지 않는다
 const PICS = {};
 function picGet(src) { let im = PICS[src]; if (!im) { im = PICS[src] = new Image(); im.onload = () => { im.ok = true; }; im.src = src; } return im; }
@@ -188,6 +188,7 @@ function titleOff() { STY.tt = 0; $('st-title').hidden = true; $('story').classL
 
 /* ---------- 진행 ---------- */
 function storyPlay(sc, done, replay) {
+  STY.cut = performance.now();
   if (STY.on) { storyHide(); G.paused = Math.max(0, G.paused - 1); } Object.assign(STY, { on: true, sc, i: -1, uni: false, era: sc.era || 1, txt: '', n: 0, t: 0, wait: 0, sub: false, bg: '', done: done || null, replay: !!replay, last: performance.now() }); FILM.hit = -1; ACT.t = 0; ACT.who = {}; ACT.L.length = ACT.q.length = 0;
   G.paused++; W.intent = null; IN.down = false; const el = $('story'); el.hidden = false; el.classList.add('map'); el.classList.remove('film'); $('hud').style.visibility = 'hidden'; $('turnb').hidden = true; $('st-l').hidden = $('st-r').hidden = $('st-card').hidden = $('film').hidden = $('film-sub').hidden = true; autoBtn();
   storyNext(); if (STY.on) { titleShow(storyText(sc.title), false, STY.sub && STY.name); cancelAnimationFrame(STY.raf); STY.raf = requestAnimationFrame(storyTick); }
@@ -232,10 +233,10 @@ function storyTick(now) {
   if (!STY.on) return; bustTick(dt); sceneTick(dt); filmTick(dt); STY.raf = requestAnimationFrame(storyTick);
 }
 function autoBtn() { const on = !!(G.s && G.s.opt.auto); $('st-auto').setAttribute('aria-pressed', on); $('st-auto').textContent = on ? '자동 켬' : '자동'; }
-function storyClick(e) { const id = e.target.id; if (id === 'st-skip') storyEnd(); else if (id === 'st-auto') { G.s.opt.auto = G.s.opt.auto ? 0 : 1; G.dirty = true; autoBtn(); sfx('ui'); } else storyNext(); }
+function storyClick(e) { const id = e.target.id; if (id === 'st-skip') storyEnd(); else if (id === 'st-auto') { G.s.opt.auto = G.s.opt.auto ? 0 : 1; G.dirty = true; autoBtn(); e.target.blur(); sfx('ui'); } else storyNext(); }
 function storyHide() { STY.on = false; STY.tt = 0; STY.sub = false; STY.txt = ''; STY.n = 0; cancelAnimationFrame(STY.raf); filmDrop(); ACT.L.length = ACT.q.length = 0; for (const q of ['l', 'r']) { $('st-' + q).hidden = true; BUST[q].who = ''; } $('story').hidden = true; $('story').classList.remove('titled'); $('hud').style.visibility = ''; }
 function storyEnd() {
-  if (!STY.on) return; const { sc, done, replay } = STY; storyHide(); G.paused = Math.max(0, G.paused - 1);
+  if (!STY.on) return; const { sc, done, replay } = STY; storyHide(); STY.cut = performance.now(); G.paused = Math.max(0, G.paused - 1);
   if (!replay) G.s.story[sc.id] = Math.max(1, G.s.kills | 0);      // 본 때의 처치 수: '몇 번 더 싸운 뒤'의 잣대가 된다
   const nx = !replay && sc.next && !G.s.story[sc.next] && STORY.find(x => x.id === sc.next); if (!nx && W.map) bgmPlay(W.map.def.bgm);
   if (!replay) questCheck(); if (!replay && sc.after) sc.after(); if (done) done(); hudDirty(); G.dirty = true; saveGame(true); if (nx && !STY.on) storyPlay(nx);

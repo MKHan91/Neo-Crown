@@ -95,5 +95,11 @@ const { open } = require('./lib');
     });
     if (r.join() !== 'false,square') throw new Error(JSON.stringify(r)); return r;
   });
+  await step('a hasty second tap or a held key does not run into the next scene or window', async () => {
+    const start = () => page.evaluate(() => { while (UI.stack.length) closeModal(); if (STY.on) storyHide(); G.paused = 0; B.on = false; G.s = freshSave('한별', 'inf'); G.s.story = {}; W.units = []; startGame(true); }), now = () => page.evaluate(() => [STY.on && STY.sc.id, UI.stack.length, STY.tt > 0].join());
+    await start(); await sleep(500); const p = await page.evaluate(() => { const b = $('st-skip').getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }); await page.touchscreen.tap(...p); await sleep(130); await page.touchscreen.tap(...p); await sleep(60); const tap = await now(); await sleep(420); await page.touchscreen.tap(...p); await sleep(60); const later = await now();
+    await start(); await sleep(1000); for (let i = 0; i < 24; i++) { await page.keyboard.down('Escape'); await sleep(40); } await page.keyboard.up('Escape'); const held = await now(); if (await page.evaluate(() => STY.on)) await page.evaluate(() => { storyHide(); G.paused = 0; });
+    if (tap !== 'arrive,0,true' || later !== 'blank,0,true' || held !== 'arrive,0,true') throw new Error(JSON.stringify([tap, later, held])); return [tap, later, held];
+  });
   await T.done();
 })();

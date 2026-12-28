@@ -315,14 +315,15 @@ function bindInput() {
   cv.addEventListener('wheel', e => { if (!G.started || !W.map || !W.map.fine || B.on || UI.stack.length) return; e.preventDefault(); townZoom(townZ() * Math.exp(-e.deltaY * .0012)); }, { passive: false });
   cv.addEventListener('contextmenu', e => e.preventDefault());
   $('evo').addEventListener('pointerdown', e => { evoClose(); e.preventDefault(); });
+  for (const [t, ms] of [['pointerdown', 400], ['click', 400], ['keydown', 900]]) window.addEventListener(t, e => { if (e.timeStamp < STY.cut + ms) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);      // 장면이 바뀐 바로 뒤의 손길은 흘려보낸다: 급히 두 번 두드리면 다음 장면이나 창이 보기도 전에 넘어간다
   $('story').addEventListener('click', e => { auInit(); storyClick(e); });
   window.addEventListener('keydown', e => {
     const tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA') { if (e.key === 'Enter') e.target.blur(); return; }
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; auInit();
     if (EVO.on) { if (k === 'Enter' || k === ' ' || k === 'Escape') evoClose(); e.preventDefault(); return; }      // 전직 연출 중에는 넘기기만 받는다
-    if (STY.on && !UI.stack.length) { if (k === 'Enter' || k === ' ' || k === 'ArrowRight') { if (!e.repeat) storyNext(); } else if (k === 'Escape') storyEnd(); else if (k === 'a') $('st-auto').click(); e.preventDefault(); return; }
-    if (k === 'Escape') { if (UI.stack.length) { if (!UI.stack[UI.stack.length - 1].o.noClose) closeModal(); } else if (B.on && B.mode === 'skill') bCancel(); else if (G.started) openMenu('cmd'); e.preventDefault(); return; }
+    if (STY.on && !UI.stack.length) { if (k === 'Enter' || k === ' ' || k === 'ArrowRight') { if (!e.repeat) storyNext(); } else if (k === 'Escape') { if (!e.repeat) storyEnd(); } else if (k === 'a') $('st-auto').click(); e.preventDefault(); return; }
+    if (k === 'Escape') { if (e.repeat) return; if (UI.stack.length) { if (!UI.stack[UI.stack.length - 1].o.noClose) closeModal(); } else if (B.on && B.mode === 'skill') bCancel(); else if (G.started) openMenu('cmd'); e.preventDefault(); return; }
     if (!G.started || UI.stack.length) return;
     if (k.startsWith('Arrow') || k === ' ' || k === 'Tab') e.preventDefault();
     const was = IN.keys[k]; IN.keys[k] = true; if (was || e.repeat) return;
