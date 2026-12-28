@@ -12,7 +12,7 @@ const { open } = require('./lib');
     await sleep(200); return page.evaluate(() => { const r = { cmd: G.s.cmd.map(c => c.name + '/' + c.cls + '/' + c.who + '/' + (c.sex || '-')), paused: G.paused, seen: Object.keys(G.s.story), modal: UI.stack.length, gone: $('story').hidden }; if (r.cmd.join() !== '명규/inf/hero/-,레이나/priest/girl/f' || r.paused || r.modal || !r.gone || r.seen.join() !== 'pro,arrive,blank') throw new Error(JSON.stringify(r)); return r; });
   });
   await step('meadow: the scene first, then the how-to', async () => {
-    await page.evaluate(() => travel('meadow')); await sleep(1900);
+    await page.evaluate(() => travel('meadow')); await page.waitForFunction(() => W.map.id === 'meadow' && STY.on, null, { timeout: 20000 }); await sleep(400);
     const a = await page.evaluate(() => ({ id: STY.on && STY.sc.id, modal: UI.stack.length })); await shot('st-first');
     await page.click('#st-skip'); await sleep(200);
     const b = await page.evaluate(() => ({ on: STY.on, modal: UI.stack.length && UI.stack[0].o.title })); if (a.id !== 'first' || a.modal || b.on || b.modal !== '전투 안내') throw new Error(JSON.stringify([a, b]));

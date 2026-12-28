@@ -7,7 +7,7 @@ const { open } = require('./lib');
     let p, q; for (let i = 0, still = 0; i < 60 && still < 2; i++) { q = p; p = await page.evaluate(([x, y]) => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(t2s(x, y))))), [x, y]); still = q && Math.hypot(p[0] - q[0], p[1] - q[1]) < 1 ? still + 1 : 0; await sleep(40); } await page.touchscreen.tap(p[0], p[1]);
   };
   const waitFor = async (fn, ms, what, arg) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await page.evaluate(fn, arg)) return; await sleep(120); } throw new Error('timeout: ' + what); };
-  const skip = async () => { for (let i = 0; i < 12 && await page.evaluate(() => STY.on); i++) { await page.click('#st-skip'); await sleep(140); } };      // 이어지는 장면까지 모두 건너뛴다
+  const skip = async () => { for (let i = 0; i < 12 && await page.evaluate(() => STY.on); i++) { await page.click('#st-skip'); await sleep(430); } };      // 이어지는 장면까지 모두 건너뛴다
   await step('title', async () => {
     const t = await page.evaluate(() => ({ key: $('title').classList.contains('key'), pic: $('t-key').querySelector('img').naturalWidth, old: $('title-bg').width !== 320 }));      // 풍경이 있으면 예전 배경은 한 번도 그리지 않는다
     if (!t.key || !t.pic || t.old) throw new Error(JSON.stringify(t)); await shot('01_title');
@@ -23,14 +23,14 @@ const { open } = require('./lib');
     await tap(to[0], to[1]); await waitFor(([x, y]) => W.ctrl.x === x && W.ctrl.y === y && !W.ctrl.mv, 4000, 'arrive', to);
   });
   await step('to meadow', async () => {
-    await page.evaluate(() => travel('meadow')); await sleep(1900); await skip(); await sleep(250); await shot('05_tips');
+    await page.evaluate(() => travel('meadow')); await page.waitForFunction(() => W.map.id === 'meadow' && STY.on, null, { timeout: 20000 }); await sleep(400); await skip(); await sleep(250); await shot('05_tips');
     await page.click('.modal .btn.gold'); await sleep(300); await shot('06_meadow');
     const st = await page.evaluate(() => ({ map: W.map.id, mons: W.units.filter(u => u.kind === 'mon').length, mode: W.mode }));
     if (st.mons < 20) throw new Error('few monsters ' + JSON.stringify(st));
   });
   await step('touch a monster → battle starts', async () => {
-    const m = await page.evaluate(() => {      // 가장 가까운 몬스터의 세 칸 옆으로 가서, 화면에 보이는 그 몬스터를 손으로 누른다
-      const u = W.ctrl, m = W.units.filter(v => v.kind === 'mon').sort((a, b) => cheb(a.x, a.y, u.x, u.y) - cheb(b.x, b.y, u.x, u.y))[0];
+    const m = await page.evaluate(() => {      // 가장 가까운 약한 몬스터의 세 칸 옆으로 가서, 화면에 보이는 그 몬스터를 손으로 누른다
+      const u = W.ctrl, m = W.units.filter(v => v.kind === 'mon' && v.lv < 4).sort((a, b) => cheb(a.x, a.y, u.x, u.y) - cheb(b.x, b.y, u.x, u.y))[0];
       const p = nearFree(m.x - 3, m.y, 3); freeOcc(u); place(u, p.x, p.y); camSnap(); m.ai.wt = 99; return [m.x, m.y];
     });
     await sleep(200); await tap(m[0], m[1]);
@@ -38,7 +38,7 @@ const { open } = require('./lib');
     await waitFor(() => B.phase === 'player' && !!B.sel && !battleBusy(), 5000, 'player phase'); await sleep(950); await shot('08_my_turn');
   });
   await step('move by touching a blue tile', async () => {
-    const r = await page.evaluate(() => { const u = B.sel, R1 = B.reach, w = R1.w; let best = null; for (const i of R1.list) { if (R1.d[i] !== 1) continue; const x = i % w, y = (i / w) | 0; if (!foes().some(e => cheb(e.x, e.y, x, y) <= 1) && !allies().some(v => v !== u && cheb(v.x, v.y, x, y) <= 1)) { best = [x, y]; break; } } return { from: [u.x, u.y], to: best, tick: u.tick }; });
+    const r = await page.evaluate(() => { const u = B.sel, R1 = B.reach, w = R1.w; let best = null; for (const i of R1.list) { if (R1.d[i] !== 1) continue; const x = i % w, y = (i / w) | 0, p = t2s(x, y); if ([-6, 0, 6].some(d => { const q = screenToTile(p[0] + d, p[1]); return Math.floor(q.x) !== x || Math.floor(q.y) !== y; })) continue; if (!foes().some(e => cheb(e.x, e.y, x, y) <= 1) && !allies().some(v => v !== u && cheb(v.x, v.y, x, y) <= 1)) { best = [x, y]; break; } } return { from: [u.x, u.y], to: best, tick: u.tick }; });
     if (!r.to) return;
     await tap(r.to[0], r.to[1]); await waitFor(() => !battleBusy() && B.sel && B.sel.x === (window._tx = B.sel.x), 3000, 'moved');
     const a = await page.evaluate(() => ({ pos: [B.sel.x, B.sel.y], tick: B.sel.tick, undo: !!B.undo }));

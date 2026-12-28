@@ -2,8 +2,8 @@
 const { open } = require('./lib');
 (async () => {
   const T = await open(), { page, shot, step, sleep } = T;
-  await page.evaluate(() => {      // 밀치기와 넓은 범위를 재려고 전장은 가장 넓은 9×9칸으로 둔다
-    window.arena = (cls, lv, mates) => { dbgParty(lv, [cls].concat(mates || [cls === 'priest' ? 'inf' : 'priest'])); go('citadel'); fight(); const q = B.rect; B.rect = arenaRect((q.x0 + q.x1 + 1) >> 1, (q.y0 + q.y1 + 1) >> 1, 9, 9); settle(20); return allies().find(a => a.ci === 0); };
+  await page.evaluate(() => {      // 밀치기와 넓은 범위를 재려고 전장은 가장 넓은 9×9칸으로 두고, 넓힌 자리에 서 있던 구경꾼은 치운다
+    window.arena = (cls, lv, mates) => { dbgParty(lv, [cls].concat(mates || [cls === 'priest' ? 'inf' : 'priest'])); go('citadel'); fight(); const q = B.rect; B.rect = arenaRect((q.x0 + q.x1 + 1) >> 1, (q.y0 + q.y1 + 1) >> 1, 9, 9); W.units.filter(e => e.kind === 'mon' && e.off).forEach(e => { freeOcc(e); e.gone = true; }); W.units = W.units.filter(e => !e.gone); settle(20); return allies().find(a => a.ci === 0); };
     // 적 넷만 남겨 넉넉한 체력으로 만들고, 시전자와 적을 빈 전장에 놓는다
     window.stage = (u, spots) => {
       const r = B.rect, m = W.map; W.casts.slice().forEach(endCast);
