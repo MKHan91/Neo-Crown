@@ -111,5 +111,9 @@ const { open } = require('./lib');
     await boss(true); const r = await page.evaluate(() => { const u = allies().find(a => a.ci === 0); B.again = 0; u.hp = 5; u.buffs.burn = 3; u.dot.burn = 9999; turnStart(u); return [u.dead, u.done, u.hp > 5, u.tick > 0, !!u.buffs.burn]; });
     if (r.join() !== 'false,false,true,true,false') throw new Error(JSON.stringify(r)); return r;
   });
+  await step('a clip the device has paused goes on by itself', async () => {
+    const r = await page.evaluate(async () => { const k = Object.keys(FILM_ART).find(k => FILM_ART[k][0]); if (!k) return 'no clips in this build'; while (UI.stack.length) closeModal(); if (STY.on) storyHide(); G.paused = 0; storyPlay({ id: 'x', title: '시험 · 영상', lines: ['~' + k, '+30'] }, null, true); titleOff(); const v = FILM.cur.v, on = () => FILM.cur.el.classList.contains('live'); for (let i = 0; i < 40 && !on(); i++) await new Promise(ok => setTimeout(ok, 100)); if (!on()) { storyHide(); return 'this browser cannot play clips'; } v.pause(); const a = v.paused; await new Promise(ok => setTimeout(ok, 400)); const b = v.paused; storyHide(); G.paused = 0; return [a, b]; });
+    if (Array.isArray(r) && r.join() !== 'true,false') throw new Error(JSON.stringify(r)); return r;
+  });
   await T.done();
 })();

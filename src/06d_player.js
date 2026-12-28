@@ -174,6 +174,7 @@ function filmSub(who, name, t) { const el = $('film-sub'); el.replaceChildren(na
 function filmTick(dt) {
   if (!STY.film || !FILM.cur) return; const e = FILM.cur, v = e.v; FILM.t += dt;
   if (e.back > 0) { if ((e.back -= dt) <= 0) filmPlay(e); return; }
+  if (e.el.classList.contains('live')) for (const x of e.V) if (x.paused && !x.ended) { const p = x.play(); if (p) p.catch(() => e.el.classList.remove('live')); }      // 화면을 껐다 켜면 기기가 영상을 멈춰 둔다: 이어서 튼다
   if (!e.once && e.el.classList.contains('live') && v.duration && v.currentTime > v.duration - .45) { e.back = .5; e.el.classList.remove('live'); }
 }
 
