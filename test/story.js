@@ -123,5 +123,8 @@ const { open } = require('./lib');
     const r = await page.evaluate(() => { while (UI.stack.length) closeModal(); storyPlay({ id: 'x', title: '시험 · 하나', lines: ['@temple', 'girl.calm|하나.'] }, null, true); titleOff(); const a = $('st-bg').querySelectorAll('.on').length; storyPlay({ id: 'y', title: '시험 · 둘', lines: ['+9'] }, null, true); const b = $('st-bg').querySelectorAll('.on').length; storyHide(); G.paused = 0; return [ART_META.b_temple ? a : 1, b]; });
     if (r.join() !== '1,0') throw new Error(JSON.stringify(r)); return r;
   });
+  await step('long noises (rain, wind) sound for their whole length', async () => {
+    const r = await page.evaluate(() => { auInit(); if (!AU.ctx) return 'no sound here'; const f = AU.ctx.createBufferSource.bind(AU.ctx); let n = null; AU.ctx.createBufferSource = () => n = f(); noise(2, .01); delete AU.ctx.createBufferSource; return [n.loop, n.buffer.duration]; }); if (r[0] === false) throw new Error(JSON.stringify(r)); return r;
+  });
   await T.done();
 })();

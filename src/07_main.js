@@ -35,7 +35,7 @@ function tone(f, dur, type, vol, slide, when, dest) {
 function noise(dur, vol, freq, when, dest, q) {
   const a = AU.ctx; if (!a || !AU.noise) return;
   const t = when || a.currentTime, s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
-  s.buffer = AU.noise; f.type = 'bandpass'; f.frequency.value = freq || 1200; f.Q.value = q || 0.8;
+  s.buffer = AU.noise; s.loop = true; f.type = 'bandpass'; f.frequency.value = freq || 1200; f.Q.value = q || 0.8;
   g.gain.setValueAtTime(vol || 0.2, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   s.connect(f); f.connect(g); g.connect(dest || AU.sfxG); s.start(t); s.stop(t + dur + 0.03);
 }
