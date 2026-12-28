@@ -129,5 +129,11 @@ const { open } = require('./lib');
   await step('the road to the citadel stays marked as shut until the king has been met', async () => {
     const r = await page.evaluate(() => { const P = getMap('marsh').portals.find(p => p.to === 'citadel'), k = G.s; G.s = freshSave('한별', 'inf'); G.s.story = {}; G.s.flags = { s0: 1, s1: 1, s2: 1, s3: 1 }; const a = gateShut(P); G.s.story.crown = 1; const b = gateShut(P); G.s = k; return [a, b]; }); if (r.join() !== 'true,false') throw new Error(JSON.stringify(r)); return r;
   });
+  await step('no word is cut in two at the end of a line', async () => {
+    await page.setViewportSize({ width: 360, height: 740 }); const r = await page.evaluate(async () => {
+      while (UI.stack.length) closeModal(); if (STY.on) storyHide(); dbgParty(90, ['inf', 'priest', 'pike', 'arc']); const bad = [], q = document.createRange(), scan = k => { const w = document.createTreeWalker($('modal-root'), NodeFilter.SHOW_TEXT); let n; while (n = w.nextNode()) { const t = n.data; let py = null; for (let i = 0; i < t.length; i++) { q.setStart(n, i); q.setEnd(n, i + 1); const b = q.getClientRects()[0]; if (!b || !t[i].trim()) continue; const y = b.top + b.height / 2; if (py != null && y > py + 6 && /[가-힣]/.test(t[i]) && /[가-힣A-Za-z0-9]/.test(t[i - 1])) bad.push(k + ' ' + t.slice(Math.max(0, i - 6), i) + '/' + t.slice(i, i + 4)); py = y; } } };
+      for (const k of ['cmd', 'tree', 'bag', 'pet', 'quest', 'sys']) { openMenu(k); await new Promise(requestAnimationFrame); scan(k); while (UI.stack.length) closeModal(); } return bad;
+    }); await page.setViewportSize({ width: 390, height: 760 }); if (r.length) throw new Error(r.slice(0, 8).join(' · '));
+  });
   await T.done();
 })();
