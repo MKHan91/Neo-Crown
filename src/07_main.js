@@ -48,6 +48,7 @@ const SFX = {
   hitH() { noise(0.06, 0.34, 1500, 0, null, 1); noise(0.17, 0.3, 380, 0, null, 0.6); tone(92 + Math.random() * 14, 0.19, 'triangle', 0.36, 0.4); tone(48, 0.22, 'sine', 0.3, 0.6); },      // 묵직한 한 방
   crit() { noise(0.05, 0.34, 2600, 0, null, 1.4); noise(0.15, 0.3, 500); tone(110, 0.17, 'triangle', 0.34, 0.4); tone(1568, 0.12, 'square', 0.06, 1.5); tone(2093, 0.18, 'sine', 0.08, 1); },      // 치명타: 날카로운 쇳소리가 얹힌다
   hurt() { tone(110, 0.12, 'sawtooth', 0.15, 0.6); noise(0.06, 0.14, 500); },
+  anvil() { tone(2350, 0.24, 'triangle', 0.035, 0.99); tone(3530, 0.18, 'sine', 0.022, 0.99); tone(1180, 0.07, 'triangle', 0.04, 0.8); noise(0.025, 0.07, 4200, 0, null, 1.2); },      // 마을 대장간: 멀리서 들리는 망치 소리라 작게
   kill() { seq([520, 260], 0.06, 0.1, 'square', 0.09); noise(0.12, 0.16, 900, 0, null, 0.5); },
   killB() { noise(0.4, 0.34, 260, 0, null, 0.5); tone(70, 0.45, 'triangle', 0.32, 0.4); seq([392, 294, 196, 147], 0.09, 0.16, 'sawtooth', 0.09); },
   ult() { const t = AU.ctx.currentTime; tone(147, 0.6, 'sawtooth', 0.07, 4, t); tone(294, 0.6, 'triangle', 0.1, 2.5, t); noise(0.6, 0.1, 3200, t, null, 0.4); [587, 740, 880].forEach((f, i) => tone(f, 0.3, 'triangle', 0.1, 1, t + 0.42 + i * 0.03)); },
@@ -209,7 +210,7 @@ function migrate(s) {
   if (!s.q || typeof s.q.i !== 'number') s.q = { i: 0, n: 0 };
   s.cmd[0].who = 'hero'; s.cmd.forEach((c, i) => { if (!i) delete c.sex; else if (c.sex !== 'f' && c.sex !== 'm') c.sex = c.who === 'girl' ? 'f' : 'm'; });      // 고르기 전부터 함께한 동료는 보던 모습 그대로
   delete s.cmd[0].bench; { let n = 0; for (const c of s.cmd) if (!c.bench && ++n > CREW) c.bench = 1; } if (s.cmd[s.active].bench) s.active = 0;
-  for (const k of ['opt', 'tips', 'flags', 'seen', 'inv', 'eggs', 'story']) if (!s[k] || typeof s[k] !== 'object') s[k] = d[k];
+  for (const k of ['opt', 'tips', 'asks', 'flags', 'seen', 'inv', 'eggs', 'story']) if (!s[k] || typeof s[k] !== 'object') s[k] = d[k];
   for (const k in d.opt) if (s.opt[k] === undefined) s.opt[k] = d.opt[k];
   if ((s.v | 0) < 4 && s.q.i >= 4) s.q.i = s.q.i >= 15 ? 16 : s.q.i + 1;      // 퀘스트 둘(초원의 폭군, 밤을 먹는 자)이 사이에 끼었다
   if ((s.v | 0) < 4 && (s.seen.forest || s.flags.s1)) { s.flags.s0 = 1; s.story.pre_s0 = s.story.post_s0 = 1; }      // 이미 숲에 다니던 사람은 초원 보스에게 막히지 않게
@@ -334,11 +335,12 @@ function pickUnitAt(tx, ty) {      // 필드: 눌린 자리에서 가장 가까�
 }
 function onTap(cx, cy) {
   if (!G.started || G.paused || !W.map) return;
-  const p = screenToTile(cx, cy), u = B.on ? pickBattle(p.x, p.y) : pickUnitAt(p.x, p.y);
+  const p = screenToTile(cx, cy); if (W.map.fine && !B.on) { townTap(p.x, p.y); return; } const u = B.on ? pickBattle(p.x, p.y) : pickUnitAt(p.x, p.y);
   if (u) cmdTapUnit(u); else cmdTapTile(Math.floor(p.x), Math.floor(p.y));
 }
 function fieldSpace() {      // Space: 옆 사람과 대화하거나, 가까운 몬스터에게 다가가 전투
   const u = W.ctrl; if (!u || u.dead || B.on) return;
+  if (W.map.fine) { let n = null, bd = 3.4; for (const v of W.units) if (v.kind === 'npc') { const d = Math.hypot(v.fx - u.fx, (v.fy - u.fy) * 1.4); if (d < bd) { bd = d; n = v; } } if (n) W.intent = { type: 'npc', npc: n }; return; }
   const n = W.units.find(v => v.kind === 'npc' && cheb(v.x, v.y, u.x, u.y) <= 1); if (n) { uiNpc(n.nid); return; }
   let best = null, bd = 8; for (const m of W.units) if (m.kind === 'mon' && !m.dead) { const d = cheb(m.x, m.y, u.x, u.y); if (d < bd) { bd = d; best = m; } }
   if (best) cmdTapUnit(best);
@@ -359,9 +361,11 @@ function inputUpdate(dt) {
     IN.hold = true; IN.holdT -= dt;
     if (IN.holdT <= 0) {
       IN.holdT = 0.12; const p = screenToTile(IN.lx, IN.ly), tx = Math.floor(p.x), ty = Math.floor(p.y);
-      if (inMap(tx, ty) && (tx !== u.x || ty !== u.y)) { W.intent = { type: 'move', x: tx, y: ty }; if (W.auto) { W.auto = false; hudDirty(); } }
+      if (W.map.fine) W.intent = { type: 'move', X: p.x * 16, Y: p.y * 16 };
+      else if (inMap(tx, ty) && (tx !== u.x || ty !== u.y)) { W.intent = { type: 'move', x: tx, y: ty }; if (W.auto) { W.auto = false; hudDirty(); } }
     }
   }
+  if (W.map.fine) { dx = (K.ArrowRight || K.d ? 1 : 0) - (K.ArrowLeft || K.a ? 1 : 0); dy = (K.ArrowDown || K.s ? 1 : 0) - (K.ArrowUp || K.w ? 1 : 0); if (dx || dy) townKeys(u, dx, dy, dt); else { IN.npcLock = false; u.keyGo = 0; } return; }
   if (!dx && !dy) { IN.npcLock = false; return; }
   if (u.mv) return;
   const nx = u.x + dx, ny = u.y + dy, o = unitAt(nx, ny);

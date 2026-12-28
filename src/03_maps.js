@@ -53,7 +53,8 @@ function flood(m, sx, sy) {
   }
   return seen;
 }
-function setPortal(m, p) { m.portals.push(p); addObj(m, p.x, p.y, p.red ? 'portalR' : 'portal', 0, { anim: 3 }); m.lights.push({ x: p.x, y: p.y, r: 3 }); }
+const gatesOf = o => o.portals.filter(p => p.to === 'town' || !(ZONES[p.to] || {}).safe || townPic(p.to));      // 그림이 없는 마을로 가는 문은 내지 않는다
+function setPortal(m, p) { p.label = p.label || ZONES[p.to].name; m.portals.push(p); addObj(m, p.x, p.y, p.red ? 'portalR' : 'portal', 0, { anim: 3 }); m.lights.push({ x: p.x, y: p.y, r: 3 }); }
 
 /* ---------- 마을 ---------- */
 const TOWN = [
@@ -117,6 +118,7 @@ function buildTown(m) {
 
 /* ---------- 야외 사냥터 ---------- */
 function buildField(m, rng, o) {
+  o.portals = gatesOf(o);
   const w = m.w, h = m.h, n1 = noiseGrid(rng, w, h, 7), n2 = noiseGrid(rng, w, h, 4), road = new Uint8Array(w * h);
   for (let i = 0; i < w * h; i++) m.tiles[i] = n1[i] > 0.56 ? T_GRASS2 : T_GRASS;
   for (let k = 0; k < (o.lakes || 0); k++) {
@@ -128,6 +130,7 @@ function buildField(m, rng, o) {
     }
   }
   for (let i = 0; i < o.road.length - 1; i++) carveRoad(m, road, o.road[i], o.road[i + 1], rng, 1);
+  for (const b of o.side || []) for (let i = 0; i < b.length - 1; i++) carveRoad(m, road, b[i], b[i + 1], rng, 1);      // 마을로 갈라지는 샛길
   for (const p of o.portals) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
     const x = p.x + dx, y = p.y + dy; if (x < 2 || y < 2 || x >= w - 2 || y >= h - 2) continue; road[y * w + x] = 1;
   }
@@ -150,6 +153,7 @@ function buildField(m, rng, o) {
 }
 /* ---------- 동굴 ---------- */
 function buildCave(m, rng, o) {
+  o.portals = gatesOf(o);
   const w = m.w, h = m.h; let wall = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) wall[y * w + x] = (x < 2 || y < 2 || x >= w - 2 || y >= h - 2) ? 1 : (rng() < (o.fill || 0.43) ? 1 : 0);
   for (let it = 0; it < 4; it++) {
@@ -163,6 +167,7 @@ function buildCave(m, rng, o) {
   }
   const road = new Uint8Array(w * h);
   for (let i = 0; i < o.road.length - 1; i++) carveRoad(m, road, o.road[i], o.road[i + 1], rng, 2);
+  for (const b of o.side || []) for (let i = 0; i < b.length - 1; i++) carveRoad(m, road, b[i], b[i + 1], rng, 1);
   for (const p of o.portals) for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const x = p.x + dx, y = p.y + dy; if (x < 2 || y < 2 || x >= w - 2 || y >= h - 2) continue; road[y * w + x] = 1; }
   for (let i = 0; i < w * h; i++) { if (road[i]) wall[i] = 0; m.solid[i] = wall[i]; m.tiles[i] = wall[i] ? T_WALL : (road[i] && rng() < 0.8 ? T_PATH : T_CAVE); }
   const seen = flood(m, o.entry[0], o.entry[1]);
@@ -253,25 +258,24 @@ const MAP_BUILD = {
   forest: (m, r) => buildField(m, r, {
     lakes: 2, lakeR: [1.8, 2], density: 0.13, border: [['treeD', 3], ['pine', 3]], kinds: [['treeD', 6], ['pine', 5], ['bushD', 2], ['rockD', 1], ['stump', 1]],
     deco: [['mush', 1]], decoP: 0.02,
-    road: [[3, 20], [12, 23], [22, 18], [30, 24], [38, 14], [44, 7]],
-    portals: [{ x: 2, y: 20, to: 'meadow', tx: 41, ty: 18, label: '이슬 초원' }, { x: 44, y: 6, to: 'mine', need: 's1', label: '잿빛 폐광' }]
+    road: [[3, 20], [12, 23], [22, 18], [30, 24], [38, 14], [44, 7]], side: [[[22, 18], [19, 12], [20, 7]]],
+    portals: [{ x: 20, y: 6, to: 'chorong' }, { x: 2, y: 20, to: 'meadow', tx: 41, ty: 18, label: '이슬 초원' }, { x: 44, y: 6, to: 'mine', need: 's1', label: '잿빛 폐광' }]
   }),
   mine: (m, r) => buildCave(m, r, {
-    road: [[4, 34], [12, 30], [18, 24], [26, 20], [32, 12], [42, 5]], entry: [5, 33],
-    portals: [{ x: 3, y: 34, to: 'forest', tx: 42, ty: 7, label: '속삭임 숲' }, { x: 42, y: 4, to: 'marsh', need: 's2', label: '안개 습지' }]
+    road: [[4, 34], [12, 30], [18, 24], [26, 20], [32, 12], [42, 5]], entry: [5, 33], side: [[[18, 24], [12, 19], [9, 14]]],
+    portals: [{ x: 9, y: 13, to: 'morugol' }, { x: 3, y: 34, to: 'forest', tx: 42, ty: 7, label: '속삭임 숲' }, { x: 42, y: 4, to: 'marsh', need: 's2', label: '안개 습지' }]
   }),
   marsh: (m, r) => buildField(m, r, {
     lakes: 16, lakeR: [1.4, 2], density: 0.045, border: [['dead', 3], ['bushD', 2], ['treeD', 1]], kinds: [['dead', 4], ['rockD', 2], ['bushD', 2]],
     deco: [['reed', 3], ['bones', 1]], decoP: 0.05,
-    road: [[3, 20], [12, 17], [22, 22], [32, 17], [45, 20]],
-    portals: [{ x: 2, y: 20, to: 'mine', tx: 40, ty: 5, label: '잿빛 폐광' }, { x: 45, y: 20, to: 'citadel', need: 's3', label: '검은 성채' }]
+    road: [[3, 20], [12, 17], [22, 22], [32, 17], [45, 20]], side: [[[22, 22], [20, 28], [23, 34]], [[34, 17], [36, 11], [34, 7]]],
+    portals: [{ x: 23, y: 35, to: 'naru' }, { x: 34, y: 6, to: 'haemaru' }, { x: 2, y: 20, to: 'mine', tx: 40, ty: 5, label: '잿빛 폐광' }, { x: 45, y: 20, to: 'citadel', need: 's3', label: '검은 성채' }]
   }),
   citadel: (m, r) => buildCitadel(m, r), abyss: (m, r) => buildCitadel(m, r),
   scn0: buildArena, scn5: buildArena, scn1: buildArena, scn2: buildArena, scn3: buildArena, scn4: buildArena,
 };
 
 function bakeGround(m) {
-  m.groundS = null; bakeGroundSoft(m);
   // 미니맵
   const mc = mkCanvas(m.w, m.h), mg = mc.getContext('2d'), th = m.theme;
   for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
@@ -284,16 +288,16 @@ function bakeGround(m) {
 const _maps = {};
 function getMap(id) {
   if (_maps[id]) return _maps[id];
-  const def = ZONES[id], w = def.w, h = def.h, rng = mulberry32(def.seed);
-  const m = { id, def, name: def.name, w, h, theme: THEMES[def.theme], tiles: new Uint8Array(w * h), solid: new Uint8Array(w * h), objs: [], portals: [], npcs: [], lights: [], safe: !!def.safe, dark: !!def.dark, entry: null };
+  const def = ZONES[id], P = townPic(id), w = P ? P.w : def.w, h = P ? P.h : def.h, rng = mulberry32(def.seed);
+  const m = { id, def, name: def.name, w, h, theme: THEMES[def.theme], tiles: new Uint8Array(w * h), solid: new Uint8Array(w * h), objs: [], portals: [], npcs: [], lights: [], safe: !!def.safe, dark: !!def.dark, entry: null, P };
   for (let y = 0; y < h; y++) m.objs.push([]);
+  for (const k in _maps) delete _maps[k];      // 메모리 절약: 지금 맵만 남긴다
+  if (P) { buildPicTown(m); m.mini = mkCanvas(1, 1); picBack(m); return _maps[id] = m; }      // 그림 한 장으로 된 마을
   MAP_BUILD[id](m, rng);
   if (!m.entry) { const e = ZONE_ENTRY[id]; m.entry = { x: e[0], y: e[1] }; }
   m.solid[m.entry.y * w + m.entry.x] = 0;
   m.reach = flood(m, m.entry.x, m.entry.y);
-  bakeGround(m);
-  // 메모리 절약: 지금 맵과 마을만 남긴다
-  for (const k in _maps) if (k !== 'town') delete _maps[k];
+  bakeGround(m); picBack(m);
   _maps[id] = m;
   return m;
 }

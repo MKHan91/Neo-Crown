@@ -230,7 +230,8 @@ function softMonCode(id) {
   };
   Object.defineProperty(sp, 'fr', { get: () => [sp.get('idle', 0)] }); return sp;
 }
-function softNpc(id, k) { return SNPC[id] ? picNpc(id, rigSprite(SNPC[id], k)) : undefined; }
+function softNpc(id, k) { return SNPC[id] || ART_META['n_' + id] ? picNpc(id, rigSprite(SNPC[id] || SNPC_X, k)) : undefined; }
+const SNPC_X = { hair: '#6a5a4a', cloth: '#8a7a9a', trim: '#e9d8c0', robe: 1 };      // 그림만 있는 주민이 그림을 기다리는 동안
 const _cmdSprS = {};
 function softCmd(cls, tier, who, sex) {
   const k = artName(cls, tier, who, sex) + '|' + (who || '') + (sex || '');

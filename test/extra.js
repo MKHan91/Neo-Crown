@@ -112,7 +112,7 @@ const path = require('path');
   await step('baked pictures sit in ordinary memory, under a limit', async () => {      // 그래픽 메모리에 두면 장치가 초기화될 때 지워져 캐릭터가 사라진다
     const r = await page.evaluate(() => {
       dbgParty(60, ['inf', 'priest', 'mage', 'cav']); go('marsh', 8, 20); fight(); settle(20); render(); hudRebuild();
-      const safe = c => c.getContext('2d').getContextAttributes().willReadFrequently === true, L = [W.map.groundS, ...W.units.map(u => unitFrame(u).c), ...document.querySelectorAll('.pm canvas, .sk canvas')], o = { n: L.length > 15, safe: L.every(safe), main: safe(R.cv) }, max = FRM.max;
+      const safe = c => c.getContext('2d').getContextAttributes().willReadFrequently === true, L = [W.map.groundS || (bakeGroundSoft(W.map), W.map.groundS), ...W.units.map(u => unitFrame(u).c), ...document.querySelectorAll('.pm canvas, .sk canvas')], o = { n: L.length > 15, safe: L.every(safe), main: safe(R.cv) }, max = FRM.max;
       const u = W.ctrl, a = unitFrame(u); FRM.max = 6e6; for (const st in ART_N) for (let i = 0; i < ART_N[st]; i++) u.spr.get(st, i); o.kept = FRM.n <= 6e6 && FRM.m.size > 3; o.again = u.spr.get('idle', 0).c.width > 50; FRM.max = max; bFlee(); return o;
     });
     if (JSON.stringify(r) !== '{"n":true,"safe":true,"main":false,"kept":true,"again":true}') throw new Error(JSON.stringify(r)); return r;

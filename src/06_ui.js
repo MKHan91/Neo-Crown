@@ -119,7 +119,7 @@ function hudRebuild() {
     if (!af.childNodes.length) af.append(h('span', { class: 'muted' }, '상성 보통'));
     af.append(h('span', { class: 'muted' }, '사거리 ' + t.range + ' · 이동 ' + Math.floor((t.maxTick - t.ac) / t.mvc) + '칸'));
   } else te.hidden = true;
-  const mc = $('mini'); if (W.map && (mc.width !== W.map.w || mc.height !== W.map.h)) { mc.width = W.map.w; mc.height = W.map.h; }
+  const mc = $('mini'); if (W.map) { const k = W.map.mk || 1; if (mc.width !== W.map.w * k || mc.height !== W.map.h * k) { mc.width = W.map.w * k; mc.height = W.map.h * k; } }
   HUD.miniT = 0;
 }
 function setW(el, key, v) { v = Math.round(v * 100); if (HUD.last[key] !== v) { HUD.last[key] = v; el.style.width = v + '%'; } }
@@ -151,7 +151,7 @@ function hudUpdate(dt) {
 }
 function drawMini() {
   const m = W.map, mc = $('mini'); if (!m || !m.mini) return;
-  const g = mc.getContext('2d'); g.drawImage(m.mini, 0, 0);
+  const g = mc.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(m.mini, 0, 0); if (m.mk) g.scale(m.mk, m.mk);
   for (const p of m.portals) { g.fillStyle = (p.red || (p.need && !G.s.flags[p.need])) ? '#ff7a6b' : '#59d0ff'; g.fillRect(p.x - 1, p.y - 1, 2, 2); }
   for (const u of W.units) {
     if (u.dead) continue;
@@ -403,6 +403,7 @@ function tabQuest() {
   const s = G.s, q = curQuest(), frag = h('div', null);
   frag.append(h('h3', null, '지금 목표'));
   frag.append(q ? questNote(q) : h('div', { class: 'note' }, '모든 퀘스트를 마쳤습니다. 새벽이 돌아온 대륙을 마음껏 누비세요.'));
+  { const L = Object.keys(s.asks).filter(t => s.asks[t].on && askOf(t)[1]); if (L.length) frag.append(h('h3', null, '마을 부탁'), ...L.map(askNote)); }
   frag.append(h('h3', null, '시나리오'));
   SCN_ORDER.forEach(id => { const sc = SCN[id]; frag.append(rowEl(null, '제' + sc.ch + '장 · ' + sc.name, '권장 Lv.' + sc.rec + ' · 보스 ' + MON[sc.boss].name, h('span', { class: 'ds ' + (s.flags[id] ? 'good' : '') }, s.flags[id] ? '클리어' : '미클리어'), true)); });
   frag.append(h('h3', null, '지역'));
@@ -446,7 +447,23 @@ function tabSys(M) {
 function uiNpc(id) {
   if (UI.stack.length) return;
   W.units.forEach(syncCmd); W.intent = null; sfx('ui');
-  ({ chief: npcChief, shop: npcShop, smith: npcSmith, trainer: npcTrainer, pet: npcPet, inn: npcInn, board: npcBoard, way: npcWay }[id])();
+  ({ chief: npcChief, ask: npcAsk, talk: npcTalk, shop: npcShop, gem: npcGem, smith: npcSmith, trainer: npcTrainer, pet: npcPet, inn: npcInn, board: npcBoard, way: npcWay }[NPCS[id].do || id])(id);
+}
+/* 마을 부탁 */
+function askOf(t) { const L = TOWN_ASK[t], A = G.s.asks, a = A[t] || { i: 0, n: 0, on: 0 }; return L ? [a, L[a.i]] : [a]; }
+function askNote(t) { const [a, q] = askOf(t); return h('div', { class: 'note' }, h('b', null, ZONES[t].name + ' · ' + q.t), h('div', null, MON[q.mon].name + ' ' + q.n + '마리' + (a.on ? ' (' + a.n + '/' + q.n + ')' : '')), h('div', { class: 'small gold' }, '보상: ' + rewardText(q.rw))); }
+function askKill(mon) { for (const t in G.s.asks) { const [a, q] = askOf(t); if (!a.on || !q || q.mon !== mon || a.n >= q.n) continue; a.n++; G.dirty = true; if (a.n === q.n) uiLog(ZONES[t].name + '의 부탁 · ' + q.t + ' 완료! 마을에 돌아가 알려 주세요.', 'gold'); } }
+function npcAsk(id) {
+  const t = W.map.id, [a, q] = askOf(t), who = NPCS[id].name, s = G.s; if (!q) { uiNotice(who, [NPCS[id].bye], '또 올게요'); return; }
+  if (a.on && a.n >= q.n) {
+    giveReward(q.rw, '부탁 해결 · ' + q.t); s.asks[t] = { i: a.i + 1, n: 0, on: 0 }; G.dirty = true; hudDirty(); saveGame(); uiNotice(who, ['정말 해냈군요! 온 마을이 고마워하고 있어요. 약속한 것을 받아 주세요.'], '고맙습니다'); return;
+  }
+  if (a.on) { uiNotice(who, [q.say, askNote(t)], '알겠습니다'); return; }
+  openModal({ title: who, cls: 'small', body: () => h('div', null, h('p', null, q.say), askNote(t), h('div', { class: 'm-foot' }, h('button', { class: 'btn', onclick: () => closeModal() }, '다음에'), h('button', { class: 'btn gold', id: 'btn-ask', onclick: () => { closeModal(); s.asks[t] = { i: a.i, n: 0, on: 1 }; G.dirty = true; saveGame(); uiLog('부탁을 맡았습니다 · ' + q.t, 'tip'); } }, '맡는다'))) });
+}
+function npcTalk(id) { const n = NPCS[id], k = 'say_' + id, i = G.s.tips[k] | 0; G.s.tips[k] = (i + 1) % n.say.length || 0; uiNotice(n.name, [n.say[i % n.say.length]], '그렇군요'); }
+function npcMark(n) {      // 머리 위의 표시: 할 말이 있으면 !, 부탁을 마쳤으면 ?
+  const q = curQuest(); if (q && q.type === 'talk' && q.npc === n.nid) return '!'; if (NPCS[n.nid].do !== 'ask') return ''; const [a, k] = askOf(W.map.id); return !k ? '' : (!a.on ? '!' : (a.n >= k.n ? '?' : ''));
 }
 function npcChief() {
   const q0 = curQuest(), first = q0 && q0.type === 'talk'; if (first) questEvent('talk', 'chief');
@@ -490,9 +507,15 @@ function shopSell(M) {
   bagSorted().forEach(it => { const g = gearInfo(it.id); frag.append(rowEl(gearIcon(g), gearLabel(it), h('span', null, gearDesc(it), h('br'), gearWho(g) + ' · Lv.' + g.lv), h('button', { class: 'btn sm', onclick: () => sell([it]) }, fmt(sellPrice(it)) + 'G 판매'))); });
   return frag;
 }
-function npcShop() {
-  openModal({ title: NPCS.shop.name, tabs: [{ id: 'buy', label: '물약·도구' }, { id: 'acc', label: '특별한 장신구' }, { id: 'sell', label: '장비 판매' }], tab: 'buy', body: M => {
-    if (M.o.tab === 'buy') return shopBuy(M, ITEM_ORDER); if (M.o.tab === 'sell') return shopSell(M);
+function npcGem(id) {
+  openModal({ title: NPCS[id].name, tabs: [{ id: 'acc', label: '장신구' }, { id: 'sell', label: '장비 판매' }], tab: 'acc', body: M => {
+    if (M.o.tab === 'sell') return shopSell(M); const chips = cmdChips(M), c = G.s.cmd[UI.sel]; let top = 0; while (top < NT - 1 && c.lv >= TIER_LV[top + 1]) top++;
+    return h('div', null, goldLine(), chips, h('p', { class: 'small muted' }, '왼팔과 오른팔에 하나씩 낍니다. 힘이 다른 돌을 짝지어 보세요.'), ['c_crit', 'c_tick'].concat(['str', 'dex', 'int', 'vit'].flatMap(k => [top, top + 1].filter(t => t < NT).map(t => 'c_' + k + '_' + t))).map(g => gearRow(g, c, armFor(c), M)));
+  } });
+}
+function npcShop(id) {
+  const own = NPCS[id].stock; openModal({ title: NPCS[id].name, tabs: [{ id: 'buy', label: '물약·도구' }, own ? null : { id: 'acc', label: '특별한 장신구' }, { id: 'sell', label: '장비 판매' }].filter(Boolean), tab: 'buy', body: M => {
+    if (M.o.tab === 'buy') return shopBuy(M, own || ITEM_ORDER); if (M.o.tab === 'sell') return shopSell(M);
     const chips = cmdChips(M), c = G.s.cmd[UI.sel];
     return h('div', null, goldLine(), chips, h('p', { class: 'small muted' }, '직업을 가리지 않는 팔 장신구입니다. 왼팔과 오른팔에 하나씩 낍니다.'), ['c_crit', 'c_tick'].map(id => gearRow(id, c, armFor(c), M)));
   } });
@@ -512,9 +535,9 @@ function smithPlus(M) {
   });
   return frag;
 }
-function npcSmith() {
+function npcSmith(id) {
   openModal({
-    title: NPCS.smith.name, tabs: [{ id: 'buy', label: '장비 구매' }, { id: 'plus', label: '강화' }, { id: 'sell', label: '판매' }], tab: 'buy', body: M => {
+    title: NPCS[id].name, tabs: [{ id: 'buy', label: '장비 구매' }, { id: 'plus', label: '강화' }, { id: 'sell', label: '판매' }], tab: 'buy', body: M => {
       if (M.o.tab === 'plus') return smithPlus(M); if (M.o.tab === 'sell') return shopSell(M);
       const chips = cmdChips(M), c = G.s.cmd[UI.sel], frag = h('div', null, goldLine(), chips, h('p', { class: 'small muted' }, josa(CLASSES[c.cls].name, '이', '가') + ' 쓰는 장비만 보여 드립니다. 마법·희귀·전설 장비는 몬스터에게서만 나옵니다.'));
       let top = 0; while (top < NT - 1 && c.lv >= TIER_LV[top + 1]) top++;      // 지금 레벨에 맞는 등급과 그 다음 등급
@@ -700,8 +723,8 @@ function trReset(M) {
   });
   return frag;
 }
-function npcTrainer() {
-  openModal({ title: NPCS.trainer.name, tabs: [{ id: 'cls', label: '전직' }, { id: 'rec', label: '영입' }, { id: 'reset', label: '포인트 재분배' }], tab: 'cls', body: M => ({ cls: trClass, rec: trRecruit, reset: trReset }[M.o.tab])(M) });
+function npcTrainer(id) {
+  openModal({ title: NPCS[id].name, tabs: [{ id: 'cls', label: '전직' }, { id: 'rec', label: '영입' }, { id: 'reset', label: '포인트 재분배' }], tab: 'cls', body: M => ({ cls: trClass, rec: trRecruit, reset: trReset }[M.o.tab])(M) });
 }
 function npcPet() {
   openModal({
@@ -717,9 +740,9 @@ function npcPet() {
     }
   });
 }
-function npcInn() {
+function npcInn(id) {
   const s = G.s, base = s.cmd.reduce((a, c) => a + c.lv, 0) * 4, cost = s.gold < 100 ? 0 : Math.min(base, s.gold);
-  uiConfirm(NPCS.inn.name, '따뜻한 국과 잠자리가 있어요. 모든 지휘관의 HP와 MP를 채우고, 쓰러진 지휘관도 일으켜 드립니다. ' + (cost ? '(' + fmt(cost) + 'G)' : '(형편이 어려워 보이니 이번엔 그냥 쉬어요.)'), '쉬어 간다', () => {
+  uiConfirm(NPCS[id].name, NPCS[id].bed + ' 모든 지휘관의 HP와 MP를 채우고, 쓰러진 지휘관도 일으켜 드립니다. ' + (cost ? '(' + fmt(cost) + 'G)' : '(형편이 어려워 보이니 이번엔 그냥 쉬어요.)'), '쉬어 간다', () => {
     s.gold -= cost; s.cmd.forEach(c => { const st = calcStats(c); c.hp = st.maxHp; c.mp = st.maxMp; });
     for (const u of W.units) if (u.kind === 'cmd' && !u.dead) { u.hp = u.maxHp; u.mp = u.maxMp; }
     fadeTo(() => { uiLog('푹 쉬었습니다. 모두 회복!', 'good'); sfx('heal'); hudDirty(); });
@@ -769,18 +792,19 @@ function uiEnding() {
   uiNotice('새벽', ['백 년 동안 멈춰 있던 시간이 다시 흐르기 시작했습니다. 하지만 검은 성채 북동쪽에서, 심연으로 가는 문이 열렸습니다.',
     h('div', { class: 'note small' }, '플레이 ' + fmtTime(G.s.play) + ' · 처치 ' + fmt(G.s.kills) + ' · 「여명의 문장」을 얻었습니다. 모험은 계속할 수 있습니다.')], '계속 모험하기');
 }
-function npcWay() {
+function npcWay(id) {
   openModal({
-    title: NPCS.way.name, cls: 'small', body: () => {
-      const s = G.s, frag = h('div', null, h('p', { class: 'small muted' }, '한 번 가 본 사냥터의 입구로 보내 줍니다.')); let any = false;
+    title: NPCS[id].name, cls: 'small', body: () => {
+      const s = G.s, frag = h('div', null, h('p', { class: 'small muted' }, NPCS[id].bed || '한 번 가 본 마을과 사냥터로 보내 줍니다.')); let any = false;
+      const T = Object.keys(TOWNS).filter(t => townPic(t) && s.seen[t] && t !== W.map.id); if (T.length) frag.append(h('h3', null, '마을')); T.forEach(t => frag.append(rowEl(null, ZONES[t].name, TOWNS[t].sub, h('button', { class: 'btn sm gold', onclick: () => { closeModal(); travel(t); } }, '이동'), true))); if (T.length) frag.append(h('h3', null, '사냥터'));
       FIELD_ORDER.forEach(id => { if (!s.seen[id]) return; any = true; const z = ZONES[id]; frag.append(rowEl(null, z.name, '권장 Lv.' + z.lv, h('button', { class: 'btn sm gold', onclick: () => { closeModal(); travel(id); } }, '이동'), true)); });
-      if (!any) frag.append(h('p', null, '아직 가 본 사냥터가 없습니다. 마을 동쪽 문으로 나가 보세요.'));
+      if (!any) frag.append(h('p', null, '아직 가 본 사냥터가 없습니다. 마을 아래쪽 길로 나가 보세요.'));
       return frag;
     }
   });
 }
 function zoneTips(to) {
-  const s = G.s; if (to === 'town' || ZONES[to].scn) return;
+  const s = G.s; if (ZONES[to].scn) return; if (ZONES[to].safe) { if (TOWNS[to] && !s.tips[to] && to !== 'town') { s.tips[to] = 1; uiBanner(ZONES[to].name, TOWNS[to].sub); sfx('quest'); } return; }
   if (!s.tips.battle) {
     if (!s.story.first) return;      // 첫 필드 장면이 끝나면 다시 불린다
     s.tips.battle = 1;

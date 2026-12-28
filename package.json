@@ -5,7 +5,7 @@
   "description": "NeoCrown — 턴마다 틱을 나눠 쓰는 2D 전술 SRPG (HTML 파일 한 장)",
   "scripts": {
     "build": "sh build.sh",
-    "test": "node test/smoke.js && node test/skills.js && node test/web.js && node test/pic.js && node test/gear.js && node test/deep.js && node test/slots.js && node test/extra.js && node test/story.js && node test/autoend.js && node test/art.js && node test/iso.js"
+    "test": "node test/smoke.js && node test/skills.js && node test/web.js && node test/pic.js && node test/gear.js && node test/deep.js && node test/slots.js && node test/extra.js && node test/story.js && node test/autoend.js && node test/art.js && node test/towns.js && node test/iso.js"
   },
   "devDependencies": {
     "@fontsource/gowun-batang": "6.0.0",

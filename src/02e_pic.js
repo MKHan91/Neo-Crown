@@ -30,18 +30,27 @@ function picObj(k) {      // 그림이 왔으면 구운 것, 아니면 null
   return /^(brazier|portalR?)$/.test(k) ? [0, 1, 2].map(one) : one(0);
 }
 function picStill(key) { const a = picOf(key); if (!a) return null; const [x, y, w, h, ax, ay, px] = a.f.idle; return sprS(-ax / px - .5, -ay / px - .5, (w - ax) / px + .5, (h - ay) / px + .5, g => { g.imageSmoothingQuality = 'high'; g.drawImage(a.im, x, y, w, h, -ax / px, -ay / px, w / px, h / px); }); }
-/* 바닥: 8×8칸을 덮는 그림을 되풀이해 깐다. 배율이 다른 두 곳(지도, 전투 땅)에서 함께 쓴다 */
-const PIC_FLOOR = { grass: 1, path: 1, water: 1, stone: 1, cave: 1, floor: 1, carpet: 1 };
-function picFloor(g, theme, kind) { return PIC_FLOOR[kind] ? picTile(g, 'f_' + theme + '-' + kind) : null; }
-function picTile(g, key, ox, oy) { const a = picOf(key); if (!a) return null; const p = g.createPattern(a.im, 'repeat'), k = a.u / a.im.width; p.setTransform(new DOMMatrix([k, 0, 0, k, ox || 0, oy || 0])); return p; }
-function picFloors(theme) { return Object.keys(ART_META).filter(k => k.startsWith('f_' + theme + '-') || k === 'c_' + theme); }
+/* 바닥: 지역마다 한 장으로 된 그림 art/g_<지역>.webp(만드는 도구는 tools/ground.py). 들판은 그대로 펴고, 전투는 칸마다 잘라 비스듬히 눕힌다 */
+function picTile(g, key) { const a = picOf(key); if (!a) return null; const p = g.createPattern(a.im, 'repeat'), k = a.u / a.im.width; p.setTransform(new DOMMatrix([k, 0, 0, k, 0, 0])); return p; }
+function tinyPic(m, b64) { if (!m.tiny) { m.tiny = new Image(); m.tiny.onload = () => { if (!(m.gp || picOf(m.pic))) picMini(m, m.tiny); }; m.tiny.src = 'data:image/webp;base64,' + b64; } return m.tiny.complete && m.tiny.naturalWidth ? m.tiny : null; }      // 그림이 오기 전에 늘려 깔아 둘 작은 그림
+function groundOf(m) {      // { c: 그림, k: 한 단위의 px, pic }. 그림이 없는 지도는 코드로 칠한다
+  const key = 'g_' + m.id, a = picOf(key); if (a) return m.gp || (m.gp = { c: a.im, k: a.im.naturalWidth / (m.w * 16), pic: 1 });
+  if (ART_META[key]) { const t = tinyPic(m, ART_META[key].tiny); return t && { c: t, k: t.naturalWidth / (m.w * 16), pic: 1 }; }
+  if (!m.groundS) bakeGroundSoft(m); return { c: m.groundS, k: GS };
+}
+function picBack(m) { const k = m.pic || 'g_' + m.id, a = picOf(k), q = ART_META[k]; if (a) picMini(m, a.im); else if (q) tinyPic(m, q.tiny); }      // 지도에 들어설 때 작은 지도를 그림으로 바꾼다
+function picMini(m, im) {      // 작은 지도: 바닥 그림을 줄이고 나무와 바위를 점으로 찍는다
+  const k = m.mk = 3, c = m.mini.width === m.w * k ? m.mini : (m.mini = mkCanvas(m.w * k, m.h * k)), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height);
+  if (!m.pic) for (let y = 0; y < m.h; y++) for (const o of m.objs[y]) if (m.solid[y * m.w + o.x] && o.k !== m.wallKey) { g.fillStyle = m.theme.grass ? shade(m.theme.grass[1], .72) : '#cfc6e6'; g.beginPath(); g.arc((o.x + .5) * k, (y + .5) * k, k * .62, 0, 7); g.fill(); }
+}
 function picPreload(m) {      // 지역에 들어설 때 그곳에 나올 그림을 미리 받는다
-  const L = new Set(picFloors(m.def.theme)), meet = { forest: 'grove', mine: 'tunnel', marsh: 'snare', citadel: 'gate', abyss: 'hall' }[m.id]; if (meet) L.add('b_' + meet);      // 새 동료를 만나는 자리
-  if (m.id === 'town') for (const k of ['n_kid', 'n_girl2', 'n_granpa', 'm_dog']) L.add(k); for (const row of m.objs) for (const o of row) L.add('o_' + o.k); for (const n of m.npcs) L.add(n.obj ? 'o_' + n.obj : 'n_' + n.id); for (const g of m.def.spawns || []) L.add('m_' + ((MON[g[0]] || {}).look || g[0])); L.forEach(artFetch);
+  const L = new Set(['c_' + m.def.theme, 'g_' + m.id]), meet = { forest: 'grove', mine: 'tunnel', marsh: 'snare', citadel: 'gate', abyss: 'hall' }[m.id]; if (meet) L.add('b_' + meet);      // 새 동료를 만나는 자리
+  const T = TOWNS[m.id]; if (m.pic) { L.add(m.pic); for (const [k] of T.walkers || []) { L.add(k === 'dog' ? 'm_dog' : 'n_' + k); L.add('nm_' + k); } for (const n of m.npcs) L.add('nm_' + n.id); } else if (m.id === 'town') for (const k of ['n_kid', 'n_girl2', 'n_granpa', 'm_dog']) L.add(k); for (const p of m.portals) if (townPic(p.to)) L.add('t_' + p.to);      // 곧 갈 수 있는 마을 그림도 미리
+  for (const row of m.objs) for (const o of row) L.add('o_' + o.k); for (const n of m.npcs) L.add(n.obj ? 'o_' + n.obj : 'n_' + n.id); for (const g of m.def.spawns || []) L.add('m_' + ((MON[g[0]] || {}).look || g[0])); L.forEach(artFetch);
 }
 function picReady(k) {      // 뒤늦게 온 그림: 구워 둔 옛 모습을 버린다
   if (k.startsWith('o_')) { const n = k.slice(2); if (G.spr.obj) { delete G.spr.obj[n]; for (const u of W.units || []) if (u.nobj === n) { const o = G.spr.obj[n], q = Array.isArray(o) ? o[0] : o; u.spr = { fr: [q], mode: 'one', h: q.h }; } } }
   else if (k.startsWith('b_')) { if (STY.on && STY.bg === k.slice(2)) storyBg(STY.bg, true); }
   else if (k.startsWith('p_')) { if (G.spr.pet) delete G.spr.pet[k.slice(2, -1)]; }
-  else if (/^[fc]_/.test(k) && W.map) { const th = W.map.def.theme; if (picFloors(th).includes(k) && picFloors(th).every(n => !ART[n] || ART[n].ok)) { W.map.groundS = null; ISO.rect = null; ISO.rockOf = null; } }
+  else if (/^[gct]_/.test(k) && W.map) { const m = W.map, big = k === 'g_' + m.id || k === m.pic; if (big) picMini(m, ART[k].im); if (big || k === 'c_' + m.def.theme) { ISO.rect = null; ISO.rockOf = null; } }
 }

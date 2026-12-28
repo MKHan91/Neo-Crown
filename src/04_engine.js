@@ -162,11 +162,11 @@ function enterMap(id, x, y) {
   W.fx = []; W.proj = []; W.casts = []; W.texts = []; W.timers = []; W.respawns = []; W.parts = [];
   W.target = null; W.intent = null; W.zoneKills = 0; W.eliteAt = 14 + ri(0, 6); W.scn = null; W.ctrl = null; W.pet = null; W.grace = 2;
   W.mode = m.def.scn ? 'scn' : (m.safe ? 'town' : 'field');
-  if (W.mode !== 'scn') { s.map = id; s.seen[id] = 1; }
+  if (W.mode !== 'scn') { s.map = id; s.seen[id] = 1; if (m.safe) s.home = id; }      // home: 마지막에 들른 마을
   for (const n of m.npcs) {
     const o = n.obj ? G.spr.obj[n.obj] : null;
     const u = mkUnit({ side: 'npc', kind: 'npc', nid: n.id, name: NPCS[n.id].name, role: NPCS[n.id].role, isObj: !!n.obj, nobj: n.obj || null, spr: o ? { fr: [o], mode: 'one', h: o.h } : G.spr.npc[n.id] });
-    place(u, n.x, n.y); W.units.push(u);
+    place(u, n.x, n.y); if (n.fx != null) { u.fx = n.fx; u.fy = n.fy; u.face = n.face || 1; u.still = n.still; } if (ART_META['nm_' + n.id]) u.clip = n.id; W.units.push(u);
   }
   if (!(s.cmd[s.active] && s.cmd[s.active].hp > 0 && !s.cmd[s.active].bench)) {
     let i = s.cmd.findIndex(c => c.hp > 0 && !c.bench);
@@ -175,7 +175,7 @@ function enterMap(id, x, y) {
   }
   const u = cmdUnit(s.active);
   const p = nearFree(x == null ? m.entry.x : x, y == null ? m.entry.y : y, 8) || { x: m.entry.x, y: m.entry.y };
-  place(u, p.x, p.y); W.units.push(u); W.ctrl = u;
+  place(u, p.x, p.y); if (m.fine) townPut(u, x == null ? m.entry.fx : x, y == null ? m.entry.fy : y); W.units.push(u); W.ctrl = u;
   if (m.def.spawns) m.def.spawns.forEach((g, gi) => { for (let i = 0; i < g[1]; i++) spawnMon(g[0], gi); });
   picPreload(m); setupPet(); camSnap(); hudDirty(); bgmPlay(m.def.bgm);
   if (W.mode === 'town') W.auto = false;
@@ -333,7 +333,7 @@ function onMonKilled(m) {
   if (e) floatText(m.x, m.y + 0.25, 'EXP +' + e, 'exp', 0, { t: -0.5 });      // 보상 글자는 피해 숫자가 지나간 뒤에
   if (W.mode === 'field') {
     W.zoneKills++; if (m.grp >= 0 && !m.gen) W.respawns.push({ t: W.t + ri(22, 36), id: m.mid, g: m.grp });
-    questEvent('kill', W.map.id);
+    questEvent('kill', W.map.id); askKill(m.mid);
   }
   if (W.scn && m === W.scn.boss) scnEnd(true);
   G.dirty = true;
@@ -423,7 +423,7 @@ function defeat() {
     G.paused--; const s = G.s, loss = Math.floor(s.gold * 0.05); s.gold -= loss;
     s.cmd.forEach(c => { c.hp = 1; });
     W.units = []; W.auto = false;
-    fadeTo(() => { enterMap('town'); if (loss > 0) uiLog('골드 ' + loss + 'G를 잃었습니다.', 'bad'); uiLog('모두 만신창이입니다. 여관에서 쉬어 가세요.', 'tip'); saveGame(); });
+    fadeTo(() => { enterMap(homeTown()); if (loss > 0) uiLog('골드 ' + loss + 'G를 잃었습니다.', 'bad'); uiLog('모두 만신창이입니다. 여관에서 쉬어 가세요.', 'tip'); saveGame(); });
   }, 1500);
 }
 
@@ -585,7 +585,7 @@ function walkTo(u, it, goal, gx, gy) {
   it.path = null; return false;
 }
 function fieldCtl(u) {
-  if (u.mv || u.dead) return;
+  if (u.mv || u.dead) return; if (W.map.fine) { townCtl(u); return; }
   if (W.auto && !W.intent) autoHunt(u);
   const it = W.intent; if (!it) return;
   if (it.type === 'move') {
@@ -610,17 +610,24 @@ function autoHunt(u) {      // 자동 사냥: 가장 가까운 몬스터에게 �
 }
 function onArrive(u) {
   if (u !== W.ctrl || u.dead || B.on) return;
-  const p = portalAt(u.x, u.y);
-  if (p && !(W.intent && W.intent.type === 'attack')) { W.intent = null; usePortal(p); }
+  const p = W.map.fine ? townDoor(u) : portalAt(u.x, u.y);
+  if (p && !(W.intent && W.intent.type !== 'move')) { W.intent = null; usePortal(p); }
 }
 function usePortal(p) {
   if (p.scn) { uiScnPrompt(p.scn, false); return; }
   if (p.need && !G.s.flags[p.need]) { uiScnPrompt(p.need, true); return; }
   travel(p.to, p.tx, p.ty);
 }
+const homeTown = () => { const h = G.s.home; return h && ZONES[h] && ZONES[h].safe && (h === 'town' || townPic(h)) ? h : 'town'; };
 function travel(to, tx, ty) {
   sfx('tele');
-  fadeTo(() => { const e = ZONE_ENTRY[to]; enterMap(to, tx == null ? e[0] : tx, ty == null ? e[1] : ty); saveGame(); zoneTips(to); });
+  const from = W.map && W.map.id; fadeTo(() => {
+    const door = TOWNS[to] && townPic(to) && (TOWNS[to].exits || []).find(e => e.to === from), e = gateSpot(to, from) || ZONE_ENTRY[to]; if (door) { enterMap(to); townPut(W.ctrl, (toUnit(W.map, door.in)[0] - 8) / 16, (toUnit(W.map, door.in)[1] - 14) / 16); camSnap(); setupPet(); } else enterMap(to, tx == null ? e && e[0] : tx, ty == null ? e && e[1] : ty);      // 마을에는 들어온 길 쪽에 선다
+    saveGame(); zoneTips(to);
+  });
+}
+function gateSpot(to, from) {      // 샛길 마을에서 나오면 그 마을로 들어갔던 문 앞에 선다
+  if (!TOWNS[from] || from === 'town' || TOWNS[to]) return null; const m = getMap(to), p = m.portals.find(q => q.to === from); return p ? [p.x, p.y + (p.y > m.h / 2 ? -2 : 2)] : null;
 }
 function toggleAuto() {
   if (W.mode === 'town') { uiDeny('마을에서는 쓸 수 없습니다'); return; }
@@ -665,7 +672,7 @@ function useItem(id) {
   if (id === 'scroll') {
     if (W.mode === 'town') { uiDeny('이미 마을입니다'); return false; }
     if (inB) { uiDeny('전투 중에는 쓸 수 없습니다'); return false; }
-    s.inv[id]--; travel('town'); return true;
+    s.inv[id]--; travel(homeTown()); return true;
   }
   if (inB) {
     if (B.phase !== 'player' || battleBusy() || u.side !== 'ally') return false;
@@ -813,14 +820,16 @@ function questOk(q) {
 function questCheck() { for (let g = 0; g < 20; g++) { const q = curQuest(); if (!q || !questOk(q)) return; questDone(true); } }
 function questDone(inLoop) {
   const q = curQuest(), s = G.s; if (!q) return;
-  const rw = q.rw || {}, parts = [];
+  s.q.i++; s.q.n = 0; giveReward(q.rw || {}, '퀘스트 완료 · ' + q.t);
+  const nq = curQuest(); if (nq) uiLog('새 목표: ' + nq.d, 'tip');
+  if (!inLoop) questCheck();
+}
+function giveReward(rw, title) {
+  const s = G.s, parts = [];
   if (rw.gold) { s.gold += rw.gold; parts.push(fmt(rw.gold) + 'G'); }
   if (rw.items) for (const id in rw.items) { s.inv[id] = (s.inv[id] || 0) + rw.items[id]; parts.push(ITEMS[id].name + ' ×' + rw.items[id]); }
   if (rw.egg) { s.eggs[rw.egg] = (s.eggs[rw.egg] || 0) + 1; parts.push(PETS[rw.egg].egg); }
-  s.q.i++; s.q.n = 0;
-  uiBanner('퀘스트 완료 · ' + q.t, parts.join(' · ')); sfx('quest'); hudDirty(); G.dirty = true;
-  const nq = curQuest(); if (nq) uiLog('새 목표: ' + nq.d, 'tip');
-  if (!inLoop) questCheck();
+  uiBanner(title, parts.join(' · ')); sfx('quest'); hudDirty(); G.dirty = true;
 }
 
 /* ---------- 시나리오: 전장 전체가 한 판의 전투 ---------- */
@@ -866,19 +875,19 @@ function leaveScenario() {
   const s = G.s;
   s.cmd.forEach(c => { c.hp = Math.max(c.hp, 1); });
   W.units = []; W.scn = null; B.on = false; uiBattle(false);
-  fadeTo(() => { enterMap('town'); saveGame(); });
+  fadeTo(() => { enterMap(homeTown()); saveGame(); });
 }
 
 /* ---------- 마을을 오가는 주민: 그림뿐이라 부딪히거나 말을 걸 수 없다 ---------- */
 function ambInit() {
-  W.amb = []; if (W.mode !== 'town') return;
+  W.amb = []; if (W.mode !== 'town') return; if (W.map.fine) { townAmb(); return; }
   const put = (spr, x, y, o) => { const p = nearFree(x, y, 5); if (p) W.amb.push(mkUnit(Object.assign({ side: 'npc', kind: 'npc', spr, x: p.x, y: p.y, fx: p.x, fy: p.y, dir: 0, wait: Math.random() * 2, spd: .3, trail: [] }, o))); return W.amb[W.amb.length - 1]; };
   const dog = put(G.spr.mon.dog, 16, 14, { spd: .17 }); put(softNpc('kid', .8), 13, 14, { spd: .19, lead: dog });
   put(softNpc('girl2', .95), 9, 14, {}); put(softNpc('granpa', .95), 20, 15, { spd: .5 });
 }
 function ambUpdate(dt) {
   for (const u of W.amb || []) {
-    u.anim += dt; const m = u.mv;
+    if (u.spots) { townWalker(u, dt); continue; } u.anim += dt; const m = u.mv;
     if (m) { m.t += dt; const k = Math.min(1, m.t / m.dur); u.fx = m.fx + (u.x - m.fx) * k; u.fy = m.fy + (u.y - m.fy) * k; if (k >= 1) u.mv = null; else continue; }
     if (u.wait > 0) { u.wait -= dt; continue; }
     let to = null; const w = W.map.w, ok = (x, y) => inMap(x, y) && !W.map.solid[y * w + x] && !unitAt(x, y) && !portalAt(x, y);
@@ -944,7 +953,8 @@ function worldUpdate(dt) {
     if (u.ghostT > 0) u.ghostT -= dt; else if (u.ghost > 0) { const tg = Math.max(0, u.hp / u.maxHp); u.ghost = Math.max(tg, u.ghost - dt * 1.6); if (u.ghost <= tg) u.ghost = 0; }
     if (u.dead) { u.deadT += dt; if (u.deadT > 0.5) u.gone = true; continue; }
     if (u.off) continue;
-    u.anim += sdt;
+    u.anim += sdt; if (u.keyT > 0) u.keyT -= sdt;
+    if (u.way) { wayStep(u, sdt, true); if (u === W.ctrl) { const d = !u.way || W.intent && W.intent.type === 'move'; if (d) onArrive(u); } if (W.units !== us) return; }
     const m = u.mv;
     if (m) { m.t += sdt; const k = Math.min(1, m.t / m.dur); u.fx = m.fx + (u.x - m.fx) * k; u.fy = m.fy + (u.y - m.fy) * k; if (k >= 1) { u.mv = null; u.fx = u.x; u.fy = u.y; if (B.on && (!u.route || !u.route.length)) dust(u.x, u.y, 2); if (u === W.ctrl) onArrive(u); } }
     if (!u.mv && u.route && u.route.length) { const p = u.route.shift(); if (!stepUnit(u, p.x, p.y, 0.1, u.route.length > 0)) u.route = null; else if (!u.route.length) u.route = null; }
@@ -956,7 +966,7 @@ function worldUpdate(dt) {
     const c = W.ctrl; if (c && !c.dead) fieldCtl(c);
     if (W.mode === 'field' && !B.on) for (let i = 0; i < us.length && !B.on; i++) { const u = us[i]; if (u.kind === 'mon' && !u.dead) monField(u, sdt); }
   }
-  petFollow(dt); ambUpdate(sdt); projUpdate(sdt); fxUpdate(sdt); spawnUpdate();
+  petFollow(dt); if (W.map.fine) townChat(sdt); ambUpdate(sdt); projUpdate(sdt); fxUpdate(sdt); spawnUpdate();
   if (W.units.some(u => u.gone)) W.units = W.units.filter(u => !u.gone);
   if (W.target && (W.target.dead || W.target.gone)) setTarget(null);
 }

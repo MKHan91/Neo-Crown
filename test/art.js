@@ -53,7 +53,7 @@ const { open } = require('./lib');
   await t.step('villagers wander on open tiles only, and leave with the town', async () => {
     const r = await t.page.evaluate(() => {
       dbgParty(20, ['inf', 'priest']); go('town', 15, 13); const n = W.amb.length, seen = W.amb.map(() => new Set()); let wall = 0;
-      for (let i = 0; i < 6000; i++) { ambUpdate(1 / 60); W.amb.forEach((u, k) => { seen[k].add(u.x + ',' + u.y); if (W.map.solid[u.y * W.map.w + u.x]) wall++; }); }
+      for (let i = 0; i < 6000; i++) { ambUpdate(1 / 60); W.amb.forEach((u, k) => { seen[k].add(u.x + ',' + u.y); const [X, Y] = feet(u), F = W.map.fine; if (F ? !fineAt(F, X, Y) && Math.hypot(...fineXY(F, fineNear(F, X, Y)).map((v, i) => v - [X, Y][i])) > FINE * 2 : W.map.solid[u.y * W.map.w + u.x]) wall++; }); }
       const tiles = seen.map(s => s.size); go('meadow', 5, 18); return { n, wall, tiles, left: W.amb.length };
     });
     if (r.n !== 4 || r.wall || r.left || r.tiles.some(x => x < 8)) throw new Error(JSON.stringify(r)); return r;

@@ -126,7 +126,7 @@ function freshCmd(name, cls, lv) {      // 능력 포인트는 나눠 두지 않
 function freshSave(name, cls) {
   return {
     v: 7, savedAt: Date.now(), play: 0, gold: 120, inv: { hp1: 5, mp1: 2 }, gear: [], cmd: [Object.assign(freshCmd(name, cls, 1), { who: 'hero' })], active: 0, story: {},
-    pets: [], petActive: -1, egg: null, eggs: {}, q: { i: 0, n: 0 }, flags: {}, seen: { town: 1 }, kills: 0, map: 'town', x: 15, y: 13,
+    pets: [], petActive: -1, egg: null, eggs: {}, q: { i: 0, n: 0 }, flags: {}, asks: {}, seen: { town: 1 }, kills: 0, map: 'town', x: 15, y: 13,
     opt: { sfx: true, bgm: true, shake: true, flash: true, fast: false }, tips: {}
   };
 }
@@ -245,6 +245,7 @@ function monStats(d, lv) {      // 턴제 기준: 같은 레벨이면 대여섯 
 /* ---------- 지역 ---------- */
 const ZONES = {
   town: { name: '해오름 마을', theme: 'town', w: 30, h: 24, safe: 1, bgm: 'town', seed: 707 },
+  chorong: { name: '초롱숲 마을', theme: 'town', safe: 1, bgm: 'town', seed: 708 }, morugol: { name: '모루골', theme: 'town', safe: 1, bgm: 'town', seed: 709 }, naru: { name: '물안개 나루', theme: 'town', safe: 1, bgm: 'town', seed: 710 }, haemaru: { name: '왕도 해마루', theme: 'town', safe: 1, bgm: 'town', seed: 711 },      // 그림으로 된 마을들(03b). 크기는 그림 자리표에 있다
   meadow: {
     name: '이슬 초원', theme: 'meadow', w: 46, h: 36, lv: '1~11', bgm: 'field', seed: 1101, elite: 'kingblob', gearTier: 0,
     spawns: [['blob', 9, 3, 4, 15, 31], ['rabbit', 8, 10, 4, 23, 31], ['acorn', 8, 18, 4, 31, 31], ['leafsw', 8, 26, 4, 39, 31], ['bee', 7, 31, 4, 42, 31]]
@@ -325,7 +326,7 @@ const scnMid = id => SCN[id].packs.flat().map(p => p[0]).find(m => MON[m].elite)
 /* ---------- 퀘스트 ---------- */
 const QUESTS = [
   { t: '촌장에게 인사', d: '해오름 마을 북쪽의 촌장 마루와 대화하기', type: 'talk', npc: 'chief', rw: { gold: 60, items: { hp1: 5 } } },
-  { t: '초원 정리', d: '동쪽 문 너머 이슬 초원에서 몬스터 처치', type: 'kill', zone: 'meadow', n: 6, rw: { gold: 150, items: { hp1: 5 }, egg: 'ember' } },
+  { t: '초원 정리', d: '마을 아래쪽 길 너머 이슬 초원에서 몬스터 처치', type: 'kill', zone: 'meadow', n: 6, rw: { gold: 150, items: { hp1: 5 }, egg: 'ember' } },
   { t: '알 품기', d: '메뉴 ▸ 펫에서 알을 품고 전투로 부화시키기', type: 'pet', rw: { gold: 120, items: { mp1: 3 } } },
   { t: '첫 성장', d: '레벨 6이 되면 모습이 바뀌며 2단으로 성장합니다', type: 'tier', n: 2, rw: { gold: 400, items: { hp1: 5, mp1: 3 } } },
   { t: '초원의 폭군', d: '시나리오 「초원의 폭군」 클리어 (초원 동쪽 끝 또는 마을 게시판)', type: 'scn', id: 's0', rw: { gold: 300, items: { hp1: 5, mp1: 3 } } },
@@ -357,13 +358,40 @@ function petNeed(lv) { return 6 + lv * 5; }
 function petName(p) { return PETS[p.kind].names[petStage(p) - 1]; }
 
 /* ---------- NPC ---------- */
-const NPCS = {
-  chief: { name: '촌장 마루', role: '퀘스트' },
-  shop: { name: '잡화상 도란', role: '물약·도구' },
-  smith: { name: '대장장이 무쇠', role: '장비·강화' },
-  trainer: { name: '교관 한울', role: '전직·영입' },
-  pet: { name: '펫지기 솜이', role: '펫·알' },
-  inn: { name: '여관 주인 다래', role: '휴식' },
+const NPCS = {      // do: 하는 일(06_ui 의 uiNpc. 없으면 이름과 같다) · hi: 다가가면 건네는 말 · stock: 파는 물건 · bed: 여관의 말
+  chief: { name: '촌장 마루', role: '퀘스트', hi: '오늘도 해가 곱구먼.' },
+  shop: { name: '잡화상 도란', role: '물약·도구', hi: '없는 것 빼고 다 있어!' },
+  smith: { name: '대장장이 무쇠', role: '장비·강화', hi: '쇠는 뜨거울 때 치는 거야!' },
+  trainer: { name: '교관 한울', role: '전직·영입', hi: '백 번 휘두르면 한 번이 남는다.' },
+  pet: { name: '펫지기 솜이', role: '펫·알', hi: '쉿, 방금 잠들었어요.' },
+  inn: { name: '여관 주인 다래', role: '휴식', hi: '따끈한 국 있어요!', bed: '따뜻한 국과 잠자리가 있어요.' },
   board: { name: '토벌 게시판', role: '시나리오' },
   way: { name: '이동 비석', role: '지역 이동' },
+  // 초롱숲 마을
+  moss: { name: '숲지기 이끼', role: '마을 부탁', do: 'ask', hi: '나무도 인사를 한단다.', bye: '오늘은 숲이 조용하구나. 등불이 하나도 떨지 않아.' },
+  glow: { name: '여관 주인 반디', role: '휴식', do: 'inn', hi: '오늘은 버섯 수프요!', bed: '나무 속 방이 제일 포근하지요. 버섯 수프도 한 그릇 드시고요.' },
+  berry: { name: '약초꾼 머루', role: '물약', do: 'shop', hi: '이 잎은 쓰지만 잘 들어요.', stock: ['hp1', 'hp2', 'hp3', 'mp1', 'mp2'] },
+  // 모루골
+  miner: { name: '광부 반장 바우', role: '마을 부탁', do: 'ask', hi: '망치 소리가 들리면 모루골이지!', bye: '덕분에 다들 마음 놓고 곡괭이를 든다네!' },
+  forgem: { name: '명장 담금', role: '장비·강화', do: 'smith', hi: '좋은 쇠는 기다릴 줄 알지.' },
+  gem: { name: '보석상 은방울', role: '장신구', do: 'gem', hi: '이 빛, 보이니?' },
+  coal: { name: '여관 주인 숯불', role: '휴식', do: 'inn', hi: '불 앞에선 다 배고프지!', bed: '화덕 옆자리는 밤새 따뜻합니다. 구운 고기도 두 점 얹어 드리죠!' },
+  // 물안개 나루
+  ferry: { name: '뱃사공 노을', role: '지역 이동', do: 'way', hi: '어디까지 가?', bed: '물길은 어디로든 이어져 있어. 가 본 곳이면 데려다줄게.' },
+  fisher: { name: '어부 갈매', role: '마을 부탁', do: 'ask', hi: '쉿, 물었다…!', bye: '허허, 그물이 묵직하구먼. 물이 다시 맑아졌어.' },
+  pedlar: { name: '보부상 방울', role: '물약·도구', do: 'shop', hi: '먼 데서 온 물건이에요!' },
+  lake: { name: '여관 주인 물결', role: '휴식', do: 'inn', hi: '물소리 들으면 잠이 잘 와요.', bed: '물소리를 들으며 자면 꿈도 잔잔하답니다. 차를 한 잔 드릴게요.' },
+  // 왕도 해마루
+  page: { name: '시종장 서리', role: '마을 부탁', do: 'ask', hi: '왕도에 잘 오셨습니다.', bye: '폐하께서도 기뻐하십니다. 광장의 별이 오늘따라 밝군요.' },
+  guard: { name: '근위대장 해솔', role: '전직·영입', do: 'trainer', hi: '좋은 눈을 하고 있군.' },
+  bishop: { name: '대신관 하늬', role: '휴식', do: 'inn', hi: '무거운 건 내려놓고 가렴.', bed: '신전의 문은 누구에게나 열려 있단다. 눈을 붙이고 가렴.' },
+  book: { name: '책방지기 글샘', role: '도구', do: 'shop', hi: '앗, 책이… 무너진다!', stock: ['scroll', 'fruit', 'mp2'] },
+  flower: { name: '꽃집 다솜', role: '말동무', do: 'talk', hi: '꽃 한 송이 어때요?', say: ['이 꽃은 해가 뜨는 쪽으로만 고개를 돌려요. 그래서 이름이 해마루꽃이에요.', '성벽 안쪽에서 결혼식이 있으면 제가 꽃을 꾸며요. 아직은 상상만 하지만요!', '울적한 날에는 노란 꽃, 화해하고 싶은 날에는 하얀 꽃이에요. 외워 두면 꼭 쓸 데가 있어요.'] },
+};
+/* 마을 부탁: 마을마다 하나씩 차례로. 저장은 G.s.asks[마을] = { i: 몇째, n: 잡은 수, on: 맡았나 } */
+const TOWN_ASK = {
+  chorong: [{ t: '버섯 소동', say: '걸어 다니는 버섯들이 등불을 자꾸 떨어뜨리는구나. 조금만 쫓아 주겠니?', mon: 'shroom', n: 8, rw: { gold: 700, items: { hp2: 5 } } }, { t: '늑대 길목', say: '길목에 늑대가 늘어서 아이들이 냇가에 못 간단다. 길을 열어 다오.', mon: 'wolf', n: 10, rw: { gold: 1200, items: { mp1: 5, fruit: 1 } } }],
+  morugol: [{ t: '갱도의 박쥐', say: '동굴 박쥐 때문에 촛불이 남아나질 않아. 갱도가 캄캄하다고!', mon: 'cbat', n: 10, rw: { gold: 2400, items: { hp2: 8 } } }, { t: '걸어 다니는 바위', say: '광석인 줄 알고 곡괭이를 댔더니 벌떡 일어나더라니까! 골렘을 좀 치워 주게.', mon: 'golem', n: 6, rw: { gold: 3200, items: { mp2: 4, fruit: 1 } } }],
+  naru: [{ t: '두꺼비 합창', say: '두꺼비 떼가 밤새 울어 대서 물고기가 다 달아났어. 좀 조용히 시켜 주게.', mon: 'toad', n: 10, rw: { gold: 5000, items: { hp3: 4 } } }, { t: '안개 나방', say: '나방 가루가 날리면 배가 길을 잃는다네. 등대 불이 보이게 해 주게.', mon: 'moth', n: 10, rw: { gold: 6500, items: { mp2: 6, fruit: 1 } } }],
+  haemaru: [{ t: '성문 앞의 갑옷', say: '검은 성채의 병사들이 왕도 길목까지 내려옵니다. 백성들이 안심하고 다니게 해 주십시오.', mon: 'dkS', n: 12, rw: { gold: 11000, items: { hp3: 8 } } }, { t: '활 소리', say: '궁수들이 전령의 길을 노린다고 합니다. 부디 전령을 지켜 주십시오.', mon: 'dkA', n: 10, rw: { gold: 14000, items: { mp2: 8, fruit: 2 } } }],
 };

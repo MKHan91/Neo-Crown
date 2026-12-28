@@ -3,7 +3,7 @@
    요령: 그리는 동안만 유닛·효과의 좌표를 "사선 화면에서의 자리"로 바꿔 두면(isoSwap) 05·05b 의 그리기 함수를 그대로 쓸 수 있다.
    shortcut: 높이는 보이기만 하고 명중·사거리·이동 비용에는 영향이 없다. 규칙에 넣으려면 04b 에서 isoZ 를 읽는다. */
 const TW = 26, TH = 15, HZ = 9, BS = 4, FLOOR = -6, ZTOP = 10, ISO_PAD = 7;      // 칸 너비·높이, 한 층 높이(아트 px), 굽는 배율, 밑바닥 층, 가장 높은 층, 전장 둘레로 더 보여 줄 칸
-const ISO = { m: null, rect: null, x0: 0, y0: 0, w: 0, h: 0, H: null, look: null, tex: null, rock: null, rockOf: null, base: null, occ: {}, falls: [], waters: [], bx: 0, by: 0, pan: { x: 0, y: 0 }, tap: { x: 0, y: 0 } };
+const ISO = { m: null, rect: null, x0: 0, y0: 0, w: 0, h: 0, H: null, look: null, gp: null, lip: null, rock: null, rockOf: null, base: null, occ: {}, falls: [], waters: [], bx: 0, by: 0, pan: { x: 0, y: 0 }, tap: { x: 0, y: 0 } };
 const isoP = (x, y, z) => [(x - y) * TW / 2, (x + y) * TH / 2 - z * HZ];
 const ISO_LOOK = {      // 지역마다: 땅 색(없으면 05 와 같은 색), 바위 색 다섯과 틈, 하늘 셋과 안개, 햇빛, 높낮이의 세기
   meadow: { th: { grass: ['#86bb55', '#6fa546', '#a6d267'], grass2: ['#7ab04e', '#639a40', '#97c55c'], path: ['#dcbd87', '#c09d68', '#efd6a6'], water: ['#3f9fd8', '#2b7fbd', '#8fdcf4'] }, rock: ['#b89b7a', '#a88b6b', '#c6ab88', '#9c8064', '#b0927a'], gap: '#6e5746', sky: ['#7fc0e6', '#c4e6f0', '#e9f4ee'], mist: '#d0eaf2', sun: 'rgba(255,222,150,', rise: 1 },
@@ -61,7 +61,7 @@ function isoDia(c, x, y, z, i) {      // 칸 윗면 마름모. i: 안으로 들�
   const [X, Y] = isoP(x, y, z), k = TH / TW; c.beginPath(); c.moveTo(X, Y + i * k * 1.4); c.lineTo(X + TW / 2 - i * 1.4, Y + TH / 2); c.lineTo(X, Y + TH - i * k * 1.4); c.lineTo(X - TW / 2 + i * 1.4, Y + TH / 2); c.closePath();
 }
 function isoTile(g, x, y) {
-  const m = ISO.m, look = ISO.look, z = isoZ(x, y), t = m.tiles[y * m.w + x], wall = t === T_WALL, G = look.th && look.th.grass, W4 = look.th && look.th.water, r = mulberry32(x * 131 + y * 977 + 5), water = t === T_WATER, wood = t === T_WOOD, grass = t === T_GRASS || t === T_GRASS2;
+  const m = ISO.m, look = ISO.look, z = isoZ(x, y), t = m.tiles[y * m.w + x], wall = t === T_WALL, G = ISO.lip || look.th && look.th.grass, W4 = look.th && look.th.water, r = mulberry32(x * 131 + y * 977 + 5), water = t === T_WATER, wood = t === T_WOOD, grass = t === T_GRASS || t === T_GRASS2;
   const A = isoP(x, y + 1, z), Bt = isoP(x + 1, y + 1, z), C = isoP(x + 1, y, z), K = TW / 32, L = TH / 32, top = isoP(x, y, z);
   for (const s of [0, 1]) {      // 0: 왼쪽 앞면(+y), 1: 오른쪽 앞면(+x, 그늘)
     const nx = x + s, ny = y + 1 - s, zn = isoZ(nx, ny), drop = (z - zn) * HZ, P0 = s ? C : A, edge = zn === FLOOR; if (drop < .1) continue;
@@ -81,10 +81,9 @@ function isoTile(g, x, y) {
   }
   g.save(); isoDia(g, x, y, z, -.35); g.clip();
   g.save(); g.transform(K, L, -K, L, top[0], top[1]);
-  const top1 = wall && picTile(g, 'f_' + m.def.theme + (m.def.theme === 'mine' ? '-cave' : '-floor'), -x * 16, -y * 16);
-  if (top1) { g.fillStyle = top1; g.fillRect(-1, -1, 18, 18); g.fillStyle = 'rgba(214,206,240,.24)'; g.fillRect(-1, -1, 18, 18); }      // 솟은 돌의 윗면: 바닥과 같은 돌을 조금 밝게
+  const gp = ISO.gp; if (gp.pic) { const [sx, sy] = isoSrc(m, x, y, wall); g.drawImage(gp.c, (sx * 16 - 1) * gp.k, (sy * 16 - 1) * gp.k, 18 * gp.k, 18 * gp.k, -1, -1, 18, 18); if (wall) { g.fillStyle = 'rgba(214,206,240,.16)'; g.fillRect(-1, -1, 18, 18); } }
   else if (wall) { g.fillStyle = shade(look.rock[2], 1.12); g.fillRect(-1, -1, 18, 18); for (let i = 0; i < 4; i++) { sPoly(g, [(i % 2) * 8 + .5, (i >> 1) * 8 + .5, (i % 2) * 8 + 7.5, (i >> 1) * 8 + .5, (i % 2) * 8 + 7.5, (i >> 1) * 8 + 7.5, (i % 2) * 8 + .5, (i >> 1) * 8 + 7.5], 1.4); g.fillStyle = shade(look.rock[Math.floor(r() * 5)], 1.12 + r() * .16); g.fill(); } }
-  else g.drawImage(ISO.tex, ((x - ISO.x0) * 16 - 1) * GS, ((y - ISO.y0) * 16 - 1) * GS, 18 * GS, 18 * GS, -1, -1, 18, 18);
+  else g.drawImage(gp.c, ((x - ISO.x0) * 16 - 1) * GS, ((y - ISO.y0) * 16 - 1) * GS, 18 * GS, 18 * GS, -1, -1, 18, 18);
   if (!water) {
     g.fillStyle = z > 2 ? 'rgba(255,246,190,' + Math.min(.16, (z - 2) * .035).toFixed(3) + ')' : 'rgba(40,60,110,' + ((2 - z) * .06).toFixed(3) + ')'; g.fillRect(-1, -1, 18, 18);
     for (let k = 1; k <= 3; k++) {      // 왼쪽 위에서 드는 햇빛: 높은 칸의 그림자가 오른쪽 아래로 눕는다
@@ -102,12 +101,16 @@ function isoTile(g, x, y) {
     }
     sLine(g, [P0[0], P0[1], Bt[0], Bt[1]], wood ? '#d9a870' : (grass ? rgba(shade(G[2], 1.2), s ? .5 : .85) : (look.th ? 'rgba(255,236,190,.8)' : rgba(shade(look.rock[2], 1.5), s ? .4 : .75))), .7);
   }
-  if (grass) {
+  if (grass && !gp.pic) {
     const n = r() < .6 ? 1 + (r() < .4 ? 1 : 0) : 0;
     for (let i = 0; i < n; i++) { const [X, Y] = isoP(x + .2 + r() * .65, y + .2 + r() * .65, z); for (const d of [-1.4, 0, 1.4]) { g.beginPath(); g.moveTo(X + d * .4, Y); g.quadraticCurveTo(X + d * .6, Y - 2, X + d * 1.2, Y - 3 - (d ? 0 : 1)); g.strokeStyle = d ? shade(G[1], .84) : shade(G[2], 1.08); g.lineWidth = .6; g.stroke(); } }
     if (m.theme.flowers && r() < .2) for (let i = 0; i < 2; i++) { const [X, Y] = isoP(x + .2 + r() * .6, y + .2 + r() * .6, z), fc = ['#ffffff', '#ffd86a', '#ff9fc0', '#cfc0ff'][Math.floor(r() * 4)]; sLine(g, [X, Y, X, Y - 2.2], G[1], .45); for (let k = 0; k < 5; k++) { sEll(g, X + Math.cos(k * 1.257), Y - 2.8 + Math.sin(k * 1.257) * .8, .75, .7); g.fillStyle = fc; g.fill(); } sEll(g, X, Y - 2.8, .55, .5); g.fillStyle = '#f0a832'; g.fill(); }
   }
   for (const ob of m.objs[y]) if (ob.x === x && !wall && !/portal|bones|mush|reed/.test(ob.k)) { const [X, Y] = isoP(x + .5, y + .5, z), rx = /tree|pine/.test(ob.k) ? 11 : 7; g.save(); isoDia(g, x, y, z, -.35); g.clip(); sEll(g, X + rx * .3, Y + 1.4, rx, rx * .5, .3); g.fillStyle = 'rgba(38,44,96,.3)'; g.fill(); g.restore(); }
+}
+function isoSrc(m, x, y, wall) {      // 바닥 그림에서 이 칸을 떠 올 자리. 그림의 벽은 반 칸 위로 솟아 있어서, 벽 윗면은 반 칸 위에서 뜨고 벽 뒤에 반쯤 가린 바닥은 같은 무늬의 다른 칸에서 빌린다
+  if (wall) return [x, y - .5]; const T = (a, b) => tileAt(m, a, b), t = T(x, y); if (T(x, y + 1) !== T_WALL) return [x, y];
+  for (const [a, b] of [[0, -2], [0, -4], [-2, 0], [2, 0], [-2, -2], [2, -2], [-4, 0], [4, 0], [-4, -2], [4, -2], [0, -6]]) if (T(x + a, y + b) === t && T(x + a, y + b + 1) !== T_WALL) return [x + a, y + b]; return [x, y - .5];
 }
 function isoEach(fn) { const { x0, y0, w, h } = ISO; for (let d = 0; d < w + h - 1; d++) for (let x = Math.max(0, d - h + 1); x <= Math.min(w - 1, d); x++) fn(x0 + x, y0 + d - x); }      // 뒤에서 앞으로
 function isoBake() {      // 전투가 시작될 때 한 번
@@ -115,7 +118,7 @@ function isoBake() {      // 전투가 시작될 때 한 번
   const x0 = Math.max(0, r.x0 - ISO_PAD), y0 = Math.max(0, r.y0 - ISO_PAD), w = Math.min(m.w, r.x1 + ISO_PAD + 1) - x0, h = Math.min(m.h, r.y1 + ISO_PAD + 1) - y0, look = ISO_LOOK[m.def.theme];
   Object.assign(ISO, { m, rect: r, x0, y0, w, h, look, falls: [], waters: [], occ: {}, pan: { x: 0, y: 0 } }); isoHeights(m, r);
   const tiles = new Uint8Array(w * h); isoEach((x, y) => { const t = m.tiles[y * m.w + x]; tiles[(y - y0) * w + x - x0] = t === T_GRASS || t === T_GRASS2 ? 99 : t; if (t === T_WATER) ISO.waters.push([x, y]); });      // 풀 포기와 꽃은 눕지 않게 따로 심으므로 바닥에서는 뺀다
-  const flat = { w, h, def: m.def, tiles, theme: Object.assign({}, m.theme, look.th), objs: Array.from({ length: h }, () => []) }; bakeGroundSoft(flat); ISO.tex = flat.groundS;
+  const P = ART_META['g_' + m.id]; ISO.lip = P && P.lip ? [P.lip[0], P.lip[0], P.lip[1]] : null; ISO.gp = P ? groundOf(m) : null; if (!ISO.gp) { const flat = { w, h, def: m.def, tiles, theme: Object.assign({}, m.theme, look.th), objs: Array.from({ length: h }, () => []) }; bakeGroundSoft(flat); ISO.gp = { c: flat.groundS, k: GS }; }
   if (ISO.rockOf !== look) { ISO.rock = isoWall(look, m.def.theme); ISO.rockOf = look; }
   ISO.bx = (x0 - y0 - h) * TW / 2 - 24; ISO.by = (x0 + y0) * TH / 2 - ZTOP * HZ - 10;
   ISO.base = mkCanvas(((w + h) * TW / 2 + 48) * BS, ((w + h) * TH / 2 + (ZTOP - FLOOR) * HZ + 26) * BS); const g = ISO.base.getContext('2d'); g.scale(BS, BS); g.translate(-ISO.bx, -ISO.by); g.lineJoin = g.lineCap = 'round';
