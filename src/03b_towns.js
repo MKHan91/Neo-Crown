@@ -212,7 +212,7 @@ function townOver(c, m, ox, oy, vw, vh) {      // 사람 위로 지나가는 것
 function townRender(m, c) {
   camCalc(); const S = R.S, cw = R.cv.width, ch = R.cv.height, vw = cw / S, vh = ch / S, ox = R.ox, oy = R.oy;
   c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.lineJoin = 'round'; c.lineCap = 'round'; c.fillStyle = m.theme.bg; c.fillRect(0, 0, cw, ch); c.transform(S, 0, 0, S, -ox * S, -oy * S);
-  townPicture(c, m, ox - 1, oy - 1, vw + 2, vh + 2); const mh = m.h * 16, un = oy + vh - mh; if (un > 0) { c.save(); c.translate(0, mh * 2); c.scale(1, -1); townPicture(c, m, ox - 1, mh - un - 1, vw + 2, un + 1.5); c.restore(); }      // 바로가기 줄 뒤로 비치는 그림 아래쪽은 뒤집어 이어 그린다
+  townPicture(c, m, ox - 1, oy - 1, vw + 2, vh + 2);
   townUnder(c, m, ox, oy, vw, vh); softFx(c, true);
   const L = W.units.concat(W.amb || []); if (W.pet && W.ctrl && !W.ctrl.dead) L.push(W.pet); L.sort((a, b) => (a.p ? a.y : a.fy) - (b.p ? b.y : b.fy));
   for (const u of L) {

@@ -412,7 +412,7 @@ function bindInput() {
     if (mk && B.on) { bMoveKey(mk[0], mk[1]); IN.kt = 0.26; return; }      // 전투에서는 누르는 순간 한 칸, 누르고 있으면 이어서
     if (k === ' ') { if (B.on) battleSpace(); else fieldSpace(); }
     else if (k === 'Enter') { if (B.on) bEndTurn(); else fieldSpace(); }
-    else if (W.map.fine && !B.on && k >= '1' && k <= '9') townVisit(townPlaces()[+k - 1]); else if (k >= '1' && k <= '9') bSkill(+k - 1); else if (k === '0') bBasic();
+    else if (k >= '1' && k <= '9') bSkill(+k - 1); else if (k === '0') bBasic();
     else if (k === 'z') bUndo(); else if (k === 'x') bWait();
     else if (k === 'q') usePotion('hp'); else if (k === 'e') usePotion('mp'); else if (k === 'f') toggleAuto();
     else if (k === 'm' || k === 'c') openMenu('cmd'); else if (k === 'i') openMenu('bag'); else if (k === 'Tab') cycleCmd();

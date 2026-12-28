@@ -100,16 +100,6 @@ canvas{image-rendering:crisp-edges;image-rendering:pixelated}
 .pot{width:54px;height:54px;display:grid;place-items:center} .pot canvas{width:30px;height:30px}
 .pot b{position:absolute;right:3px;bottom:1px;font:700 11px/1 var(--f-small);text-shadow:1px 1px 0 #000,-1px -1px 0 #000}
 .pot kbd,.act kbd{position:absolute;left:3px;top:2px;font:11px/1 var(--f-small);color:var(--muted)}
-/* 그림 마을: 싸움에 쓰는 것(틱, 자동 사냥, 물약)은 치우고 아래에 바로가기 줄을 놓는다. --n 은 한 줄에 놓을 수 */
-#tgo{display:none} #hud.town #tgo{position:absolute;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:22px 8px 9px;background:linear-gradient(rgba(38,42,60,0),rgba(38,42,60,.55) 26px,rgba(38,42,60,.74));pointer-events:none}
-#hud.town #tick,#hud.town #quick,#hud.town .pmw small{display:none}
-.tg{position:relative;flex:0 1 calc((100% - 6px*(var(--n,5) - 1))/var(--n,5));max-width:86px;min-width:0;height:56px;padding:2px 1px 0;border:0;background:linear-gradient(180deg,rgba(90,97,124,.96),rgba(59,65,89,.96));box-shadow:0 0 0 1.2px #e6dfc8,0 2px 4px rgba(24,26,44,.45);border-radius:4px;color:#fbf5e3;cursor:pointer;display:flex;flex-direction:column;align-items:center;touch-action:manipulation}
-.tg i{display:block;width:40px;height:37px;overflow:hidden} .tg canvas{display:block;image-rendering:auto} .tg span{font:700 11.5px/15px var(--f-head,var(--f-small));white-space:nowrap;letter-spacing:-.03em;text-shadow:0 1px 2px #1c2036} .tg kbd{position:absolute;left:5px;top:3px;font:11px/1 var(--f-small);color:#f3dfa4}
-.tg b{position:absolute;right:4px;top:-9px;font:700 22px/1 var(--f-small);color:#ffd23f;text-shadow:0 0 3px #3a2c3e,0 0 3px #3a2c3e,0 1px 2px #3a2c3e} .tg.out{background:linear-gradient(180deg,rgba(96,122,120,.96),rgba(58,82,88,.96))} .tg.on{box-shadow:0 0 0 2px #ecd48c,0 0 10px 3px rgba(236,212,140,.7)} .tg:active{transform:translateY(1px)}
-@media (hover:none){.tg kbd{display:none}}
-#hud.town #log{bottom:calc(var(--tgh,76px) - 8px)} #hud.town #deny{bottom:calc(var(--tgh,76px) + 26px)}
-@media (min-height:481px){#hud.town #party{top:110px}}
-@media (max-height:480px){.tg{height:46px;max-width:80px} .tg i{height:29px} .tg canvas{width:32px!important;height:32px!important;margin:0 auto} .tg span{font-size:11px;line-height:14px} #hud.town #tgo{padding-top:16px;padding-bottom:6px} #hud.town #log{left:10px}}
 /* 전투 명령: 아래에 평타와 스킬 아홉 칸(다섯씩 두 줄, 배운 것이 적으면 한 줄), 그 위에 물약·되돌리기·대기·턴 종료 */
 #hud{--sk:0px} #hud.two{--sk:65px}
 #bcmd,#binfo,#btn-flee{display:none}
@@ -196,7 +186,6 @@ canvas{image-rendering:crisp-edges;image-rendering:pixelated}
     <button class="act pot" id="btn-hp" aria-label="빨간 물약 사용"><kbd>Q</kbd><b id="hp-n"></b></button>
     <button class="act pot" id="btn-mp" aria-label="파란 물약 사용"><kbd>E</kbd><b id="mp-n"></b></button>
   </div>
-  <div id="tgo" role="toolbar" aria-label="마을 바로 가기"></div>
   <div id="bcmd">
     <div id="brow">
       <button class="btn" id="btn-undo" aria-label="이동 되돌리기">↶</button>

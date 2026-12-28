@@ -19,7 +19,7 @@ function insets() {      // 전투 중 HUD 가 가리는 가장자리(CSS px)
   return { l: 218, r: 24, t: 20, b: 152 + k };
 }
 function camCalc(snap) {
-  const m = W.map, mw = m.w * 16, mh = m.h * 16, u = W.ctrl, d = R.dpr;
+  const m = W.map, mw = m.w * 16, mh = m.h * 16, u = W.ctrl;
   if (B.on) return isoCam(snap);
   let cx, cy;
   if (u) { cx = u.fx * 16 + 8; cy = u.fy * 16 + 8; }
@@ -28,7 +28,7 @@ function camCalc(snap) {
   R.Z = m.fine ? townZ() : 1; R.cx = k < 1 ? R.cx + (cx - R.cx) * k : cx; R.cy = k < 1 ? R.cy + (cy - R.cy) * k : cy;
   if (R.camEase > 0) R.camEase -= R.dt;
   const S = R.S0 * R.Z * (1 + FEEL.punch * 0.035); R.S = S;
-  const sw = R.cv.width / S, pad = m.fine ? (HUD.pad || 0) * d / S : 0, sh = R.cv.height / S - pad;      // pad: 아래의 바로가기 줄이 가리는 만큼 위로 올려 본다
+  const sw = R.cv.width / S, sh = R.cv.height / S;
   let ox = R.cx - sw / 2, oy = R.cy - sh / 2;
   ox = mw <= sw ? -(sw - mw) / 2 : clamp(ox, 0, mw - sw); oy = mh <= sh ? -(sh - mh) / 2 : clamp(oy, 0, mh - sh);
   R.ox = ox; R.oy = oy;

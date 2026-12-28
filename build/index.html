@@ -100,16 +100,6 @@ canvas{image-rendering:crisp-edges;image-rendering:pixelated}
 .pot{width:54px;height:54px;display:grid;place-items:center} .pot canvas{width:30px;height:30px}
 .pot b{position:absolute;right:3px;bottom:1px;font:700 11px/1 var(--f-small);text-shadow:1px 1px 0 #000,-1px -1px 0 #000}
 .pot kbd,.act kbd{position:absolute;left:3px;top:2px;font:11px/1 var(--f-small);color:var(--muted)}
-/* 그림 마을: 싸움에 쓰는 것(틱, 자동 사냥, 물약)은 치우고 아래에 바로가기 줄을 놓는다. --n 은 한 줄에 놓을 수 */
-#tgo{display:none} #hud.town #tgo{position:absolute;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:22px 8px 9px;background:linear-gradient(rgba(38,42,60,0),rgba(38,42,60,.55) 26px,rgba(38,42,60,.74));pointer-events:none}
-#hud.town #tick,#hud.town #quick,#hud.town .pmw small{display:none}
-.tg{position:relative;flex:0 1 calc((100% - 6px*(var(--n,5) - 1))/var(--n,5));max-width:86px;min-width:0;height:56px;padding:2px 1px 0;border:0;background:linear-gradient(180deg,rgba(90,97,124,.96),rgba(59,65,89,.96));box-shadow:0 0 0 1.2px #e6dfc8,0 2px 4px rgba(24,26,44,.45);border-radius:4px;color:#fbf5e3;cursor:pointer;display:flex;flex-direction:column;align-items:center;touch-action:manipulation}
-.tg i{display:block;width:40px;height:37px;overflow:hidden} .tg canvas{display:block;image-rendering:auto} .tg span{font:700 11.5px/15px var(--f-head,var(--f-small));white-space:nowrap;letter-spacing:-.03em;text-shadow:0 1px 2px #1c2036} .tg kbd{position:absolute;left:5px;top:3px;font:11px/1 var(--f-small);color:#f3dfa4}
-.tg b{position:absolute;right:4px;top:-9px;font:700 22px/1 var(--f-small);color:#ffd23f;text-shadow:0 0 3px #3a2c3e,0 0 3px #3a2c3e,0 1px 2px #3a2c3e} .tg.out{background:linear-gradient(180deg,rgba(96,122,120,.96),rgba(58,82,88,.96))} .tg.on{box-shadow:0 0 0 2px #ecd48c,0 0 10px 3px rgba(236,212,140,.7)} .tg:active{transform:translateY(1px)}
-@media (hover:none){.tg kbd{display:none}}
-#hud.town #log{bottom:calc(var(--tgh,76px) - 8px)} #hud.town #deny{bottom:calc(var(--tgh,76px) + 26px)}
-@media (min-height:481px){#hud.town #party{top:110px}}
-@media (max-height:480px){.tg{height:46px;max-width:80px} .tg i{height:29px} .tg canvas{width:32px!important;height:32px!important;margin:0 auto} .tg span{font-size:11px;line-height:14px} #hud.town #tgo{padding-top:16px;padding-bottom:6px} #hud.town #log{left:10px}}
 /* 전투 명령: 아래에 평타와 스킬 아홉 칸(다섯씩 두 줄, 배운 것이 적으면 한 줄), 그 위에 물약·되돌리기·대기·턴 종료 */
 #hud{--sk:0px} #hud.two{--sk:65px}
 #bcmd,#binfo,#btn-flee{display:none}
@@ -196,7 +186,6 @@ canvas{image-rendering:crisp-edges;image-rendering:pixelated}
     <button class="act pot" id="btn-hp" aria-label="빨간 물약 사용"><kbd>Q</kbd><b id="hp-n"></b></button>
     <button class="act pot" id="btn-mp" aria-label="파란 물약 사용"><kbd>E</kbd><b id="mp-n"></b></button>
   </div>
-  <div id="tgo" role="toolbar" aria-label="마을 바로 가기"></div>
   <div id="bcmd">
     <div id="brow">
       <button class="btn" id="btn-undo" aria-label="이동 되돌리기">↶</button>
@@ -3374,7 +3363,7 @@ function townOver(c, m, ox, oy, vw, vh) {      // 사람 위로 지나가는 것
 function townRender(m, c) {
   camCalc(); const S = R.S, cw = R.cv.width, ch = R.cv.height, vw = cw / S, vh = ch / S, ox = R.ox, oy = R.oy;
   c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.lineJoin = 'round'; c.lineCap = 'round'; c.fillStyle = m.theme.bg; c.fillRect(0, 0, cw, ch); c.transform(S, 0, 0, S, -ox * S, -oy * S);
-  townPicture(c, m, ox - 1, oy - 1, vw + 2, vh + 2); const mh = m.h * 16, un = oy + vh - mh; if (un > 0) { c.save(); c.translate(0, mh * 2); c.scale(1, -1); townPicture(c, m, ox - 1, mh - un - 1, vw + 2, un + 1.5); c.restore(); }      // 바로가기 줄 뒤로 비치는 그림 아래쪽은 뒤집어 이어 그린다
+  townPicture(c, m, ox - 1, oy - 1, vw + 2, vh + 2);
   townUnder(c, m, ox, oy, vw, vh); softFx(c, true);
   const L = W.units.concat(W.amb || []); if (W.pet && W.ctrl && !W.ctrl.dead) L.push(W.pet); L.sort((a, b) => (a.p ? a.y : a.fy) - (b.p ? b.y : b.fy));
   for (const u of L) {
@@ -5068,7 +5057,7 @@ function insets() {      // 전투 중 HUD 가 가리는 가장자리(CSS px)
   return { l: 218, r: 24, t: 20, b: 152 + k };
 }
 function camCalc(snap) {
-  const m = W.map, mw = m.w * 16, mh = m.h * 16, u = W.ctrl, d = R.dpr;
+  const m = W.map, mw = m.w * 16, mh = m.h * 16, u = W.ctrl;
   if (B.on) return isoCam(snap);
   let cx, cy;
   if (u) { cx = u.fx * 16 + 8; cy = u.fy * 16 + 8; }
@@ -5077,7 +5066,7 @@ function camCalc(snap) {
   R.Z = m.fine ? townZ() : 1; R.cx = k < 1 ? R.cx + (cx - R.cx) * k : cx; R.cy = k < 1 ? R.cy + (cy - R.cy) * k : cy;
   if (R.camEase > 0) R.camEase -= R.dt;
   const S = R.S0 * R.Z * (1 + FEEL.punch * 0.035); R.S = S;
-  const sw = R.cv.width / S, pad = m.fine ? (HUD.pad || 0) * d / S : 0, sh = R.cv.height / S - pad;      // pad: 아래의 바로가기 줄이 가리는 만큼 위로 올려 본다
+  const sw = R.cv.width / S, sh = R.cv.height / S;
   let ox = R.cx - sw / 2, oy = R.cy - sh / 2;
   ox = mw <= sw ? -(sw - mw) / 2 : clamp(ox, 0, mw - sw); oy = mh <= sh ? -(sh - mh) / 2 : clamp(oy, 0, mh - sh);
   R.ox = ox; R.oy = oy;
@@ -6148,7 +6137,6 @@ function hudRebuild() {
     if (!af.childNodes.length) af.append(h('span', { class: 'muted' }, '상성 보통'));
     af.append(h('span', { class: 'muted' }, '사거리 ' + t.range + ' · 이동 ' + Math.floor((t.maxTick - t.ac) / t.mvc) + '칸'));
   } else te.hidden = true;
-  townBar();
   HUD.miniT = 0;
 }
 function setW(el, key, v) { v = Math.round(v * 100); if (HUD.last[key] !== v) { HUD.last[key] = v; el.style.width = v + '%'; } }
@@ -6176,28 +6164,16 @@ function hudUpdate(dt) {
   }
   const t = W.target;
   if (t && !t.dead) { setW($('tg-hp'), 'tgh', clamp(t.hp / t.maxHp, 0, 1)); setT($('tg-hptxt'), 'tgt', Math.ceil(Math.max(0, t.hp)) + '/' + t.maxHp); }
-  HUD.miniT -= dt; if (HUD.miniT <= 0) { HUD.miniT = 0.25; drawMini(); townBar(); }
+  HUD.miniT -= dt; if (HUD.miniT <= 0) { HUD.miniT = 0.25; drawMini(); HUD.rc = W.map.fine && !B.on ? [...document.querySelectorAll('#me,.pmw,#gold,#btn-menu,#mini,#zone,#quest,#quick>*')].map(e => e.getBoundingClientRect()) : null; }      // rc: 이름표가 피할 자리
   if (W.ctrl) { const [x, y] = mapAt(...feet(W.ctrl)), k = x + '%,' + y + '%'; if (HUD.last.me !== k) { HUD.last.me = k; $('mini-me').style.transform = 'translate(' + k + ')'; $('mini-me').classList.toggle('dn', y < 30); } }
 }
-/* 그림 마을: 아래에 이 마을 사람들의 얼굴이 한 줄로 나온다. 누르면 그 사람에게 뛰어간다(03b_towns 의 townVisit). 번호는 마을 지도, 숫자 글쇠와 같다 */
-function placePic(q, px) {      // 얼굴: 서 있는 그림에서 머리와 어깨만. 사물은 통째로, 나가는 길은 화살표
+function placePic(q, px) {      // 큰 지도 목록의 그림. 얼굴: 서 있는 그림에서 머리와 어깨만. 사물은 통째로, 나가는 길은 화살표
   const cv = mkCanvas(96, 96), g = cv.getContext('2d'); cv.style.width = cv.style.height = px + 'px'; g.imageSmoothingQuality = 'high';
   if (q.p) { g.strokeStyle = '#fbf5e3'; g.lineWidth = 9; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(24, 48); g.lineTo(70, 48); g.moveTo(52, 28); g.lineTo(72, 48); g.lineTo(52, 68); g.stroke(); return cv; }
   const a = q.n.isObj ? null : picOf('n_' + q.id), z = NPC_BUST[q.id] || .42; if (a) { const [x, y, w, H, ax, , p] = a.f.idle, k = 96 / (a.h * p * z); g.drawImage(a.im, x, y, w, H, 48 - ax * k, 6, w * k, H * k); return cv; }
   const f = q.n.spr.get ? q.n.spr.get('idle', 0) : q.n.spr.fr[0], W0 = f.c.width, H0 = f.c.height, k = q.n.isObj ? 86 / Math.max(W0, H0) : 96 / (q.n.spr.h * z * H0 / f.h); g.drawImage(f.c, 48 - W0 * k / 2, q.n.isObj ? 92 - H0 * k : 6 - (f.ay - q.n.spr.h) * H0 / f.h * k, W0 * k, H0 * k); return cv;
 }
 const NPC_BUST = { chief: .46, coal: .48, ferry: .47, fisher: .47, flower: .46, trainer: .44 };      // 얼굴 칸에 담을 크기(키에 견주어). 모자가 큰 사람은 넓게
-function townBar() {      // 0.25초마다 부른다. 단추는 사람·표시·화면 크기가 바뀔 때만 새로 만들어, 연달아 눌러도 두 번째 누름을 잃지 않는다
-  const el = $('tgo'), on = !!(W.map && W.map.fine && !B.on); $('hud').classList.toggle('town', on); if (!on) { HUD.tk = ''; HUD.pad = 0; HUD.rc = null; return; }
-  const L = townPlaces(), go = W.intent && W.ctrl && W.ctrl.way ? W.intent.q : '', wide = R.w > R.h, key = [W.map.id, R.w, R.h].concat(L.map(q => (q.n ? npcMark(q.n) : '') + (ART['n_' + q.id] && ART['n_' + q.id].ok ? 1 : 0))).join();
-  if (HUD.tk !== key) {
-    HUD.tk = key; el.style.setProperty('--n', wide || L.length < 6 ? L.length : Math.ceil(L.length / 2));
-    el.replaceChildren(...L.map((q, i) => { const m = q.n ? npcMark(q.n) : ''; return h('button', { class: 'tg' + (q.p ? ' out' : ''), 'data-go': q.id, 'aria-label': q.name + ' · ' + q.role + ' · 바로 가기', onclick: () => townVisit(q) }, h('kbd', null, i + 1), h('i', null, placePic(q, 40)), h('span', null, q.p ? q.name : q.role), m ? h('b', null, m) : null); }));
-    const H = el.offsetHeight; HUD.pad = H - 14; $('hud').style.setProperty('--tgh', H + 'px'); if (!G.s.tips.tgo) { G.s.tips.tgo = 1; G.dirty = true; uiLog('아래 얼굴을 누르면 그 사람에게 갑니다. 한 번 더 누르면 바로 도착합니다. 작은 지도를 누르면 마을 전체가 보입니다. ' + (R.keys ? '숫자 글쇠와 휠도 됩니다.' : '두 손가락으로 화면을 넓혀 볼 수 있습니다.'), 'tip'); }
-  }
-  for (const b of el.children) b.classList.toggle('on', b.dataset.go === go);
-  HUD.rc = [...document.querySelectorAll('#me,.pmw,#gold,#btn-menu,#mini,#zone,#quest,.tg')].map(e => e.getBoundingClientRect());      // 이름표가 피할 자리
-}
 function openMap() {      // 지금 있는 곳의 큰 지도: 그림 위의 번호와 아래 목록. 누르면 그리로 간다
   const m = W.map, L = townPlaces(), go = q => { closeModal(); townVisit(q); }, at = (X, Y) => { const [x, y] = mapAt(X, Y); return 'left:' + x + '%;top:' + y + '%'; };
   openModal({
@@ -7931,7 +7907,7 @@ function bindInput() {
     if (mk && B.on) { bMoveKey(mk[0], mk[1]); IN.kt = 0.26; return; }      // 전투에서는 누르는 순간 한 칸, 누르고 있으면 이어서
     if (k === ' ') { if (B.on) battleSpace(); else fieldSpace(); }
     else if (k === 'Enter') { if (B.on) bEndTurn(); else fieldSpace(); }
-    else if (W.map.fine && !B.on && k >= '1' && k <= '9') townVisit(townPlaces()[+k - 1]); else if (k >= '1' && k <= '9') bSkill(+k - 1); else if (k === '0') bBasic();
+    else if (k >= '1' && k <= '9') bSkill(+k - 1); else if (k === '0') bBasic();
     else if (k === 'z') bUndo(); else if (k === 'x') bWait();
     else if (k === 'q') usePotion('hp'); else if (k === 'e') usePotion('mp'); else if (k === 'f') toggleAuto();
     else if (k === 'm' || k === 'c') openMenu('cmd'); else if (k === 'i') openMenu('bag'); else if (k === 'Tab') cycleCmd();

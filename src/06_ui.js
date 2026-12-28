@@ -119,7 +119,6 @@ function hudRebuild() {
     if (!af.childNodes.length) af.append(h('span', { class: 'muted' }, '상성 보통'));
     af.append(h('span', { class: 'muted' }, '사거리 ' + t.range + ' · 이동 ' + Math.floor((t.maxTick - t.ac) / t.mvc) + '칸'));
   } else te.hidden = true;
-  townBar();
   HUD.miniT = 0;
 }
 function setW(el, key, v) { v = Math.round(v * 100); if (HUD.last[key] !== v) { HUD.last[key] = v; el.style.width = v + '%'; } }
@@ -147,28 +146,16 @@ function hudUpdate(dt) {
   }
   const t = W.target;
   if (t && !t.dead) { setW($('tg-hp'), 'tgh', clamp(t.hp / t.maxHp, 0, 1)); setT($('tg-hptxt'), 'tgt', Math.ceil(Math.max(0, t.hp)) + '/' + t.maxHp); }
-  HUD.miniT -= dt; if (HUD.miniT <= 0) { HUD.miniT = 0.25; drawMini(); townBar(); }
+  HUD.miniT -= dt; if (HUD.miniT <= 0) { HUD.miniT = 0.25; drawMini(); HUD.rc = W.map.fine && !B.on ? [...document.querySelectorAll('#me,.pmw,#gold,#btn-menu,#mini,#zone,#quest,#quick>*')].map(e => e.getBoundingClientRect()) : null; }      // rc: 이름표가 피할 자리
   if (W.ctrl) { const [x, y] = mapAt(...feet(W.ctrl)), k = x + '%,' + y + '%'; if (HUD.last.me !== k) { HUD.last.me = k; $('mini-me').style.transform = 'translate(' + k + ')'; $('mini-me').classList.toggle('dn', y < 30); } }
 }
-/* 그림 마을: 아래에 이 마을 사람들의 얼굴이 한 줄로 나온다. 누르면 그 사람에게 뛰어간다(03b_towns 의 townVisit). 번호는 마을 지도, 숫자 글쇠와 같다 */
-function placePic(q, px) {      // 얼굴: 서 있는 그림에서 머리와 어깨만. 사물은 통째로, 나가는 길은 화살표
+function placePic(q, px) {      // 큰 지도 목록의 그림. 얼굴: 서 있는 그림에서 머리와 어깨만. 사물은 통째로, 나가는 길은 화살표
   const cv = mkCanvas(96, 96), g = cv.getContext('2d'); cv.style.width = cv.style.height = px + 'px'; g.imageSmoothingQuality = 'high';
   if (q.p) { g.strokeStyle = '#fbf5e3'; g.lineWidth = 9; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(24, 48); g.lineTo(70, 48); g.moveTo(52, 28); g.lineTo(72, 48); g.lineTo(52, 68); g.stroke(); return cv; }
   const a = q.n.isObj ? null : picOf('n_' + q.id), z = NPC_BUST[q.id] || .42; if (a) { const [x, y, w, H, ax, , p] = a.f.idle, k = 96 / (a.h * p * z); g.drawImage(a.im, x, y, w, H, 48 - ax * k, 6, w * k, H * k); return cv; }
   const f = q.n.spr.get ? q.n.spr.get('idle', 0) : q.n.spr.fr[0], W0 = f.c.width, H0 = f.c.height, k = q.n.isObj ? 86 / Math.max(W0, H0) : 96 / (q.n.spr.h * z * H0 / f.h); g.drawImage(f.c, 48 - W0 * k / 2, q.n.isObj ? 92 - H0 * k : 6 - (f.ay - q.n.spr.h) * H0 / f.h * k, W0 * k, H0 * k); return cv;
 }
 const NPC_BUST = { chief: .46, coal: .48, ferry: .47, fisher: .47, flower: .46, trainer: .44 };      // 얼굴 칸에 담을 크기(키에 견주어). 모자가 큰 사람은 넓게
-function townBar() {      // 0.25초마다 부른다. 단추는 사람·표시·화면 크기가 바뀔 때만 새로 만들어, 연달아 눌러도 두 번째 누름을 잃지 않는다
-  const el = $('tgo'), on = !!(W.map && W.map.fine && !B.on); $('hud').classList.toggle('town', on); if (!on) { HUD.tk = ''; HUD.pad = 0; HUD.rc = null; return; }
-  const L = townPlaces(), go = W.intent && W.ctrl && W.ctrl.way ? W.intent.q : '', wide = R.w > R.h, key = [W.map.id, R.w, R.h].concat(L.map(q => (q.n ? npcMark(q.n) : '') + (ART['n_' + q.id] && ART['n_' + q.id].ok ? 1 : 0))).join();
-  if (HUD.tk !== key) {
-    HUD.tk = key; el.style.setProperty('--n', wide || L.length < 6 ? L.length : Math.ceil(L.length / 2));
-    el.replaceChildren(...L.map((q, i) => { const m = q.n ? npcMark(q.n) : ''; return h('button', { class: 'tg' + (q.p ? ' out' : ''), 'data-go': q.id, 'aria-label': q.name + ' · ' + q.role + ' · 바로 가기', onclick: () => townVisit(q) }, h('kbd', null, i + 1), h('i', null, placePic(q, 40)), h('span', null, q.p ? q.name : q.role), m ? h('b', null, m) : null); }));
-    const H = el.offsetHeight; HUD.pad = H - 14; $('hud').style.setProperty('--tgh', H + 'px'); if (!G.s.tips.tgo) { G.s.tips.tgo = 1; G.dirty = true; uiLog('아래 얼굴을 누르면 그 사람에게 갑니다. 한 번 더 누르면 바로 도착합니다. 작은 지도를 누르면 마을 전체가 보입니다. ' + (R.keys ? '숫자 글쇠와 휠도 됩니다.' : '두 손가락으로 화면을 넓혀 볼 수 있습니다.'), 'tip'); }
-  }
-  for (const b of el.children) b.classList.toggle('on', b.dataset.go === go);
-  HUD.rc = [...document.querySelectorAll('#me,.pmw,#gold,#btn-menu,#mini,#zone,#quest,.tg')].map(e => e.getBoundingClientRect());      // 이름표가 피할 자리
-}
 function openMap() {      // 지금 있는 곳의 큰 지도: 그림 위의 번호와 아래 목록. 누르면 그리로 간다
   const m = W.map, L = townPlaces(), go = q => { closeModal(); townVisit(q); }, at = (X, Y) => { const [x, y] = mapAt(X, Y); return 'left:' + x + '%;top:' + y + '%'; };
   openModal({
