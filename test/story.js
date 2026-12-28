@@ -126,5 +126,8 @@ const { open } = require('./lib');
   await step('long noises (rain, wind) sound for their whole length', async () => {
     const r = await page.evaluate(() => { auInit(); if (!AU.ctx) return 'no sound here'; const f = AU.ctx.createBufferSource.bind(AU.ctx); let n = null; AU.ctx.createBufferSource = () => n = f(); noise(2, .01); delete AU.ctx.createBufferSource; return [n.loop, n.buffer.duration]; }); if (r[0] === false) throw new Error(JSON.stringify(r)); return r;
   });
+  await step('the road to the citadel stays marked as shut until the king has been met', async () => {
+    const r = await page.evaluate(() => { const P = getMap('marsh').portals.find(p => p.to === 'citadel'), k = G.s; G.s = freshSave('한별', 'inf'); G.s.story = {}; G.s.flags = { s0: 1, s1: 1, s2: 1, s3: 1 }; const a = gateShut(P); G.s.story.crown = 1; const b = gateShut(P); G.s = k; return [a, b]; }); if (r.join() !== 'true,false') throw new Error(JSON.stringify(r)); return r;
+  });
   await T.done();
 })();

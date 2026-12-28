@@ -183,7 +183,7 @@ function drawMap(cv, k, r) {      // k: 한 칸의 px, r: 점의 반지름 px. �
   for (const u of W.units) { if (u.dead) continue; if (u.kind === 'npc') dot(u.fx, u.fy, r, '#ffd23f'); else if (u.kind === 'mon') { const big = u.d.elite || u.d.boss; dot(u.fx, u.fy, big ? r * 1.5 : r, big ? '#ffb347' : '#ef4a50'); } }
   for (const p of m.portals) dot(p.x, p.y, r * 1.9, gateShut(p) ? '#ff7a6b' : '#59d0ff');
 }
-const gateShut = p => p.red || !!(p.need && !G.s.flags[p.need]);
+const gateLock = p => !!(p.need && !G.s.flags[p.need]) || !!(p.tale && !G.s.story[p.tale]), gateShut = p => p.red || gateLock(p);      // 보스를 이기거나(need) 이야기를 보아야(tale) 열리는 길
 function drawMini() { const cv = $('mini'), w = cv.clientWidth, d = Math.min(3, window.devicePixelRatio || 1); if (W.map && w) drawMap(cv, w * d / W.map.w, w * d / 72); }      // 화면 해상도 그대로. 전투 중에는 숨어 있어 그리지 않는다
 function uiLog(msg, cls) {
   const el = $('log'), d = h('div', { class: cls || '' }, msg); el.append(d);

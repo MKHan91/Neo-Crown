@@ -341,7 +341,7 @@ function softHi(c, ox, oy) {      // 화면 px 로 그리는 것: 색조, 안개
   }
   if (!B.on) for (const p of m.portals) {
     const x = ((m.fine ? p.X : p.x * 16 + 8) - ox) * S, y = ((m.fine ? p.Y - 16 - 2 * Math.sin(R.time * 3) : p.y * 16 - 8) - oy) * S; if (x < -200 || y < -50 || x > cw + 200 || y > ch + 50) continue;
-    const lock = p.need && !G.s.flags[p.need];
+    const lock = gateLock(p);
     if (m.fine) softPlate(c, (lock ? '잠김 · ' : '') + p.label + ' →', x, y, lock ? '#ffb3a6' : '#cdf4ff', 12.5 * d); else softText(c, (lock ? '잠김 · ' : '') + p.label, x, y, p.red || lock ? '#ffa596' : '#cdf4ff', 13 * d);
   }
   if (W.mode === 'town') for (const n of W.units) {      // 할 말이 있는 사람과 건네는 말
