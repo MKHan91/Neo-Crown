@@ -88,5 +88,12 @@ const { open } = require('./lib');
     });
     if (r.lv !== '111111' || r.out !== 'hero,girl,kai,fin' || r.full || r.hero || r.swap.join() !== 'true,true,hero,girl,kai,noa' || r.exp.join() !== '99,17.25,100' || !r.bench || r.catchUp[1] < 30) throw new Error(JSON.stringify(r)); return r;
   });
+  await step('an early visit to the capital tells nothing; chapter four still comes in order', async () => {
+    const r = await page.evaluate(() => {
+      while (UI.stack.length) closeModal(); if (STY.on) storyHide(); G.paused = 0; B.on = false; const s = G.s = freshSave('한별', 'inf'), at = STORY.findIndex(x => x.id === 'noa'); s.story = Object.fromEntries(STORY.slice(0, at + 1).map(x => [x.id, 1])); s.flags = { s0: 1, s1: 1, s2: 1 }; for (const k of ['town', 'meadow', 'forest', 'mine', 'marsh']) s.seen[k] = 1; W.units = []; startGame(false);
+      const next = () => { while (UI.stack.length) closeModal(); W.grace = 0; storyCheck(); const id = STY.on && STY.sc.id; if (STY.on) storyHide(); G.paused = 0; return id; }; go('haemaru'); const early = next(); for (const id of ['quarrel', 'rain', 'pre_s3', 'post_s3', 'name']) s.story[id] = 1; s.flags.s3 = 1; const now = next(); return [early, now];
+    });
+    if (r.join() !== 'false,square') throw new Error(JSON.stringify(r)); return r;
+  });
   await T.done();
 })();

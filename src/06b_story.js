@@ -550,7 +550,7 @@ const STORY = [
     ]
   },
   {
-    id: 'square', title: '제4장 · 광장의 영웅', when: s => !!s.seen.haemaru, at: onMap('haemaru'), era: 2, next: 'princess', lines: [
+    id: 'square', title: '제4장 · 광장의 영웅', when: s => !!s.story.name && !!s.seen.haemaru, at: onMap('haemaru'), era: 2, next: 'princess', lines: [
       '$royal', '~s23city', '|하얀 성벽, 별이 박힌 광장. 왕도 해마루였다. 광장 한가운데에, 커다란 동상이 서 있었다.',
       '~s23statue', '|번쩍이는 갑옷. 제 키만 한 검. 턱을 높이 들고, 웃고 있었다.',
       '#stone|목숨을 바쳐 세상을 구한 영웅을 기리며',
