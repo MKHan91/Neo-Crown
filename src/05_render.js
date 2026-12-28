@@ -66,7 +66,7 @@ function rigFrame(u, sp) {      // 지금 하는 일에 맞는 동작과 장을 
     return sp.get(st, Math.min(n[st] - 1, Math.round(k * (n[st] - 1))));
   }
   if (u.mv || u.way || u.keyT > 0 || (u.route && u.route.length)) return sp.get('walk', Math.floor(u.anim * 13) % n.walk);
-  if (u.kind === 'cmd' && B.on && B.phase === 'end' && B.win) return sp.get('win', Math.floor(R.time * 7) % n.win);
+  if (u.kind === 'cmd' && B.on && B.phase === 'end' && B.win) return sp.get('win', n === ART_N ? winAt(WIN_T - B.endT - u.ci * .06) : Math.floor(R.time * 7) % n.win);      // 한 사람씩 조금 늦게 움직여 기계처럼 보이지 않게
   if (B.on && !u.off && u.kind !== 'npc' && u.hp < u.maxHp * .3) return sp.get('weak', Math.floor(R.time * 4) % n.weak);
   if (NPC_WORK[u.nid]) { const [st, on, rest] = NPC_WORK[u.nid], t = (R.time + u.id) % (on + rest); if (t < on) return sp.get(st, Math.min(n[st] - 1, Math.floor(t / on * n[st]))); }
   if ((R.time + u.id * 1.37) % 3.7 < .13) return sp.get('blink', 0);
@@ -155,7 +155,7 @@ function softUnit(c, u) {
     }
   } else if (u.kind === 'cmd') {
     softDots(c, u, bx0 - 7, top);
-    if (inB) {
+    if (inB && !(B.phase === 'end' && B.win)) {      // 이겨서 뛰어오를 때는 막대가 얼굴을 가리지 않게 걷는다
       softBar(c, bx0 - 7, top, 14, 2, u.hp / u.maxHp, '#7ce38b', '#1f4a2b', u.ghost);
       c.fillStyle = 'rgba(74,44,70,.85)'; c.fillRect(bx0 - 7, top + 2.7, 14, 1.1); c.fillStyle = '#ffd23f'; c.fillRect(bx0 - 7, top + 2.7, 14 * clamp(u.tick / 100, 0, 1), 1.1);
       if (u.tick > 100) { c.fillStyle = '#fff6c2'; c.fillRect(bx0 - 7, top + 2.7, 14 * clamp((u.tick - 100) / 100, 0, 1), 1.1); }

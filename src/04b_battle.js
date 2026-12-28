@@ -173,7 +173,7 @@ function battleBusy() {
 }
 function checkEnd() {
   const fo = foes().length, al = allies().length;
-  if (!fo || (B.scn && W.scn && W.scn.done)) { B.phase = 'end'; B.win = true; B.endT = 0.75; bSelect(null); return true; }
+  if (!fo || (B.scn && W.scn && W.scn.done)) { B.phase = 'end'; B.win = true; B.endT = WIN_T; bSelect(null); return true; }
   if (!al) { B.phase = 'end'; B.win = false; B.endT = 0.8; bSelect(null); return true; }
   return false;
 }

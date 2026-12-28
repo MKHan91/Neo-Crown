@@ -38,6 +38,22 @@ const { open } = require('./lib');
     });
     if (r.bad.length || !r.guardOnScreen || r.moves < 8) throw new Error(JSON.stringify(r)); return r;
   });
+  await t.step('victory: one leap from the moment the battle is won, weapon up, and the pose is held', async () => {
+    const r = await t.page.evaluate(async () => {
+      const bad = [], c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), n = WIN_AT.length;
+      for (const cls of CLASS_ORDER) for (const sex of ['m', 'f']) {
+        const k = artName(cls, 5, '', sex); await artFetch(k); softCmd(cls, 5, '', sex); const P = WIN_AT.map((_, i) => artPose('win', i, ART[k])), y = P.map(p => -p.dy), top = y.indexOf(Math.max(...y)), last = P[n - 1];
+        if (P[0].k !== 'idle' || y[0] || Math.abs(y[n - 1]) > .1 || y.some((v, i) => i && (i <= top ? v < y[i - 1] - 1e-6 : v > y[i - 1] + 1e-6)) || y[top] < 1.5) bad.push(k + ' does not leap once'); if (cls === 'inf' ? !(last.arm > 1.8) : /mage|priest/.test(cls) ? last.k !== 'up' : cls === 'cav' ? !P.some(p => p.k === 'w1' && p.rot < -.25) : P.some(p => p.k !== 'idle')) bad.push(k + ' pose');
+      }
+      for (const s of ['inf', 'inff']) for (let q = 1; q <= NT; q++) {      // 팔을 오리는 선이 그림과 맞는지: 몸·팔·손·칼이 제자리에 있고 팔 밖은 비어 있다. 보병을 새로 그려 걸리면 02f_art.js 의 SWING_ARM 을 다시 잰다
+        await artFetch(s + q); const a = ART[s + q], [x, y, w, h, ax, ay, px] = a.f.idle; c.width = w; c.height = h; g.drawImage(a.im, x, y, w, h, 0, 0, w, h); const on = (u, v) => g.getImageData(Math.round(ax + (a.arm.x + u) * px), Math.round(ay - (a.arm.y + v) * px), 1, 1).data[3] > 128;
+        if (![[2, 12], [3.8, 12.2], [4.5, 9.4]].every(p => on(...p)) || on(6.2, 12.3) || ![5.8, 6.5, 7.2, 8].every(u => [12.8, 13.4, 14, 14.6].some(v => on(u, v - u)))) bad.push(s + q + ' arm is elsewhere');
+      }
+      dbgParty(20, ['inf', 'mage']); await Promise.all(artParty(G.s).map(artFetch)); go('meadow', 8, 18); fight(); settle(20); foes().forEach(e => { freeOcc(e); e.gone = true; }); W.units = W.units.filter(u => !u.gone); let i = 0; while (B.phase !== 'end' && i++ < 400) worldUpdate(1 / 60);
+      const u = W.ctrl, seen = []; while (B.on && i++ < 900) { const f = unitFrame(u); if (B.phase === 'end') seen.push(WIN_AT.findIndex((_, q) => u.spr.get('win', q) === f)); worldUpdate(1 / 60); } if (seen[0] !== 0 || seen[seen.length - 1] !== n - 1 || seen.some((v, q) => q && v < seen[q - 1])) bad.push('in battle ' + seen.join()); return { bad, frames: seen.length };
+    });
+    if (r.bad.length) throw new Error(JSON.stringify(r).slice(0, 500)); return r;
+  });
   await t.step('until a picture arrives the drawn look stands in, then swaps by itself', async () => {
     const r = await t.page.evaluate(async () => {
       dbgParty(20, ['inf', 'priest']); const k = artName('inf', G.s.cmd[0].tier, G.s.cmd[0].who), a = ART[k]; delete ART[k]; for (const n in _cmdSprS) delete _cmdSprS[n]; applyCmdStats(W.ctrl); const before = W.ctrl.spr.h; await ART[k].wait; return { k, before, after: W.ctrl.spr.h, want: a.h };
