@@ -138,7 +138,7 @@ function migrate(s) {
   return s;
 }
 function serialize() {
-  const s = G.s; W.units.forEach(syncCmd);
+  const s = G.s; W.units.forEach(syncCmd); if (B.on && B.phase === 'mid') for (const c of s.cmd) { const m = calcStats(c); c.hp = m.maxHp; c.mp = m.maxMp; }      // 고비 장면 동안에는 모두 체력 1이지만, 장면이 끝나면 가득 찬다
   if (W.ctrl && W.mode !== 'scn' && W.map) { s.x = W.ctrl.x; s.y = W.ctrl.y; }
   if (B.on && !B.scn) s.cmd.forEach(c => { if (c.hp <= 0) c.hp = 1; });      // 전투 도중에 닫아도 다시 열면 필드에서 이어진다
   s.savedAt = Date.now(); return s;

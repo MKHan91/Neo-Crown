@@ -103,5 +103,9 @@ const { open } = require('./lib');
     await boss(); const r = await page.evaluate(() => { W.auto = true; openMenu('cmd'); const n = UI.stack.length, b = W.scn.boss; hit(allies()[0], b, { mult: 9999 }); for (let i = 0; i < 80 && !STY.on; i++) worldUpdate(.05); const o = [n, UI.stack.length, STY.on && STY.sc.id]; toTitle(); o.push(STY.on, $('story').hidden, $('title').hidden); return o; });
     if (r.join() !== '1,0,mid_s5,false,true,false') throw new Error(JSON.stringify(r)); return r;
   });
+  await step('closing the page during that scene does not leave the party at 1 HP', async () => {
+    await boss(); const r = await page.evaluate(() => { const b = W.scn.boss; hit(allies()[0], b, { mult: 9999 }); sim(4); const low = allies().map(a => a.hp).join(), s = migrate(JSON.parse(JSON.stringify(serialize()))); storyEnd(); return [low, s.cmd.every(c => c.hp === calcStats(c).maxHp && c.mp === calcStats(c).maxMp)]; });
+    if (r.join('|') !== '1,1,1,1|true') throw new Error(JSON.stringify(r)); return r;
+  });
   await T.done();
 })();
