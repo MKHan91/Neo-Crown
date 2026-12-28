@@ -32,16 +32,18 @@ function picObj(k) {      // 그림이 왔으면 구운 것, 아니면 null
 function picStill(key) { const a = picOf(key); if (!a) return null; const [x, y, w, h, ax, ay, px] = a.f.idle; return sprS(-ax / px - .5, -ay / px - .5, (w - ax) / px + .5, (h - ay) / px + .5, g => { g.imageSmoothingQuality = 'high'; g.drawImage(a.im, x, y, w, h, -ax / px, -ay / px, w / px, h / px); }); }
 /* 바닥: 지역마다 한 장으로 된 그림 art/g_<지역>.webp(만드는 도구는 tools/ground.py). 들판은 그대로 펴고, 전투는 칸마다 잘라 비스듬히 눕힌다 */
 function picTile(g, key) { const a = picOf(key); if (!a) return null; const p = g.createPattern(a.im, 'repeat'), k = a.u / a.im.width; p.setTransform(new DOMMatrix([k, 0, 0, k, 0, 0])); return p; }
-function tinyPic(m, b64) { if (!m.tiny) { m.tiny = new Image(); m.tiny.onload = () => { if (!(m.gp || picOf(m.pic))) picMini(m, m.tiny); }; m.tiny.src = 'data:image/webp;base64,' + b64; } return m.tiny.complete && m.tiny.naturalWidth ? m.tiny : null; }      // 그림이 오기 전에 늘려 깔아 둘 작은 그림
+function tinyPic(m, b64) { if (!m.tiny) { m.tiny = new Image(); m.tiny.src = 'data:image/webp;base64,' + b64; } return m.tiny.complete && m.tiny.naturalWidth ? m.tiny : null; }      // 그림이 오기 전에 늘려 깔아 둘 작은 그림
 function groundOf(m) {      // { c: 그림, k: 한 단위의 px, pic }. 그림이 없는 지도는 코드로 칠한다
   const key = 'g_' + m.id, a = picOf(key); if (a) return m.gp || (m.gp = { c: a.im, k: a.im.naturalWidth / (m.w * 16), pic: 1 });
   if (ART_META[key]) { const t = tinyPic(m, ART_META[key].tiny); return t && { c: t, k: t.naturalWidth / (m.w * 16), pic: 1 }; }
   if (!m.groundS) bakeGroundSoft(m); return { c: m.groundS, k: GS };
 }
-function picBack(m) { const k = m.pic || 'g_' + m.id, a = picOf(k), q = ART_META[k]; if (a) picMini(m, a.im); else if (q) tinyPic(m, q.tiny); }      // 지도에 들어설 때 작은 지도를 그림으로 바꾼다
-function picMini(m, im) {      // 작은 지도: 바닥 그림을 줄이고 나무와 바위를 점으로 찍는다
-  const k = m.mk = 3, c = m.mini.width === m.w * k ? m.mini : (m.mini = mkCanvas(m.w * k, m.h * k)), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height);
-  if (!m.pic) for (let y = 0; y < m.h; y++) for (const o of m.objs[y]) if (m.solid[y * m.w + o.x] && o.k !== m.wallKey) { g.fillStyle = m.theme.grass ? shade(m.theme.grass[1], .72) : '#cfc6e6'; g.beginPath(); g.arc((o.x + .5) * k, (y + .5) * k, k * .62, 0, 7); g.fill(); }
+const MAP_K = 20;      // 지도 그림에서 한 칸의 px
+function mapBase(m) {      // 지도 그림: 바닥 그림을 줄이고, 나무와 바위를 들판에 보이는 모습 그대로 작게 얹는다. 새 그림이 오면 m.mini 를 비워 다시 만든다
+  if (m.mini) return m.mini; const key = m.pic || 'g_' + m.id, a = picOf(key), q = ART_META[key], im = a ? a.im : q ? tinyPic(m, q.tiny) : groundOf(m).c; if (!im) return null;
+  const c = m.mini = mkCanvas(m.w * MAP_K, m.h * MAP_K), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height); g.scale(MAP_K / 16, MAP_K / 16);
+  for (let y = 0; y < m.h; y++) for (const o of m.objs[y]) { let p = o.k !== m.wallKey && G.spr.obj[o.k]; if (!p) continue; if (p.length) p = p[o.v || 0]; g.drawImage(p.c, o.x * 16 + 8 - p.ax, y * 16 + 16 - p.ay, p.w, p.h); }
+  return c;
 }
 function picPreload(m) {      // 지역에 들어설 때 그곳에 나올 그림을 미리 받는다
   const L = new Set(['c_' + m.def.theme, 'g_' + m.id]), meet = { forest: 'grove', mine: 'tunnel', marsh: 'snare', citadel: 'gate', abyss: 'hall' }[m.id]; if (meet) L.add('b_' + meet);      // 새 동료를 만나는 자리
@@ -49,8 +51,8 @@ function picPreload(m) {      // 지역에 들어설 때 그곳에 나올 그림
   for (const row of m.objs) for (const o of row) L.add('o_' + o.k); for (const n of m.npcs) L.add(n.obj ? 'o_' + n.obj : 'n_' + n.id); for (const g of m.def.spawns || []) L.add('m_' + ((MON[g[0]] || {}).look || g[0])); L.forEach(artFetch);
 }
 function picReady(k) {      // 뒤늦게 온 그림: 구워 둔 옛 모습을 버린다
-  if (k.startsWith('o_')) { const n = k.slice(2); if (G.spr.obj) { delete G.spr.obj[n]; for (const u of W.units || []) if (u.nobj === n) { const o = G.spr.obj[n], q = Array.isArray(o) ? o[0] : o; u.spr = { fr: [q], mode: 'one', h: q.h }; } } }
+  if (k.startsWith('o_')) { const n = k.slice(2); if (G.spr.obj) { delete G.spr.obj[n]; for (const u of W.units || []) if (u.nobj === n) { const o = G.spr.obj[n], q = Array.isArray(o) ? o[0] : o; u.spr = { fr: [q], mode: 'one', h: q.h }; } if (W.map) { W.map.mini = null; HUD.miniT = .5; } } }      // 사물 그림은 줄줄이 오니 모아서 한 번에 지도를 고친다
   else if (k.startsWith('b_')) { if (STY.on && STY.bg === k.slice(2)) storyBg(STY.bg, true); }
   else if (k.startsWith('p_')) { if (G.spr.pet) delete G.spr.pet[k.slice(2, -1)]; }
-  else if (/^[gct]_/.test(k) && W.map) { const m = W.map, big = k === 'g_' + m.id || k === m.pic; if (big) picMini(m, ART[k].im); if (big || k === 'c_' + m.def.theme) { ISO.rect = null; ISO.rockOf = null; } }
+  else if (/^[gct]_/.test(k) && W.map) { const m = W.map, big = k === 'g_' + m.id || k === m.pic; if (big) m.mini = null; if (big || k === 'c_' + m.def.theme) { ISO.rect = null; ISO.rockOf = null; } }
 }

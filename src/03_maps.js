@@ -1,13 +1,13 @@
 /* ================= 03 maps · 지형 생성과 바닥 그리기 ================= */
 const T_GRASS = 0, T_GRASS2 = 1, T_PATH = 2, T_WATER = 3, T_STONE = 4, T_CAVE = 5, T_FLOOR = 6, T_CARPET = 7, T_WOOD = 8, T_WALL = 9;
 const THEMES = {
-  town: { grass: ['#6aae58', '#579a49', '#84c66c'], grass2: ['#62a652', '#519244', '#7abc64'], path: ['#d2b47e', '#bb9b66', '#e4cc9c'], water: ['#3d7fd6', '#2f67b5', '#74aef2'], stone: ['#a2a7b2', '#868c98', '#bcc1cb'], bg: '#2f6b3a', flowers: 1, night: 1, mini: '#5a9a4c' },
-  meadow: { grass: ['#62a84f', '#519443', '#7cc063'], grass2: ['#58a04a', '#478a3d', '#70b85a'], path: ['#cfae76', '#b89460', '#e0c592'], water: ['#3d7fd6', '#2f67b5', '#74aef2'], bg: '#2f6b3a', flowers: 1, night: 1, mini: '#5a9a4c' },
-  forest: { grass: ['#3f7d48', '#336a3d', '#55985c'], grass2: ['#387241', '#2d5f37', '#4c8c54'], path: ['#a58f63', '#8c7750', '#baa57a'], water: ['#2f6f9e', '#255b84', '#5a9bc4'], bg: '#1f4a2b', night: 1, mini: '#3a7243' },
-  mine: { cave: ['#4b4658', '#3c3748', '#5c566b'], path: ['#5d5566', '#4a4354', '#6e6678'], wall: ['#5a5468', '#3a3648'], bg: '#15121c', mini: '#4b4658' },
-  marsh: { grass: ['#4c6e52', '#3e5c45', '#5e8263'], grass2: ['#5f5a40', '#4d4934', '#726c4f'], path: ['#7a7050', '#645c40', '#8e8462'], water: ['#2e5e63', '#244c51', '#4a8a88'], bg: '#1e3a36', fog: 1, night: 1, mini: '#4c6e52' },
-  citadel: { floor: ['#3d4156', '#2e3144', '#4e536c'], carpet: ['#8e2a3a', '#6f1f2c', '#d7a544'], wall: ['#565a72', '#34374a'], bg: '#0e0d18', mini: '#3d4156' },
-  abyss: { floor: ['#33294f', '#251d3c', '#463a68'], carpet: ['#4a2a86', '#351d64', '#9a7ae0'], wall: ['#4c4474', '#2a2446'], bg: '#080612', mini: '#33294f' },
+  town: { grass: ['#6aae58', '#579a49', '#84c66c'], grass2: ['#62a652', '#519244', '#7abc64'], path: ['#d2b47e', '#bb9b66', '#e4cc9c'], water: ['#3d7fd6', '#2f67b5', '#74aef2'], stone: ['#a2a7b2', '#868c98', '#bcc1cb'], bg: '#2f6b3a', flowers: 1, night: 1 },
+  meadow: { grass: ['#62a84f', '#519443', '#7cc063'], grass2: ['#58a04a', '#478a3d', '#70b85a'], path: ['#cfae76', '#b89460', '#e0c592'], water: ['#3d7fd6', '#2f67b5', '#74aef2'], bg: '#2f6b3a', flowers: 1, night: 1 },
+  forest: { grass: ['#3f7d48', '#336a3d', '#55985c'], grass2: ['#387241', '#2d5f37', '#4c8c54'], path: ['#a58f63', '#8c7750', '#baa57a'], water: ['#2f6f9e', '#255b84', '#5a9bc4'], bg: '#1f4a2b', night: 1 },
+  mine: { cave: ['#4b4658', '#3c3748', '#5c566b'], path: ['#5d5566', '#4a4354', '#6e6678'], wall: ['#5a5468', '#3a3648'], bg: '#15121c' },
+  marsh: { grass: ['#4c6e52', '#3e5c45', '#5e8263'], grass2: ['#5f5a40', '#4d4934', '#726c4f'], path: ['#7a7050', '#645c40', '#8e8462'], water: ['#2e5e63', '#244c51', '#4a8a88'], bg: '#1e3a36', fog: 1, night: 1 },
+  citadel: { floor: ['#3d4156', '#2e3144', '#4e536c'], carpet: ['#8e2a3a', '#6f1f2c', '#d7a544'], wall: ['#565a72', '#34374a'], bg: '#0e0d18' },
+  abyss: { floor: ['#33294f', '#251d3c', '#463a68'], carpet: ['#4a2a86', '#351d64', '#9a7ae0'], wall: ['#4c4474', '#2a2446'], bg: '#080612' },
 };
 function tileAt(m, x, y) { return (x < 0 || y < 0 || x >= m.w || y >= m.h) ? -1 : m.tiles[y * m.w + x]; }
 function addObj(m, x, y, k, solid, extra) {
@@ -275,16 +275,6 @@ const MAP_BUILD = {
   scn0: buildArena, scn5: buildArena, scn1: buildArena, scn2: buildArena, scn3: buildArena, scn4: buildArena,
 };
 
-function bakeGround(m) {
-  // 미니맵
-  const mc = mkCanvas(m.w, m.h), mg = mc.getContext('2d'), th = m.theme;
-  for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) {
-    const i = y * m.w + x, t = m.tiles[i];
-    mg.fillStyle = t === T_WATER ? '#3a6fb0' : (m.solid[i] ? '#1b1826' : (t === T_PATH || t === T_STONE || t === T_CARPET || t === T_WOOD ? '#c9b07a' : th.mini));
-    mg.fillRect(x, y, 1, 1);
-  }
-  m.mini = mc;
-}
 const _maps = {};
 function getMap(id) {
   if (_maps[id]) return _maps[id];
@@ -292,12 +282,12 @@ function getMap(id) {
   const m = { id, def, name: def.name, w, h, theme: THEMES[def.theme], tiles: new Uint8Array(w * h), solid: new Uint8Array(w * h), objs: [], portals: [], npcs: [], lights: [], safe: !!def.safe, dark: !!def.dark, entry: null, P };
   for (let y = 0; y < h; y++) m.objs.push([]);
   for (const k in _maps) delete _maps[k];      // 메모리 절약: 지금 맵만 남긴다
-  if (P) { buildPicTown(m); m.mini = mkCanvas(1, 1); picBack(m); return _maps[id] = m; }      // 그림 한 장으로 된 마을
+  if (P) { buildPicTown(m); mapBase(m); return _maps[id] = m; }      // 그림 한 장으로 된 마을
   MAP_BUILD[id](m, rng);
   if (!m.entry) { const e = ZONE_ENTRY[id]; m.entry = { x: e[0], y: e[1] }; }
   m.solid[m.entry.y * w + m.entry.x] = 0;
   m.reach = flood(m, m.entry.x, m.entry.y);
-  bakeGround(m); picBack(m);
+  mapBase(m);
   _maps[id] = m;
   return m;
 }

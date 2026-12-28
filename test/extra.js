@@ -101,6 +101,19 @@ const path = require('path');
     const st = await page.evaluate(() => ({ started: G.started, title: !document.getElementById('title').hidden, saved: localStorage.getItem(SAVE_KEY) }));
     return { w, st };
   });
+  await step('the map: smooth, up to date, shows where the hero stands, opens large in every field and dungeon, and leads to its gates', async () => {
+    const at = (box, pin) => page.evaluate(([box, pin]) => { const b = document.querySelector(box).getBoundingClientRect(), p = document.querySelector(pin).getBoundingClientRect(), [X, Y] = feet(W.ctrl); return Math.hypot(p.x - b.x - X / W.map.w / 16 * b.width, p.y - b.y - Y / W.map.h / 16 * b.height); }, [box, pin]), out = {};
+    for (const [z, x, y] of [['meadow', 24, 20], ['forest', 31, 24], ['mine', 26, 20], ['marsh', 22, 21], ['citadel', 20, 18], ['abyss', 20, 6]]) {
+      await page.evaluate(([z, x, y]) => { while (UI.stack.length) closeModal(); dbgParty(30, ['inf']); Object.assign(G.s.flags, { s0: 1, s1: 1, s2: 1, s3: 1, s4: 1 }); go(z, x, y); W.grace = 99; }, [z, x, y]); await sleep(1500); const o = out[z] = {};
+      Object.assign(o, await page.evaluate(() => { const c = document.querySelector('#mini'), sig = c => c.getContext('2d').getImageData(0, 0, c.width, c.height).data.reduce((a, v) => (a * 31 + v) | 0, 7), a = sig(W.map.mini); W.map.mini = null; return { sharp: c.width >= c.clientWidth * devicePixelRatio - 1 && getComputedStyle(c).imageRendering === 'auto', fresh: a === sig(mapBase(W.map)) }; }));
+      o.off = [await at('#mini', '#mini-me .me-pin')]; await page.touchscreen.tap(...await page.evaluate(() => { const b = document.querySelector('#mini').getBoundingClientRect(); return [b.x + 20, b.y + 20]; })); await sleep(250);
+      if (z === 'meadow') await shot('44_map'); o.off.push(await at('.tm-pic', '.tm-pic .me-pin')); o.pins = await page.evaluate(() => document.querySelectorAll('.tm-pin').length === W.map.portals.length);
+      o.to = await page.evaluate(z => { const f0 = fadeTo, L = W.map.portals, N = L.length, seen = []; fadeTo = fn => fn(); for (let i = 0; i < N; i++) { if (!UI.stack.length) openMap(); document.querySelectorAll('.tm-row')[i].click(); W.units = W.units.filter(u => u.kind !== 'mon'); W.occ.fill(null); sim(40); seen.push(W.map.id !== z ? W.map.id : (document.querySelector('.modal h2') || {}).textContent); while (UI.stack.length) closeModal(); if (W.map.id !== z) go(z); } fadeTo = f0; return seen; }, z);
+      o.want = await page.evaluate(() => W.map.portals.map(p => p.to || '')); if (!o.sharp || !o.fresh || !o.pins || o.off.some(d => d > 1.2) || o.to.length !== o.want.length || o.to.some((v, i) => !v || (o.want[i] && v !== o.want[i]))) throw new Error(z + ' ' + JSON.stringify(o));
+    }
+    return Object.fromEntries(Object.entries(out).map(([k, o]) => [k, o.to.join()]));
+  });
+
   await step('party strip: labels, and faces that stay put', async () => {
     const r = await page.evaluate(() => {
       dbgParty(18, ['inf', 'priest', 'pike']); G.s.cmd[1].exp = Math.round(expNeed(18) * .48); go('forest', 20, 20); hudRebuild(); const pic = () => [...document.querySelectorAll('.pm canvas')], a = pic(), o = { txt: [...document.querySelectorAll('.pmw small')].map(e => [...e.children].map(x => x.textContent).join(' ')) };

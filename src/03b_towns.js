@@ -1,8 +1,8 @@
 /* ================= 03b towns · 그림 한 장으로 된 마을 =================
-   마을은 art/t_<마을>.webp 한 장이다. 걸을 수 있는 땅(walk)·사람을 가리는 물건(occ)·원근(sc)은 자리표 ART_META['t_<마을>'] 에 있다(만드는 도구와 뜻은 tools/town.py).
+   마을은 art/t_<마을>.webp 한 장이다. 걸을 수 있는 땅(walk)·사람을 가리는 물건(occ)은 자리표 ART_META['t_<마을>'] 에 있다(만드는 도구와 뜻은 tools/town.py).
    여기에는 사람 자리와 문, 연기와 불빛만 적는다. 좌표는 모두 그림을 그린 크기(1664×1248)의 px 이고, 게임에서는 단위(한 칸 16)로 바꿔 쓴다.
-   칸은 저장·작은 지도·곁에 있는지 볼 때만 쓴다. 걷는 것은 4단위 눈금 위에서 어느 쪽으로든 곧게 걷고, 먼 곳에서는 작아진다. */
-const TOWN_V = 88, TOWN_RUN = 1.45, FINE = 4;      // 걷는 빠르기(단위/초), 바로가기로 갈 때는 그 몇 배, 걷는 땅 한 눈
+   칸은 저장·작은 지도·곁에 있는지 볼 때만 쓴다. 걷는 것은 4단위 눈금 위에서 어느 쪽으로든 곧게 걷는다. */
+const TOWN_K = 1.1, TOWN_V = 88, TOWN_RUN = 1.45, FINE = 4;      // 사람 크기(어느 마을 어디에 서도 같다), 걷는 빠르기(단위/초), 바로가기로 갈 때는 그 몇 배, 걷는 땅 한 눈
 const TOWNS = {      // people: [누구, x, y, {face 보는 쪽, r [막는 자리 가로, 세로, 옆으로], at 말을 걸 때 설 곳}] · exits: 나가는 문(in 은 그 길로 들어왔을 때 서는 곳) · walkers: [누구, 빠르기, 들르는 곳들, 덧붙일 것]
   town: {
     sub: '해가 가장 먼저 뜨는 언덕 마을', entry: [853, 850],
@@ -43,7 +43,6 @@ const TOWNS = {      // people: [누구, x, y, {face 보는 쪽, r [막는 자�
 const townPic = id => (TOWNS[id] && ART_META['t_' + id]) || null;
 const toUnit = (m, q) => [q[0] / m.P.px, (q[1] - m.P.top) / m.P.px];      // 그림 px → 단위
 const feet = u => [u.fx * 16 + 8, u.fy * 16 + 14];
-function townScale(m, Y) { const [y0, s0, y1, s1] = m.P.sc; return Math.max(.3, s0 + (Y - y0) * (s1 - s0) / (y1 - y0)); }
 const fineAt = (F, X, Y) => { const x = X / FINE | 0, y = Y / FINE | 0; return X >= 0 && Y >= 0 && x < F.w && y < F.h && F.b[y * F.w + x]; };
 function fineNear(F, X, Y) {      // 그 자리에서 가장 가까운 걸을 수 있는 눈
   const cx = Math.floor(X / FINE), cy = Math.floor(Y / FINE); let best = -1, bd = 1e9;
@@ -77,7 +76,7 @@ function buildPicTown(m) {
   const T = TOWNS[m.id], P = m.P, F = m.fine = { w: m.w * 16 / FINE, h: m.h * 16 / FINE }, n = F.w * F.h, raw = atob(P.walk); F.b = new Uint8Array(n); for (let i = 0; i < n; i++) F.b[i] = raw.charCodeAt(i >> 3) >> (7 - (i & 7)) & 1;
   m.pic = 't_' + m.id; m.tiles.fill(T_GRASS); const at = q => { const [X, Y] = toUnit(m, q); return { X, Y, fx: (X - 8) / 16, fy: (Y - 14) / 16, x: Math.round((X - 8) / 16), y: Math.round((Y - 14) / 16) }; };
   for (const [id, x, y, o] of T.people) {      // 서 있는 사람 둘레는 비켜 간다
-    const q = at([x, y]), s = townScale(m, q.Y), [rx, ry, ox] = (o && o.r) || [7, 3.4]; m.npcs.push(Object.assign({ id }, q, o));
+    const q = at([x, y]), s = TOWN_K, [rx, ry, ox] = (o && o.r) || [7, 3.4]; m.npcs.push(Object.assign({ id }, q, o));
     for (let yy = Math.floor((q.Y - ry * s) / FINE); yy <= (q.Y + ry * s) / FINE; yy++) for (let xx = Math.floor((q.X + (ox || 0) * s - rx * s) / FINE); xx <= (q.X + (ox || 0) * s + rx * s) / FINE; xx++) if (xx >= 0 && yy >= 0 && xx < F.w && yy < F.h) F.b[yy * F.w + xx] = 0;
   }
   m.entry = at(T.entry); const s0 = fineNear(F, m.entry.X, m.entry.Y), seen = new Uint8Array(n), q = [s0]; seen[s0] = 1;      // 들머리에서 닿는 땅만 남긴다
@@ -97,8 +96,8 @@ function townPut(u, x, y) {      // 칸 자리에서 가장 가까운 걸을 수
 }
 function townTile(u) { const x = Math.round(u.fx), y = Math.round(u.fy), i = y * W.map.w + x; if (x !== u.x || y !== u.y) { freeOcc(u); u.x = x; u.y = y; } if (inMap(x, y) && !W.occ[i]) W.occ[i] = u; }
 function townGo(u, X, Y) { const [a, b] = feet(u), L = finePath(W.map, a, b, X, Y); u.way = L.length ? L : null; return !!u.way; }
-function wayStep(u, dt, solid) {      // 길을 따라 걷는다. 위아래로는 땅이 누워 보여 조금 천천히, 먼 곳에서는 작아진 만큼 천천히
-  const s = townScale(W.map, u.fy * 16 + 14); let left = TOWN_V * (u.v || 1) * s * dt;
+function wayStep(u, dt, solid) {      // 길을 따라 걷는다. 위아래로는 땅이 누워 보여 조금 천천히
+  const s = TOWN_K; let left = TOWN_V * (u.v || 1) * s * dt;
   while (left > .001 && u.way.length) {
     const q = u.way[0], [X, Y] = feet(u), dx = q[0] - X, dy = q[1] - Y, d = Math.hypot(dx, dy * 1.22), k = d <= left ? 1 : left / d;
     if (Math.abs(dx) > .6 && Math.abs(dx) > Math.abs(dy) * .22) u.face = dx > 0 ? 1 : -1;
@@ -106,9 +105,9 @@ function wayStep(u, dt, solid) {      // 길을 따라 걷는다. 위아래로�
   }
   if (!u.way.length) u.way = null; if (solid) townTile(u);
 }
-function townDoor(u) { const [X, Y] = feet(u), m = W.map; return m.portals.find(p => Math.hypot(p.X - X, (p.Y - Y) * 1.5) < p.r * townScale(m, p.Y)); }
+function townDoor(u) { const [X, Y] = feet(u), m = W.map; return m.portals.find(p => Math.hypot(p.X - X, (p.Y - Y) * 1.5) < p.r * TOWN_K); }
 function talkSpot(n) {      // 말을 걸 때 설 곳: 정해 둔 자리, 없으면 바라보는 쪽 앞
-  const m = W.map, [X, Y] = feet(n), s = townScale(m, Y), d = (m.npcs.find(q => q.id === n.nid) || {}).at; if (d) return toUnit(m, d); const u = W.ctrl, side = feet(u)[0] < X ? -1 : 1; for (const k of [side, -side]) if (fineAt(m.fine, X + k * 15 * s, Y + 2.5 * s)) return [X + k * 15 * s, Y + 2.5 * s]; return fineXY(m.fine, fineNear(m.fine, X, Y + 8 * s));
+  const m = W.map, [X, Y] = feet(n), s = TOWN_K, d = (m.npcs.find(q => q.id === n.nid) || {}).at; if (d) return toUnit(m, d); const u = W.ctrl, side = feet(u)[0] < X ? -1 : 1; for (const k of [side, -side]) if (fineAt(m.fine, X + k * 15 * s, Y + 2.5 * s)) return [X + k * 15 * s, Y + 2.5 * s]; return fineXY(m.fine, fineNear(m.fine, X, Y + 8 * s));
 }
 function townCtl(u) {      // 마을에서 시킨 일을 한다
   const it = W.intent; u.v = (it && it.run) || 1; if (!it) { return; }
@@ -125,7 +124,7 @@ function townSteer(u, F, X, Y, a0, k, far) {      // 누른 쪽이 막혔으면 
   return null;
 }
 function townKeys(u, dx, dy, dt) {      // 방향키: 누르는 쪽으로. 길이 비스듬하면 길을 따라간다
-  const m = W.map, F = m.fine, [X, Y] = feet(u), s = townScale(m, Y), k = TOWN_V * s * dt, nx = X + dx * k, ny = Y + dy * k * .82; if (W.auto) W.auto = false;
+  const m = W.map, F = m.fine, [X, Y] = feet(u), s = TOWN_K, k = TOWN_V * s * dt, nx = X + dx * k, ny = Y + dy * k * .82; if (W.auto) W.auto = false;
   if (!u.keyGo) { u.way = null; W.intent = null; u.keyGo = 1; } if (dx) u.face = dx;
   const n = W.units.find(v => v.kind === 'npc' && Math.hypot(feet(v)[0] - nx, (feet(v)[1] - ny) * 1.6) < 13 * s); if (n && (feet(n)[0] - X) * dx + (feet(n)[1] - Y) * dy > 0 && !IN.npcLock && !(fineAt(F, nx, ny))) { IN.npcLock = true; W.intent = null; uiNpc(n.nid); return; }
   const q = townSteer(u, F, X, Y, Math.atan2(dy, dx), k, 14 * s); if (!q) return;
@@ -133,15 +132,16 @@ function townKeys(u, dx, dy, dt) {      // 방향키: 누르는 쪽으로. 길�
 }
 function townPick(X, Y) {      // 눌린 곳의 사람. 없으면 그 집에 사는 사람
   const m = W.map, px = R.dpr / R.S; let best = null, bd = 1e9;      // px: 화면 1px 이 몇 단위인가. 작은 화면에서도 손끝만큼은 눌린다
-  for (const u of W.units) { if (u.kind !== 'npc') continue; const [x, y] = feet(u), s = townScale(m, y), h = u.spr.h * s, d = Math.hypot(X - x, (Y - (y - h * .45)) * .6); if (Math.abs(X - x) < Math.max(11 * s, 22 * px) && Y > y - h - 30 * px && Y < y + Math.max(6, 12 * px) && d < bd) { bd = d; best = u; } }
+  for (const u of W.units) { if (u.kind !== 'npc') continue; const [x, y] = feet(u), s = TOWN_K, h = u.spr.h * s, d = Math.hypot(X - x, (Y - (y - h * .45)) * .6); if (Math.abs(X - x) < Math.max(11 * s, 22 * px) && Y > y - h - 30 * px && Y < y + Math.max(6, 12 * px) && d < bd) { bd = d; best = u; } }
   if (best) return best; const o = m.occ.find(q => q.npc && X > q.x0 && X < q.x1 && Y > q.y0 && Y < q.y1 && q.polys.some(L => inPoly(L, X, Y))); return o ? W.units.find(u => u.nid === o.npc) || null : null;
 }
 function townTap(tx, ty) { const u = W.ctrl, X = tx * 16, Y = ty * 16, n = townPick(X, Y); if (!u || u.dead) return; if (n) { W.intent = { type: 'npc', npc: n }; sfx('ui'); return; } W.intent = { type: 'move', X, Y }; const F = W.map.fine, q = fineAt(F, X, Y) ? [X, Y] : fineXY(F, fineNear(F, X, Y)); fx('mark', (q[0] - 8) / 16, (q[1] - 14) / 16 + .375, { dur: .35 }); }
 
 /* ---------- 길 안내 ---------- */
 function townNear(r) { const u = W.ctrl; let n = null, bd = r; if (u) for (const v of W.units) if (v.kind === 'npc') { const d = Math.hypot(v.fx - u.fx, (v.fy - u.fy) * 1.4); if (d < bd) { bd = d; n = v; } } return n; }      // 바로 곁의 사람
-function townPlaces() { const m = W.map; return W.units.filter(u => u.kind === 'npc').map(n => ({ id: n.nid, n, name: n.name, role: n.role })).concat(m.portals.map(p => ({ id: '→' + p.to, p, name: p.label, role: '나가는 길' }))); }      // 이 마을의 갈 곳. 단추와 지도의 번호가 이 순서다
-function townVisit(q) {      // 그곳까지 뛰어간다. 가는 중에 한 번 더 고르면 바로 그 앞에 선다
+function townPlaces() { const m = W.map; return W.units.filter(u => u.kind === 'npc').map(n => ({ id: n.nid, n, name: n.name, role: n.role })).concat(m.portals.map(p => ({ id: '→' + (p.to || p.scn), p, name: p.label, role: p.scn ? '시나리오' : gateShut(p) ? '잠김' : '나가는 길' }))); }      // 이곳에서 갈 곳. 단추와 지도의 번호가 이 순서다
+function townVisit(q) {      // 그곳까지 뛰어간다. 가는 중에 한 번 더 고르면 바로 그 앞에 선다. 들판과 던전에서는 걸어간다
+  if (!W.map.fine) { cmdTapTile(q.p.x, q.p.y); return; }
   const u = W.ctrl, it = W.intent; if (!q || !u || u.dead || W.leap) return; const [X, Y] = q.n ? talkSpot(q.n) : [q.p.X, q.p.Y];
   if (it && it.q === q.id && u.way) { W.leap = 1; fadeTo(() => { W.leap = 0; if (!W.map || !W.map.fine) return; townPut(u, (X - 8) / 16, (Y - 14) / 16); W.intent = q.n ? { type: 'npc', npc: q.n } : null; setupPet(); camSnap(); if (q.p) usePortal(q.p); }); return; }
   sfx('ui'); W.intent = q.n ? { type: 'npc', npc: q.n, run: TOWN_RUN, q: q.id } : { type: 'move', X, Y, run: TOWN_RUN, q: q.id };
@@ -194,14 +194,14 @@ function townSail(c, X, Y, r) {      // 돌아가는 풍차 날개
 }
 function townUnder(c, m, ox, oy, vw, vh) {      // 사람 발밑에 깔리는 움직임: 물결, 연기, 불빛, 풍차, 새
   const t = R.time, see = (x, y, r) => x > ox - r && x < ox + vw + r && y > oy - r && y < oy + vh + r;
-  c.strokeStyle = '#ffffff'; for (const [x, y, p, w] of m.glint) { if (!see(x, y, 6)) continue; const q = t * 1.2 + p, a = Math.sin(q); if (a < .1) continue; const s = townScale(m, y); c.globalAlpha = a * .55; c.lineWidth = .55 * s; c.beginPath(); c.moveTo(x - w * s + Math.sin(q * .5), y); c.quadraticCurveTo(x, y - 1.1 * s, x + w * s, y); c.stroke(); } c.globalAlpha = 1;
+  c.strokeStyle = '#ffffff'; for (const [x, y, p, w] of m.glint) { if (!see(x, y, 6)) continue; const q = t * 1.2 + p, a = Math.sin(q); if (a < .1) continue; const s = TOWN_K; c.globalAlpha = a * .55; c.lineWidth = .55 * s; c.beginPath(); c.moveTo(x - w * s + Math.sin(q * .5), y); c.quadraticCurveTo(x, y - 1.1 * s, x + w * s, y); c.stroke(); } c.globalAlpha = 1;
   if (m.sail && see(m.sail[0], m.sail[1], 50)) townSail(c, ...m.sail);
   if (m.birds) { c.strokeStyle = 'rgba(60,40,60,.7)'; for (let i = 0; i < 6; i++) { const span = m.w * 16 + 160, x = (t * 11 + i * 9 + (i % 3) * 6 + (i > 3 ? 330 : 0)) % span - 80, y = 34 + (i % 3) * 7 + Math.abs((i % 4) - 1.5) * 4 + Math.sin(t * .5 + i) * 3, f = Math.sin(t * 7 + i * 1.7) * 1.6; if (!see(x, y, 8)) continue; c.lineWidth = .8; c.beginPath(); c.moveTo(x - 4, y - f); c.quadraticCurveTo(x - 1.6, y - 1.4 - f * .3, x, y); c.quadraticCurveTo(x + 1.6, y - 1.4 - f * .3, x + 4, y - f); c.stroke(); } }
   c.strokeStyle = '#ffffff'; for (const [x, y0, y1, w] of m.falls) if (see(x, y0, 40)) for (let i = 0; i < 9; i++) { const k = (t * .9 + i * .37) % 1, X = x + ((i * .618) % 1 - .5) * w, Y = y0 + (y1 - y0) * k; c.globalAlpha = Math.sin(k * 3.14) * .8; c.lineWidth = w * .05 + .2; c.beginPath(); c.moveTo(X, Y); c.lineTo(X, Math.min(y1, Y + (y1 - y0) * .2)); c.stroke(); } c.globalAlpha = 1;      // 폭포
   c.save(); c.globalCompositeOperation = 'lighter'; for (const [x, y, r, col] of m.glowL) if (see(x, y, r)) { c.globalAlpha = .26 + .08 * Math.sin(t * 7 + x) + .06 * Math.sin(t * 16.3 + y); sGlow(c, x, y, r, col, .8); } c.restore();
-  const u = W.ctrl; if (u && u.way && W.intent && W.intent.on) { let [x, y] = feet(u), k = 9 - (t * 26) % 9; for (const q of u.way) { const D = Math.hypot(q[0] - x, q[1] - y); for (; k < D; k += 9) { const X = x + (q[0] - x) * k / D, Y = y + (q[1] - y) * k / D, s = townScale(m, Y); sEll(c, X, Y, 2.5 * s, 1.4 * s); c.fillStyle = 'rgba(58,44,62,.7)'; c.fill(); sEll(c, X, Y - .25 * s, 1.8 * s, .95 * s); c.fillStyle = '#ffe08a'; c.fill(); } k -= D; [x, y] = q; } }      // 가는 길: 발밑의 점들
+  const u = W.ctrl; if (u && u.way && W.intent && W.intent.on) { let [x, y] = feet(u), k = 9 - (t * 26) % 9; for (const q of u.way) { const D = Math.hypot(q[0] - x, q[1] - y); for (; k < D; k += 9) { const X = x + (q[0] - x) * k / D, Y = y + (q[1] - y) * k / D, s = TOWN_K; sEll(c, X, Y, 2.5 * s, 1.4 * s); c.fillStyle = 'rgba(58,44,62,.7)'; c.fill(); sEll(c, X, Y - .25 * s, 1.8 * s, .95 * s); c.fillStyle = '#ffe08a'; c.fill(); } k -= D; [x, y] = q; } }      // 가는 길: 발밑의 점들
   for (const p of m.portals) {      // 나가는 길: 바닥에 번지는 빛
-    if (!see(p.X, p.Y, 30)) continue; const s = townScale(m, p.Y), lock = p.need && !G.s.flags[p.need], col = lock ? '255,150,130' : '255,246,190';
+    if (!see(p.X, p.Y, 30)) continue; const s = TOWN_K, lock = p.need && !G.s.flags[p.need], col = lock ? '255,150,130' : '255,246,190';
     for (let i = 0; i < 2; i++) { const k = (t * .5 + i * .5) % 1; c.globalAlpha = (1 - k) * .8; sEll(c, p.X, p.Y, (5 + 9 * k) * s, (2.2 + 4 * k) * s); c.strokeStyle = 'rgba(' + col + ',1)'; c.lineWidth = 1.1 * s; c.stroke(); } c.globalAlpha = .4; sEll(c, p.X, p.Y, 8 * s, 3.4 * s); c.fillStyle = 'rgba(' + col + ',.9)'; c.fill(); c.globalAlpha = 1;
   }
 }
@@ -216,7 +216,7 @@ function townRender(m, c) {
   townUnder(c, m, ox, oy, vw, vh); softFx(c, true);
   const L = W.units.concat(W.amb || []); if (W.pet && W.ctrl && !W.ctrl.dead) L.push(W.pet); L.sort((a, b) => (a.p ? a.y : a.fy) - (b.p ? b.y : b.fy));
   for (const u of L) {
-    const [X, Y] = u.p ? [u.x * 16 + 8, u.y * 16 + 13.6] : feet(u), s = townScale(m, Y); if (X < ox - 40 || X > ox + vw + 40 || Y < oy - 10 || Y > oy + vh + 70) continue;
+    const [X, Y] = u.p ? [u.x * 16 + 8, u.y * 16 + 13.6] : feet(u), s = TOWN_K; if (X < ox - 40 || X > ox + vw + 40 || Y < oy - 10 || Y > oy + vh + 70) continue;
     c.save(); c.translate(X, Y); c.scale(s, s); c.translate(-X, -Y); const body = () => { if (u.p) softPetDraw(c); else softUnit(c, u); }; body(); c.restore(); if (townCover(c, m, X, Y, u.p ? 14 : u.spr.h, s) && u === W.ctrl) { c.save(); c.globalAlpha = .34; c.translate(X, Y); c.scale(s, s); c.translate(-X, -Y); body(); c.restore(); }      // 집이나 나무 뒤로 가도 주인공은 비쳐 보인다
   }
   softFx(c, false); softParts(c); townOver(c, m, ox, oy, vw, vh); c.setTransform(1, 0, 0, 1, 0, 0); softHi(c, ox, oy);

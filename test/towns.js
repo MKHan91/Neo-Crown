@@ -15,6 +15,17 @@ const { open } = require('./lib');
     });
     return need(Object.keys(r).length === 5 && Object.values(r).every(q => !q.bad.length && q.people >= 5 && q.ways && q.amb && q.open > 1500), r);
   });
+  await t.step('people keep one size and one walking speed, from the back of a town to its front', async () => {
+    const r = await page.evaluate(() => {
+      const o = {}, f0 = softUnit; dbgParty(30, ['inf']);
+      for (const z in TOWNS) {
+        go(z); const u = W.ctrl, F = W.map.fine, L = []; for (let i = 0; i < F.b.length; i++) if (F.b[i]) L.push(fineXY(F, i));
+        o[z] = [L[0], L[L.length - 1]].map(([X, Y]) => { let k = 0; townPut(u, (X - 8) / 16, (Y - 14) / 16); camSnap(); softUnit = (c, v) => { if (v === u) k = c.getTransform().d / R.S; f0(c, v); }; render(); u.way = [[X + 900, Y]]; wayStep(u, .1); u.way = null; return [k, feet(u)[0] - X].map(v => +v.toFixed(2)).join(); });
+      }
+      softUnit = f0; return o;
+    });
+    const L = Object.values(r).flat(); return need(L.length === 10 && L.every(v => v === L[0]) && !/^0/.test(L[0]), r);
+  });
   await t.step('field gates lead to the towns and back to the same gate', async () => {
     const r = await page.evaluate(() => {
       const o = {}; dbgParty(30, ['inf', 'priest']);
@@ -88,7 +99,7 @@ const { open } = require('./lib');
   });
   await t.step('town map: opens from the small map, lists every place, and a row takes the hero there', async () => {
     await page.evaluate(() => { dbgParty(40, ['inf', 'priest'], { q: { i: 2, n: 0 } }); go('haemaru'); hudRebuild(); }); await page.click('#mini'); await sleep(200);
-    const r = await page.evaluate(() => { const L = townPlaces(), o = { pins: document.querySelectorAll('.tm-pin').length, rows: document.querySelectorAll('.tm-row').length, n: L.length, me: !!document.querySelector('.tm-me'), out: [...document.querySelectorAll('.tm-pin')].filter(e => { const a = e.getBoundingClientRect(), b = e.parentNode.getBoundingClientRect(); return a.left + 11 < b.left || a.right - 11 > b.right || a.top + 11 < b.top || a.bottom - 11 > b.bottom + 1; }).length }; document.querySelectorAll('.tm-row')[2].click(); o.closed = !UI.stack.length; o.go = W.intent && W.intent.q === L[2].id; return o; });
+    const r = await page.evaluate(() => { const L = townPlaces(), o = { pins: document.querySelectorAll('.tm-pin').length, rows: document.querySelectorAll('.tm-row').length, n: L.length, me: !!document.querySelector('.tm-pic .me-pin'), out: [...document.querySelectorAll('.tm-pin')].filter(e => { const a = e.getBoundingClientRect(), b = e.parentNode.getBoundingClientRect(); return a.left + 11 < b.left || a.right - 11 > b.right || a.top + 11 < b.top || a.bottom - 11 > b.bottom + 1; }).length }; document.querySelectorAll('.tm-row')[2].click(); o.closed = !UI.stack.length; o.go = W.intent && W.intent.q === L[2].id; return o; });
     return need(r.pins === r.n && r.rows === r.n && r.me && !r.out && r.closed && r.go, r);
   });
   await t.step('wheel and two fingers widen the view, never past the edge of the picture; fields and battles keep their size', async () => {
@@ -105,7 +116,7 @@ const { open } = require('./lib');
       for (const z in TOWNS) {
         go(z); const u = W.ctrl, m = W.map, F = m.fine, open = []; for (let i = 0; i < F.b.length; i++) if (F.b[i]) open.push(i); let n = 0, stuck = 0, slow = 0;
         for (let k = 0; k < 200; k++) {
-          const [X, Y] = fineXY(F, open[Math.floor(rnd() * open.length)]), a = Math.floor(rnd() * 8), dx = [1, 1, 0, -1, -1, -1, 0, 1][a], dy = [0, 1, 1, 1, 0, -1, -1, -1][a], s = townScale(m, Y), L = Math.hypot(dx, dy * .82), base = Math.atan2(dy * .82, dx);
+          const [X, Y] = fineXY(F, open[Math.floor(rnd() * open.length)]), a = Math.floor(rnd() * 8), dx = [1, 1, 0, -1, -1, -1, 0, 1][a], dy = [0, 1, 1, 1, 0, -1, -1, -1][a], s = TOWN_K, L = Math.hypot(dx, dy * .82), base = Math.atan2(dy * .82, dx);
           if (![0, .3, -.3, .6, -.6, .95, -.95].some(w => { const q = [X + Math.cos(base + w) * 14 * s, Y + Math.sin(base + w) * 14 * s]; return fineAt(F, q[0], q[1]) && fineClear(F, [X, Y], q); })) continue;
           townPut(u, (X - 8) / 16, (Y - 14) / 16); u.keyGo = 0; IN.npcLock = true; const p0 = feet(u); for (let i = 0; i < 30; i++) townKeys(u, dx, dy, 1 / 60); const p1 = feet(u), d = ((p1[0] - p0[0]) * dx + (p1[1] - p0[1]) * dy * .82) / L, full = TOWN_V * s * .5; n++; if (d < full * .1) stuck++; else if (d < full * .5) slow++;
         }

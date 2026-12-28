@@ -332,7 +332,7 @@ function softHi(c, ox, oy) {      // 화면 px 로 그리는 것: 색조, 안개
   const nr = m.fine && W.ctrl && !W.ctrl.way && !UI.stack.length ? townNear(3.4) : null;
   for (const u of W.units) {
     if (u.kind !== 'npc') continue;
-    const q = m.fine ? townScale(m, u.fy * 16 + 14) : 1, x = (u.fx * 16 + 8 - ox) * S, y = (u.fy * 16 + 14 - oy - (headTop(u) + 2.5) * q) * S;
+    const q = m.fine ? TOWN_K : 1, x = (u.fx * 16 + 8 - ox) * S, y = (u.fy * 16 + 14 - oy - (headTop(u) + 2.5) * q) * S;
     if (x < -200 || y < -50 || x > cw + 200 || y > ch + 50) continue;
     if (m.fine) { const far = W.ctrl && Math.hypot(u.fx - W.ctrl.fx, (u.fy - W.ctrl.fy) * 1.3) > 9, on = W.intent && W.intent.npc === u; if (!far || on) softPlate(c, u.name, x, y, '#fbf5e3', 12.5 * d, on, u === nr && R.keys ? 'Space' : ''); softPlate(c, u.role, x, far && !on ? y : y - 21 * d, '#ffdf9a', 11.5 * d, on); continue; }      // 그림 마을: 멀리 있는 사람은 하는 일만
     softText(c, u.name, x, y, '#fff6e0', 13 * d); softText(c, u.role, x, y - 17 * d, '#ffc85a', 11.5 * d);
@@ -343,7 +343,7 @@ function softHi(c, ox, oy) {      // 화면 px 로 그리는 것: 색조, 안개
     if (m.fine) softPlate(c, (lock ? '잠김 · ' : '') + p.label + ' →', x, y, lock ? '#ffb3a6' : '#cdf4ff', 12.5 * d); else softText(c, (lock ? '잠김 · ' : '') + p.label, x, y, p.red || lock ? '#ffa596' : '#cdf4ff', 13 * d);
   }
   if (W.mode === 'town') for (const n of W.units) {      // 할 말이 있는 사람과 건네는 말
-    if (n.kind !== 'npc') continue; const q = m.fine ? townScale(m, n.fy * 16 + 14) : 1, x = (n.fx * 16 + 8 - ox) * S, y = (n.fy * 16 + 14 - oy - (headTop(n) + 2) * q) * S, k = npcMark(n);
+    if (n.kind !== 'npc') continue; const q = m.fine ? TOWN_K : 1, x = (n.fx * 16 + 8 - ox) * S, y = (n.fy * 16 + 14 - oy - (headTop(n) + 2) * q) * S, k = npcMark(n);
     if (k) softText(c, k, x, y - (m.fine ? 47 : 36) * d + Math.sin(R.time * 5) * (m.fine ? 2.5 * d : 2 * S), k === '?' ? '#9cf0ff' : '#ffd23f', 26 * d); if (n.sayT > 0) softBubble(c, NPCS[n.nid].hi, x, y - ((k ? 66 : 34) + (m.fine ? 12 : 0)) * d, 13 * d, Math.min(1, n.sayT * 4, (3.2 - n.sayT) * 6));
   }
   for (const f of W.texts) {      // 숫자: 튀어나왔다가(pop) 맞은 방향으로 살짝 흘러 오른다
