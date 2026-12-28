@@ -232,6 +232,7 @@ function newGame(name, cls, slot) { SAVE.slot = slot || 0; SAVE.dirty = false; S
 function continueGame(sv) { G.s = migrate(JSON.parse(JSON.stringify(sv))); G.fresh = false; if (B.on) { B.on = false; uiBattle(false); } W.scn = null; W.units = []; startGame(false); }
 function resetGame() { dropSlot(SAVE.slot); toTitle(); }      // 지금 하는 칸만 지운다
 function toTitle() {
+  if (STY.on) storyHide();
   while (UI.stack.length) { const M = UI.stack.pop(); M.wrap.remove(); }
   if (B.on) { B.on = false; uiBattle(false); } W.scn = null; G.started = false; G.paused = 0; G.s = null; W.map = null; W.units = []; W.ctrl = null; bgmStop(); showTitle();
 }

@@ -607,7 +607,7 @@ function evoSize() {
 }
 function evoStart(c, oldTier, late, oldCls) {      // oldCls 를 주면 직업이 바뀌는 연출
   const was = oldCls || c.cls, miss = late ? [] : [artName(was, oldTier, c.who, c.sex), artName(c.cls, c.tier, c.who, c.sex)].filter(k => ART_META[k] && !(ART[k] && ART[k].ok));      // 느린 연결: 새 모습이 올 때까지 2초까지만 기다렸다가 튼다
-  if (miss.length) { Promise.race([Promise.all(miss.map(artFetch)), new Promise(ok => setTimeout(ok, 2000))]).then(() => { EVO.wait = false; if (G.s && G.s.cmd.includes(c)) evoStart(c, oldTier, true, oldCls); }); EVO.wait = true; return; }
+  if (miss.length) { Promise.race([Promise.all(miss.map(artFetch)), new Promise(ok => setTimeout(ok, 2000))]).then(() => { EVO.wait = false; if (G.s && G.s.cmd.includes(c) && !STY.on) evoStart(c, oldTier, true, oldCls); }); EVO.wait = true; return; }
   const el = $('evo'), cl = CLASSES[c.cls], pix = false, rider = !!cmdLook(c.cls, c.tier).rider;
   if (EVO.on) evoEnd();
   el.hidden = false; el.className = ''; evoSize();

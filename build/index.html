@@ -4697,7 +4697,7 @@ function midPlay(st) {
   const boss = W.scn.boss; bSelect(null); B.phase = 'mid'; B.q.length = 0; for (const c of W.casts.slice()) endCast(c);
   focus(boss); fx('ring', boss.x, boss.y, { dur: 1.1, r: 9, col: '#8a5aff' }); shake(6); sfx('boss');
   for (const a of allies()) { const n = Math.round(a.hp) - 1; if (n > 0) floatText(a.x, a.y - .8, '-' + n, 'hurt', 0, { pop: 1 }); a.hp = 1; }
-  hudDirty(); addTimer(1.2, () => storyPlay(st, midRise));
+  hudDirty(); addTimer(1.2, () => { closeLive(); storyPlay(st, midRise); });
 }
 function midRise() {
   const boss = W.scn.boss; raiseFallen(1); boss.hp = Math.max(boss.hp, Math.round(boss.maxHp * .5));
@@ -6833,7 +6833,7 @@ function evoSize() {
 }
 function evoStart(c, oldTier, late, oldCls) {      // oldCls 를 주면 직업이 바뀌는 연출
   const was = oldCls || c.cls, miss = late ? [] : [artName(was, oldTier, c.who, c.sex), artName(c.cls, c.tier, c.who, c.sex)].filter(k => ART_META[k] && !(ART[k] && ART[k].ok));      // 느린 연결: 새 모습이 올 때까지 2초까지만 기다렸다가 튼다
-  if (miss.length) { Promise.race([Promise.all(miss.map(artFetch)), new Promise(ok => setTimeout(ok, 2000))]).then(() => { EVO.wait = false; if (G.s && G.s.cmd.includes(c)) evoStart(c, oldTier, true, oldCls); }); EVO.wait = true; return; }
+  if (miss.length) { Promise.race([Promise.all(miss.map(artFetch)), new Promise(ok => setTimeout(ok, 2000))]).then(() => { EVO.wait = false; if (G.s && G.s.cmd.includes(c) && !STY.on) evoStart(c, oldTier, true, oldCls); }); EVO.wait = true; return; }
   const el = $('evo'), cl = CLASSES[c.cls], pix = false, rider = !!cmdLook(c.cls, c.tier).rider;
   if (EVO.on) evoEnd();
   el.hidden = false; el.className = ''; evoSize();
@@ -9033,6 +9033,7 @@ function newGame(name, cls, slot) { SAVE.slot = slot || 0; SAVE.dirty = false; S
 function continueGame(sv) { G.s = migrate(JSON.parse(JSON.stringify(sv))); G.fresh = false; if (B.on) { B.on = false; uiBattle(false); } W.scn = null; W.units = []; startGame(false); }
 function resetGame() { dropSlot(SAVE.slot); toTitle(); }      // 지금 하는 칸만 지운다
 function toTitle() {
+  if (STY.on) storyHide();
   while (UI.stack.length) { const M = UI.stack.pop(); M.wrap.remove(); }
   if (B.on) { B.on = false; uiBattle(false); } W.scn = null; G.started = false; G.paused = 0; G.s = null; W.map = null; W.units = []; W.ctrl = null; bgmStop(); showTitle();
 }

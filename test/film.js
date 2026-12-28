@@ -99,5 +99,9 @@ const { open } = require('./lib');
       if (r.im < 600 || (r.can && r.clip && !r.live)) throw new Error(JSON.stringify(r)); return r;
     });
   }
+  await step('a menu left open does not cover that scene, and the title screen comes up clean', async () => {
+    await boss(); const r = await page.evaluate(() => { W.auto = true; openMenu('cmd'); const n = UI.stack.length, b = W.scn.boss; hit(allies()[0], b, { mult: 9999 }); for (let i = 0; i < 80 && !STY.on; i++) worldUpdate(.05); const o = [n, UI.stack.length, STY.on && STY.sc.id]; toTitle(); o.push(STY.on, $('story').hidden, $('title').hidden); return o; });
+    if (r.join() !== '1,0,mid_s5,false,true,false') throw new Error(JSON.stringify(r)); return r;
+  });
   await T.done();
 })();

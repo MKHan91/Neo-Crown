@@ -178,7 +178,7 @@ function midPlay(st) {
   const boss = W.scn.boss; bSelect(null); B.phase = 'mid'; B.q.length = 0; for (const c of W.casts.slice()) endCast(c);
   focus(boss); fx('ring', boss.x, boss.y, { dur: 1.1, r: 9, col: '#8a5aff' }); shake(6); sfx('boss');
   for (const a of allies()) { const n = Math.round(a.hp) - 1; if (n > 0) floatText(a.x, a.y - .8, '-' + n, 'hurt', 0, { pop: 1 }); a.hp = 1; }
-  hudDirty(); addTimer(1.2, () => storyPlay(st, midRise));
+  hudDirty(); addTimer(1.2, () => { closeLive(); storyPlay(st, midRise); });
 }
 function midRise() {
   const boss = W.scn.boss; raiseFallen(1); boss.hp = Math.max(boss.hp, Math.round(boss.maxHp * .5));
