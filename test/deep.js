@@ -17,14 +17,15 @@ const { open } = require('./lib');
     return out;
   });
 
-  await step('both sides line up facing each other', async () => {
+  await step('both sides line up facing each other on a field as wide as the fight is big', async () => {
     const r = await page.evaluate(() => { const out = [];
       for (const id of ['meadow', 'forest', 'mine', 'marsh', 'citadel', 'abyss']) for (let i = 0; i < 6; i++) {
         while (UI.stack.length) closeModal(); dbgParty(40, ['inf', 'priest', 'pike', 'mage'].slice(0, 1 + i % 4)); go(id); const ms = W.units.filter(u => u.kind === 'mon'), m = ms[i * 7 % ms.length], p = nearFree(m.x - 1, m.y, 3); if (p) { W.ctrl.x = p.x; W.ctrl.y = p.y; }
         battleStart(m, {}); const A = allies(), F = foes(), away = k => Math.min(...A.map(u => u[k])) > Math.max(...F.map(u => u[k])); let gap = 99; for (const a of A) for (const f of F) gap = Math.min(gap, cheb(a.x, a.y, f.x, f.y));
-        out.push({ id, i, gap, apart: away('y') || away('x') }); B.on = false; uiBattle(false);
+        camCalc(true); const R0 = B.rect, side = R0.x1 - R0.x0 + 1; out.push({ id, i, gap, apart: away('y') || away('x'), n: A.length + F.length, side, Z: +R.Z.toFixed(2), fit: side >= clamp(A.length + F.length, 6, 9) && A.concat(F).every(u => inArena(u.x, u.y)) }); B.on = false; uiBattle(false);
       } return out; });
-    const bad = r.filter(o => !o.apart || o.gap < 2); if (bad.length) throw new Error(JSON.stringify(bad)); return { n: r.length, near: Math.min(...r.map(o => o.gap)) };
+    const bad = r.filter(o => !o.apart || o.gap < 2 || !o.fit), few = r.filter(o => o.n <= 5), many = r.filter(o => o.side === 9); if (bad.length || !few.length || !many.length || !(Math.min(...few.map(o => o.Z)) > 1.2 * Math.max(...many.map(o => o.Z)))) throw new Error(JSON.stringify(bad.length ? bad : r));      // 싸우는 수만큼 넓고, 적으면 가까이 보인다
+    return { n: r.length, near: Math.min(...r.map(o => o.gap)), few: few[0].Z, many: many[0].Z };
   });
   await step('leader change in the field', async () => {
     return await page.evaluate(() => {
