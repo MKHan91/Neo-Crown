@@ -860,17 +860,16 @@ function scnEnd(win) {
   const sn = W.scn; if (!sn || sn.done) return; sn.done = true;
   if (win) {
     for (const u of W.units) if (u.kind === 'mon' && !u.dead) { u.noReward = true; kill(u, null); }
-    sfx('level');
-    addTimer(1.7, () => {
-      const s = G.s, first = !s.flags[sn.id], rw = sn.sc.reward, k = first ? 1 : 0.3;
-      const gold = Math.round(rw.gold * k), exp = Math.round(expNeed(sn.sc.rec) * (rw.expK || 1) * k);
-      W.units.forEach(syncCmd);
-      s.gold += gold; crew().forEach(c => { c.hp = Math.max(c.hp, 1); addExp(c, exp); });
-      const got = [dropGear(sn.sc.rec, first ? 2 : 1, pick(crew()).cls)]; if (first && rw.gear) got.push({ id: rw.gear, plus: 0 }); got.forEach(it => addGear(it, true));      // 보스 전리품
-      s.flags[sn.id] = 1; questCheck();
-      uiScnResult(true, sn, first, gold, exp, got);
-    });
+    sfx('level');      // 승리 동작이 끝나면 battleEnd 가 scnReward 를 부른다
   } else addTimer(1.3, () => uiScnResult(false, sn, false, 0, 0, []));
+}
+function scnReward() {
+  const sn = W.scn, s = G.s, first = !s.flags[sn.id], rw = sn.sc.reward, k = first ? 1 : 0.3;
+  const gold = Math.round(rw.gold * k), exp = Math.round(expNeed(sn.sc.rec) * (rw.expK || 1) * k);
+  s.gold += gold; crew().forEach(c => { c.hp = Math.max(c.hp, 1); addExp(c, exp); });
+  const got = [dropGear(sn.sc.rec, first ? 2 : 1, pick(crew()).cls)]; if (first && rw.gear) got.push({ id: rw.gear, plus: 0 }); got.forEach(it => addGear(it, true));      // 보스 전리품
+  s.flags[sn.id] = 1; questCheck();
+  uiScnResult(true, sn, first, gold, exp, got);
 }
 function leaveScenario() {
   const s = G.s;

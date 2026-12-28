@@ -66,7 +66,7 @@ function rigFrame(u, sp) {      // 지금 하는 일에 맞는 동작과 장을 
     return sp.get(st, Math.min(n[st] - 1, Math.round(k * (n[st] - 1))));
   }
   if (u.mv || u.way || u.keyT > 0 || (u.route && u.route.length)) return sp.get('walk', Math.floor(u.anim * 13) % n.walk);
-  if (u.kind === 'cmd' && B.on && B.phase === 'end' && B.win) return sp.get('win', n === ART_N ? winAt(WIN_T - B.endT - u.ci * .06) : Math.floor(R.time * 7) % n.win);      // 한 사람씩 조금 늦게 움직여 기계처럼 보이지 않게
+  if (u.kind === 'cmd' && B.on && B.win) return sp.get('win', Math.floor(R.time * 7) % n.win);      // 그림이 있으면 05d 의 동작이 대신한다
   if (B.on && !u.off && u.kind !== 'npc' && u.hp < u.maxHp * .3) return sp.get('weak', Math.floor(R.time * 4) % n.weak);
   if (NPC_WORK[u.nid]) { const [st, on, rest] = NPC_WORK[u.nid], t = (R.time + u.id) % (on + rest); if (t < on) return sp.get(st, Math.min(n[st] - 1, Math.floor(t / on * n[st]))); }
   if ((R.time + u.id * 1.37) % 3.7 < .13) return sp.get('blink', 0);
@@ -93,16 +93,17 @@ function softStar(c, x, y, r) { c.beginPath(); for (let i = 0; i < 8; i++) { con
 
 /* ---------- 유닛 ---------- */
 function softUnit(c, u) {
-  const sp = u.spr, inB = B.on && !u.off && u.kind !== 'npc', px = u.fx * 16 + 8 + u.kx * 16, py = u.fy * 16 + 14 + u.ky * 16, fr = unitFrame(u), big = sp.big;
-  if (!u.isObj && !u.dead) { c.fillStyle = 'rgba(22,14,44,.26)'; sEll(c, u.fx * 16 + 8 + u.kx * 9, u.fy * 16 + 14.3 + u.ky * 9, big ? 10.5 : 5.4, big ? 3.4 : 1.9); c.fill(); }
+  const sp = u.spr, inB = B.on && !u.off && u.kind !== 'npc', px = u.fx * 16 + 8 + u.kx * 16, py = u.fy * 16 + 14 + u.ky * 16, wp = winOn(u) ? winPose(u, winAt(u)) : null, wx = wp ? wp.x * (u.face < 0 ? -1 : 1) : 0, wk = wp ? 1 - Math.min(.45, wp.y * .03) : 1, fr = wp ? null : unitFrame(u), big = sp.big;      // wp: 이긴 지휘관의 자세(05d). 그림자와 기운도 따라간다
+  if (!u.isObj && !u.dead) { c.fillStyle = 'rgba(22,14,44,.26)'; sEll(c, u.fx * 16 + 8 + u.kx * 9 + wx, u.fy * 16 + 14.3 + u.ky * 9, (big ? 10.5 : 5.4) * wk, (big ? 3.4 : 1.9) * wk); c.fill(); }
   const tier = u.kind === 'cmd' ? u.c.tier : 0;
-  if (tier >= 12 && !u.dead) champAura(c, u, px, py, false);
+  if (tier >= 12 && !u.dead) champAura(c, u, px + wx, py, false);
   else if (tier >= 11 && !u.dead) {      // 레전드마스터의 기운. 챌린저기사단은 05b 의 champAura
     const col = '#ffd23f', pu = .5 + .5 * Math.sin(R.time * 3.2 + u.id);
     c.globalAlpha = .34 + .16 * pu; sGlow(c, px, py - 8, 15 + pu * 2, col, .8);
     c.globalAlpha = .8; c.fillStyle = col; for (let i = 0; i < 4; i++) { const ph = (R.time * .55 + i * .25 + u.id * .13) % 1; softStar(c, px + Math.sin(i * 2.4 + u.id) * 6.5, py - ph * 23, 1.15 * (1 - ph)); }
     c.globalAlpha = 1;
   }
+  if (wp) { winDraw(c, u, px, py, wp); if (tier >= 12) champAura(c, u, px + wx, py, true); return; }
   let dx = 0, dy = 0, rot = 0, sx = 1, sy = 1, alpha = 1; const a = u.act;
   if (a) {
     const ax = clamp(a.tx - u.x, -1, 1), ay = clamp(a.ty - u.y, -1, 1);
@@ -155,7 +156,7 @@ function softUnit(c, u) {
     }
   } else if (u.kind === 'cmd') {
     softDots(c, u, bx0 - 7, top);
-    if (inB && !(B.phase === 'end' && B.win)) {      // 이겨서 뛰어오를 때는 막대가 얼굴을 가리지 않게 걷는다
+    if (inB && !B.win) {      // 이겨서 뛰어오를 때는 막대가 얼굴을 가리지 않게 걷는다
       softBar(c, bx0 - 7, top, 14, 2, u.hp / u.maxHp, '#7ce38b', '#1f4a2b', u.ghost);
       c.fillStyle = 'rgba(74,44,70,.85)'; c.fillRect(bx0 - 7, top + 2.7, 14, 1.1); c.fillStyle = '#ffd23f'; c.fillRect(bx0 - 7, top + 2.7, 14 * clamp(u.tick / 100, 0, 1), 1.1);
       if (u.tick > 100) { c.fillStyle = '#fff6c2'; c.fillRect(bx0 - 7, top + 2.7, 14 * clamp((u.tick - 100) / 100, 0, 1), 1.1); }
@@ -164,7 +165,7 @@ function softUnit(c, u) {
 }
 function softPetDraw(c) {
   const pet = W.pet; if (!pet) return;
-  const sp = G.spr.pet[pet.p.kind][petStage(pet.p) - 1], px = pet.x * 16 + 8, py = pet.y * 16 + 12 + Math.sin(R.time * 5) * 1.4;
+  const sp = G.spr.pet[pet.p.kind][petStage(pet.p) - 1], px = pet.x * 16 + 8, py = pet.y * 16 + 12 + Math.sin(R.time * 5) * 1.4 - (B.on && B.win ? Math.abs(Math.sin(R.time * 9)) * 7 : 0);      // 이기면 펫도 깡충거린다
   c.fillStyle = 'rgba(22,14,44,.2)'; sEll(c, px, pet.y * 16 + 13.6, 4.2, 1.5); c.fill();
   c.save(); c.translate(px, py); const b = Math.sin(R.time * 5) * .04; c.scale(pet.face < 0 ? -(1 - b) : 1 - b, 1 + b); c.drawImage(sp.c, -sp.ax, -sp.ay, sp.w, sp.h); c.restore();
 }

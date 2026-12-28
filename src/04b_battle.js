@@ -67,7 +67,7 @@ function battleStart(sym, o) {
   const alive = crew().filter(c => c.hp > 0).length, top = Math.max(...crew().map(c => c.lv));
   const want = !sym ? 0 : sym.d.elite ? Math.max(2, alive) : (alive === 1 ? (top < 4 ? 1 : ri(1, 2)) : clamp(alive + ri(0, alive >= 3 ? 2 : 1), 2, 6));
   const spot = o.rect || !sym ? null : fieldFor(lead, sym, alive, want), rect = o.rect || (spot ? spot.r : arenaRect(Math.round((lead.x + sym.x) / 2), Math.round((lead.y + sym.y) / 2), 9, 9));
-  Object.assign(B, { on: true, phase: 'intro', t: 0, turn: 0, rect, sel: null, mode: '', sk: null, ski: -1, skT: null, skTiles: null, reach: null, hl: null, q: [], wait: 0, cur: null, sym: sym || null, scn: !!o.scn, ambush: !!o.ambush, undo: null, endKey: '', endMax: 0, endLeft: 0, fallen: [], threat: null, dirty: false, sum: { exp: 0, gold: 0, kills: 0, items: [] } });
+  Object.assign(B, { on: true, phase: 'intro', t: 0, turn: 0, rect, sel: null, mode: '', sk: null, ski: -1, skT: null, skTiles: null, reach: null, hl: null, q: [], wait: 0, cur: null, sym: sym || null, scn: !!o.scn, ambush: !!o.ambush, undo: null, endKey: '', endMax: 0, endLeft: 0, fallen: [], threat: null, dirty: false, win: false, sum: { exp: 0, gold: 0, kills: 0, items: [] } });
   B.focus = o.scn ? { x: lead.x + .5, y: lead.y - 2 } : null;
   const inR = u => u.x >= rect.x0 && u.x <= rect.x1 && u.y >= rect.y0 && u.y <= rect.y1;
   for (const u of W.units) {
@@ -173,7 +173,7 @@ function battleBusy() {
 }
 function checkEnd() {
   const fo = foes().length, al = allies().length;
-  if (!fo || (B.scn && W.scn && W.scn.done)) { B.phase = 'end'; B.win = true; B.endT = WIN_T; bSelect(null); return true; }
+  if (!fo || (B.scn && W.scn && W.scn.done)) { B.phase = 'end'; B.win = true; B.endT = WIN_T; for (const u of allies()) u.buffs = {}; bSelect(null); sfx('win'); return true; }      // 기절이나 빙결을 달고 기뻐하지 않게 걸린 것을 모두 푼다
   if (!al) { B.phase = 'end'; B.win = false; B.endT = 0.8; bSelect(null); return true; }
   return false;
 }
@@ -181,7 +181,7 @@ function battleUpdate(dt) {
   B.t += dt;
   if (B.phase === 'intro') { if (B.t > 0.85 && !battleBusy()) { if (B.ambush) { for (const u of allies()) u.tick = 0; beginPhase('enemy'); } else beginPhase('player'); } return; }      // 기습당하면 적이 먼저 움직인다
   if (B.phase === 'done') return;
-  if (B.phase === 'end') { B.endT -= dt; if (B.endT <= 0 && !battleBusy()) { B.phase = 'done'; battleEnd(B.win); } return; }
+  if (B.phase === 'end') { if (B.win) winBeat(dt); B.endT -= dt; if (B.endT <= 0 && !battleBusy()) { B.phase = 'done'; battleEnd(B.win); } return; }
   if (battleBusy()) return;
   if (checkEnd()) return;
   if (B.wait > 0) { B.wait -= dt; return; }
@@ -193,7 +193,8 @@ function battleEnd(win, fled) {
   const s = G.s, sum = B.sum; s.turnSum = (s.turnSum | 0) + B.turn;
   for (const c of W.casts.slice()) endCast(c);
   W.danger.fill(0); W.units.forEach(syncCmd); for (const f of B.fallen) if (f.up) fillCmd(s.cmd[f.ci]); B.fallen = [];      // 쓰러진 동안 레벨이 오른 지휘관은 가득 찬 채 일어난다
-  if (B.scn) { B.on = false; uiBattle(false); if (!win) scnEnd(false); return; }
+  if (B.scn && win) { scnReward(); return; }      // 마지막 자세 위에 결과 창이 뜨고, 창을 닫으면 leaveScenario 가 전투를 걷는다
+  if (B.scn) { B.on = false; uiBattle(false); scnEnd(false); return; }
   if (!win && !fled) { B.on = false; uiBattle(false); defeat(); return; }
   const lead = (W.ctrl && !W.ctrl.dead) ? W.ctrl : allies()[0];
   for (const u of W.units) {
@@ -206,7 +207,7 @@ function battleEnd(win, fled) {
   s.cmd.forEach(c => { if (c.hp <= 0) c.hp = 1; });      // 쓰러졌던 지휘관은 숨만 붙여 일으킨다
   W.ctrl = lead; s.active = lead.ci; lead.buffs = {}; lead.cd = {}; lead.tick = lead.maxTick; lead.done = false; lead.route = null;
   B.on = false; B.sel = null; W.grace = fled ? 4 : 2.5; setupPet(); uiBattle(false);
-  if (win) { uiVictory(sum); sfx('win'); } else uiLog('전투에서 물러났습니다.', 'tip');
+  if (win) { uiVictory(sum); sfx('coin'); } else uiLog('전투에서 물러났습니다.', 'tip');
   G.dirty = true; saveGame(false, true);
 }
 function bFlee() {

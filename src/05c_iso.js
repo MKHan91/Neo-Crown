@@ -133,10 +133,14 @@ function isoBake() {      // 전투가 시작될 때 한 번
 
 /* ---------- 카메라와 누른 자리 ---------- */
 function isoCam(snap) {
-  isoBake(); const d = R.dpr, I = insets(), r = B.rect, n = r.x1 - r.x0 + r.y1 - r.y0 + 2, vw = (R.w - I.l - I.r) * d, vh = (R.h - I.t - I.b) * d, W0 = n * TW / 2, H0 = n * TH / 2 + 34, k = snap ? 1 : Math.min(1, R.dt * 6), pan = ISO.pan, f = B.focus;
-  R.Z += (clamp(Math.min(vw / (W0 * .93), vh / H0) / R.S0, .68, 1.5) - R.Z) * k; const S = R.S = R.S0 * R.Z * (1 + FEEL.punch * .035);
+  isoBake(); const d = R.dpr, I = insets(), r = B.rect, n = r.x1 - r.x0 + r.y1 - r.y0 + 2, vw = (R.w - I.l - I.r) * d, vh = (R.h - I.t - I.b) * d, W0 = n * TW / 2, H0 = n * TH / 2 + 34, k = snap ? 1 : Math.min(1, R.dt * 6), pan = ISO.pan, f = B.focus; let z = clamp(Math.min(vw / (W0 * .93), vh / H0) / R.S0, .68, 1.5), P = f && isoP(f.x, f.y, 3);
+  if (B.win) {      // 이기면 살아남은 지휘관이 모두 들어오는 만큼 다가간다
+    const L = allies().map(isoUnitAt), X = L.map(q => q[0]), Y = L.map(q => q[1]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y);
+    if (L.length) { z = clamp(Math.min(vw / (x1 - x0 + 64), vh / (y1 - y0 + 84)) / R.S0, z, z * 1.35); P = [(x0 + x1) / 2, (y0 + y1) / 2 - 14]; }
+  }
+  R.Z += (z - R.Z) * k; const S = R.S = R.S0 * R.Z * (1 + FEEL.punch * .035);
   const C = isoP((r.x0 + r.x1 + 1) / 2, (r.y0 + r.y1 + 1) / 2, 3), mx = Math.max(0, (W0 - vw / S) / 2 + 8), my = Math.max(0, (H0 - vh / S) / 2 + 8);
-  if (f) { const P = isoP(f.x, f.y, 3); pan.x += (P[0] - C[0] - pan.x) * k; pan.y += (P[1] - C[1] - pan.y) * k; }
+  if (P) { pan.x += (P[0] - C[0] - pan.x) * k; pan.y += (P[1] - C[1] - pan.y) * k; }
   pan.x = clamp(pan.x, -mx, mx); pan.y = clamp(pan.y, -my, my);
   R.ox = C[0] + pan.x - R.cv.width / S / 2 - (I.l - I.r) / 2 * d / S; R.oy = C[1] + pan.y - R.cv.height / S / 2 - (I.t - I.b) / 2 * d / S;
 }
@@ -264,7 +268,7 @@ function isoRender() {
       if (x + y !== d) { flush(); d = x + y; } const i = y * m.w + x, oc = ISO.occ[i]; if (oc) c.drawImage(oc.c, oc.ox, oc.oy, oc.w, oc.h); isoGround(c, x, y, M.get(i));
       for (const ob of m.objs[y]) if (ob.x === x && ob.k !== m.wallKey) objs.push([ob, x, y]);
     }); flush();
-    if (night) { c.fillStyle = 'rgba(8,6,24,' + FEEL.dark.toFixed(3) + ')'; c.fillRect(ox - 40, oy - 40, vw + 80, vh + 80); softFx(c, true); W.units.filter(u => !u.off && u.kind !== 'npc').sort((a, b) => a._d - b._d).forEach(u => softUnit(c, u)); }      // 큰 기술: 세상이 어두워지고 싸우는 사람과 기술의 빛만 떠오른다
+    if (night) { c.fillStyle = 'rgba(8,6,24,' + FEEL.dark.toFixed(3) + ')'; c.fillRect(ox - 40, oy - 40, vw + 80, vh + 80); softFx(c, true); W.units.filter(u => !u.off && u.kind !== 'npc').concat(B.win && W.pet || []).sort((a, b) => a._d - b._d).forEach(u => u.p ? softPetDraw(c) : softUnit(c, u)); }      // 큰 기술: 세상이 어두워지고 싸우는 사람과 기술의 빛만 떠오른다
     const s = B.sel; if (s && !s.dead) { const ay = s.fy * 16 + 14 - (s.spr.top || s.spr.h) - 9 + Math.sin(t * 6) * 1.2, ax = s.fx * 16 + 8; sPoly(c, [ax - 2.8, ay - 2.4, ax + 2.8, ay - 2.4, ax, ay + 1.4], .6); c.fillStyle = '#ffd23f'; c.fill(); c.strokeStyle = 'rgba(27,21,38,.85)'; c.lineWidth = .5; c.stroke(); }
     softProj(c); softFx(c, false); softParts(c); c.globalAlpha = 1;
     if (L.sun) { for (let i = 0; i < 18; i++) { const k = (t * .05 + i * .37) % 1, X = ox + ((i * 97.3 + t * 3) % (vw + 20)) - 10, Y = oy + vh * (1 - k) + Math.sin(t + i) * 5; c.globalAlpha = Math.sin(k * 3.14) * .7; sEll(c, X, Y, .6, .6); c.fillStyle = '#fffbe0'; c.fill(); } c.globalAlpha = 1; }      // 햇빛에 떠다니는 꽃가루
