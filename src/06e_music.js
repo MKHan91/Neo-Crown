@@ -201,7 +201,7 @@ function vString(f, t, dur, vol) {      // 선율을 맡은 현: 천천히 부�
 function vKick(t, vol) { const a = AU.ctx, o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(42, t + .13); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + .2); o.connect(g); g.connect(AU.bgmG); o.start(t); o.stop(t + .25); }
 function vDrum(t, vol) { const a = AU.ctx, o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(98, t); o.frequency.exponentialRampToValueAtTime(41, t + .22); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + .5); o.connect(g); g.connect(AU.bgmG); o.start(t); o.stop(t + .55); noise(.12, vol * .5, 240, t, AU.bgmG, .7); }      // 큰북: 낮고 길게 울린다
 function mtof(m) { return 440 * Math.pow(2, (m - 69) / 12); }
-function bgmStop() { if (AU.timer) clearInterval(AU.timer); AU.timer = 0; AU.cur = null; }
+function bgmStop() { if (AU.timer) clearInterval(AU.timer); AU.timer = 0; AU.cur = null; if (!AU.ctx) return; const g = AU.bgmG.gain, t = AU.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + .5); }      // 이미 걸어 둔 음과 울림도 함께 잦아든다
 function bgmVol(tr, t) { const g = AU.bgmG.gain, [a, b, d] = [].concat(tr.vol || 1); g.cancelScheduledValues(t); g.setValueAtTime(.15 * a, t); if (b) g.linearRampToValueAtTime(.15 * b, t + d); }
 function bgmPlay(name) {
   AU.want = name || null; if (!AU.ctx) return;

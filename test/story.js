@@ -138,5 +138,8 @@ const { open } = require('./lib');
   await step('a notice moves up out of the way of an open window', async () => {
     const r = await page.evaluate(() => { while (UI.stack.length) closeModal(); const el = $('banner'), top = () => { HUD.banners = [['시험', '알림']]; HUD.bannerT = 0; bannerTick(.01); const r = Math.round(el.getBoundingClientRect().top / innerHeight * 100); HUD.bannerT = 0; el.hidden = true; return r; }, a = top(); openMenu('quest'); const b = top(); closeModal(); return [a, b]; }); if (!(r[0] > 15 && r[1] < 8)) throw new Error(JSON.stringify(r)); return r;
   });
+  await step('switching the music off quiets the notes already on their way', async () => {
+    const r = await page.evaluate(async () => { auInit(); if (!AU.ctx || AU.ctx.state !== 'running') return 'no sound here'; G.paused++; bgmPlay('town'); await new Promise(ok => setTimeout(ok, 300)); const a = AU.bgmG.gain.value; bgmPlay(null); await new Promise(ok => setTimeout(ok, 800)); const b = AU.bgmG.gain.value; bgmPlay('town'); await new Promise(ok => setTimeout(ok, 200)); const c = AU.bgmG.gain.value; bgmPlay(null); G.paused--; return [a, b, c].map(v => +v.toFixed(3)); }); if (Array.isArray(r) && !(r[0] > .05 && r[1] < .01 && r[2] > .05)) throw new Error(JSON.stringify(r)); return r;
+  });
   await T.done();
 })();
