@@ -8302,6 +8302,8 @@ function bustPaint(q) {      // 듣는 사람은 조금 어둡게 칠한다. CSS
   const b = BUST[q], cv = $('st-' + q), g = cv.getContext('2d'); if (bustDraw(q, b, cv, g)) return true; if (!b.dim) return false;
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = .26 * b.dim; g.fillStyle = '#100c1a'; g.fillRect(0, 0, cv.width, cv.height); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; return false;
 }
+const LOOK_R = new Set(['uni', 'hero', 'regal', 'chief', 'siel2', 'sielf2']);      // 오른쪽을 보는 그림. 나머지는 모두 왼쪽을 본다
+const bustFlip = (q, k) => (q === 'r') === LOOK_R.has(k.split('-')[0]);      // 어느 쪽에 서든 상대를 본다
 function bustDraw(q, b, cv, g) {
   if (b.mon) {
     const a = picOf('m_' + b.mon); if (!a) return true; const [x, y, w, hh] = a.f.idle, k = Math.min(640 / w, 640 / hh); cv.width = 640; cv.height = 700; g.imageSmoothingQuality = 'high';
@@ -8309,7 +8311,7 @@ function bustDraw(q, b, cv, g) {
   }
   const im = b.im; if (!im || !im.ok) return true;
   if (cv.width !== im.width || cv.height !== im.height) { cv.width = im.width; cv.height = im.height; } else { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); }
-  if (q === 'r') g.setTransform(-1, 0, 0, 1, cv.width, 0);      // 그림은 모두 오른쪽을 본다. 오른쪽에 설 때만 뒤집는다
+  if (bustFlip(q, b.k)) g.setTransform(-1, 0, 0, 1, cv.width, 0);
   if (b.f < 1 && b.old) { g.drawImage(b.old, 0, 0); g.globalAlpha = b.f; } g.drawImage(im, 0, 0); g.globalAlpha = 1;
   const [n, ex] = b.k.split('-'), F = TALK_FACE[n] && TALK_FACE[n][ex], a = F && picGet('art/face/' + n + '.webp'); if (!F || !a.ok || b.f < 1) return false;
   if (b.shut && F.e) g.drawImage(a, F.e[0], F.e[1], F.e[2], F.e[3], F.e[4], F.e[5], F.e[2], F.e[3]); if (b.open && F.m) g.drawImage(a, F.m[0], F.m[1], F.m[2], F.m[3], F.m[4], F.m[5], F.m[2], F.m[3]);

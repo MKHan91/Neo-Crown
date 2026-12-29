@@ -66,6 +66,12 @@ const { open } = require('./lib');
     await page.evaluate(() => { while (UI.stack.length) closeModal(); if (STY.on) storyEnd(); storyPlay({ id: 'x', title: 'x', lines: ['@temple', 'hero.calm|하나', 'girl.calm|둘', 'hero.calm|셋'] }, null, true); titleOff(); STY.n = 99; storyNext(); }); const a = await at();
     await page.evaluate(() => { STY.n = 99; storyNext(); }); const b = await at(); await page.evaluate(() => storyEnd()); if (a !== '1,0,false' || b !== '0,1,false') throw new Error(JSON.stringify([a, b])); return [a, b];
   });
+  await step('two people in a talk look at each other, whichever way their pictures face', async () => {
+    const side = async lines => { await page.evaluate(L => { while (UI.stack.length) closeModal(); if (STY.on) storyEnd(); storyPlay({ id: 'x', title: 'x', lines: L }, null, true); titleOff(); STY.n = 99; storyNext(); }, lines); await sleep(700); return page.evaluate(() => { const o = ['l', 'r'].map(q => {
+      const b = BUST[q], cv = $('st-' + q), w = cv.width, h = cv.height, al = f => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); f(g); return g.getImageData(0, 0, w, h).data; }, now = al(g => g.drawImage(cv, 0, 0)), off = flip => { const d = al(g => { if (flip) g.setTransform(-1, 0, 0, 1, w, 0); g.drawImage(b.im, 0, 0); }); let n = 0; for (let i = 3; i < d.length; i += 4) n += Math.abs(d[i] - now[i]) > 60; return n; };
+      return bustName(b.who) + (off(false) < off(true) ? '' : ' flipped'); }); storyEnd(); return o.join(); }); };
+    const r = [await side(['@temple', 'hero.calm|하나', 'girl.calm|둘', '|셋']), await side(['@temple', 'hero.calm|하나', 'chief.calm|둘', '|셋'])]; if (r.join(' / ') !== 'hero,girl / hero,chief flipped') throw new Error(JSON.stringify(r)); return r;
+  });
   await step('boss scene opens inside the arena, before the fight', async () => {
     await page.evaluate(() => { dbgParty(30, ['inf', 'priest', 'pike']); G.s.cmd[1].who = 'girl'; G.s.cmd[2].who = 'kai'; startScenario('s1'); }); await sleep(700);
     const a = await page.evaluate(() => ({ id: STY.on && STY.sc.id, B: B.on, phase: B.phase })); await shot('st-boss'); await page.keyboard.press('Escape'); await sleep(3200);
