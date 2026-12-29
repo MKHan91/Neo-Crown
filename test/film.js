@@ -66,6 +66,12 @@ const { open } = require('./lib'), fs = require('fs'), path = require('path');
     });
     const base = 's1room,whole,0,,film/s1room.webp,,1'; if (r.none !== base || r.back !== base || r.lost !== base || r.all !== 's1roomx,whole,0,,film/s1roomx.webp,,1' || r.kai !== 's1room,mixed,1,128,film/s1room.webp,film/s1roomx.webp,2' || r.fin !== 's1room,mixed,2,768,film/s1room.webp,film/s1roomx.webp,2' || r.layers !== 4) throw new Error(JSON.stringify(r)); return r;
   });
+  await step('the picture stands still while a film plays: no zoom, no shake on a bang', async () => {
+    await ready(); const r = await page.evaluate(async () => {
+      G.s.opt.shake = 1; storyPlay({ id: 'x', title: 'x', lines: ['~s1stand', '|하나.', '!boom', '~s2land', '|둘.'] }, null, true); titleOff(); const o = { moved: 0, flash: 0, n: 0 }, look = () => { const p = FILM.cur.el.querySelector('.pan'), a = p.getBoundingClientRect(), b = $('film').getBoundingClientRect(); return [a.left - b.left, a.top - b.top, a.width, a.height].map(v => v.toFixed(2)).join(); };
+      const was = look(); for (let i = 0; i < 40; i++) { if (i === 12) storyNext(); STY.wait = 9; FILM.t = 0; o.n++; if (look() !== was) o.moved++; if (+getComputedStyle(FILM.cur.el.lastChild).opacity > .05) o.flash++; await new Promise(q => requestAnimationFrame(q)); } o.cut = FILM.cur.k; storyHide(); G.paused = 0; filmDrop(); return o;
+    }); if (r.moved || !r.flash || r.cut !== 's2land') throw new Error(JSON.stringify(r)); return r;
+  });
   await step('on a tall screen a wide cut slides across so that everybody is seen once', async () => {
     await ready(); const r = await page.evaluate(() => {
       const keep = FILM_ART.s1room; filmDrop(); FILM_ART.s1room = [0, [0, 90, 3]]; storyPlay({ id: 'x', title: 'x', lines: ['~s1stand', '|하나.', '~s1room', '|둘.', '~s1stand', '|셋.'] }, null, true); titleOff(); const o = { plain: FILM.cur.el.className }; storyNext(); const el = FILM.cur.el, pan = el.querySelector('.pan'), a = pan.getAnimations()[0];

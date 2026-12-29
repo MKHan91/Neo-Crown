@@ -418,7 +418,7 @@ html[data-gfx="soft"] .note{box-shadow:inset 0 0 0 1px var(--edge)}
 #st-box::after{content:"▼";position:absolute;right:16px;bottom:8px;font-size:12px;color:var(--dawn-deep);opacity:0} #st-box.full::after{opacity:1;animation:evoblink 1.2s ease-in-out infinite}
 #film{position:absolute;inset:0;z-index:3;background:#05040c} #film::after{content:'';position:absolute;z-index:3;inset:auto 0 0;height:36%;background:linear-gradient(transparent,rgba(5,4,12,.5) 45%,rgba(5,4,12,.8));opacity:0;transition:opacity .35s;pointer-events:none} #story.sub #film::after{opacity:1}
 .fl{position:absolute;inset:0;margin:auto;width:min(100%,177.78vh);aspect-ratio:16/9;overflow:hidden;opacity:0;transition:opacity 0s .5s} .fl.on{opacity:1;z-index:1;transition:opacity .5s} .fl.cut.on{transition:opacity .06s}
-.fl>i{position:absolute;inset:0;background:#fff;opacity:0} .fl .pan{position:absolute;inset:0} .fl.go .pan{animation:filmpan 12s ease-out forwards} @keyframes filmpan{to{scale:1.05}} @keyframes filmwide{from{translate:var(--a) 0} to{translate:var(--b) 0}}
+.fl>i{position:absolute;inset:0;background:#fff;opacity:0} .fl .pan{position:absolute;inset:0} @keyframes filmwide{from{translate:var(--a) 0} to{translate:var(--b) 0}}
 .fl img,.fl video,.fl .mx{position:absolute;inset:0;width:100%;height:100%;object-fit:cover} .fl .mx[hidden]{display:none} .fl video{opacity:0;transition:opacity .42s} .fl.live video{opacity:1;transition:opacity .16s}
 .fl.mem::after{content:'';position:absolute;inset:0;background:radial-gradient(farthest-corner,rgba(255,243,214,0) 50%,rgba(255,243,214,.66))} .fl.mem .pan{filter:sepia(.28) brightness(1.04)}
 #film-sub{position:absolute;z-index:4;left:16px;right:16px;bottom:calc(5% + env(safe-area-inset-bottom));margin:0 auto;max-width:900px;text-align:center;font:700 clamp(17px,4.2vh,38px)/1.45 var(--f-body);color:#fff;text-shadow:0 0 5px #000,0 2px 3px #000,0 0 14px rgba(0,0,0,.8);word-break:keep-all;white-space:pre-line;pointer-events:none} #film-sub b{display:block;font:700 .78em/1.4 var(--f-head)}
@@ -433,7 +433,7 @@ html[data-gfx="soft"] .note{box-shadow:inset 0 0 0 1px var(--edge)}
 @media (max-aspect-ratio:1/1){.fl{width:100%;aspect-ratio:1/1;top:-14%} .fl.wide .pan{right:auto;width:177.78%;translate:calc(var(--a)/2 + var(--b)/2) 0} .fl.wide.go .pan{animation:filmwide var(--t) .3s ease-in-out both} #film::after{display:none} #film-sub{bottom:auto;top:calc(43% + 50vw + 12px);min-height:5em;font-size:clamp(17px,4.8vw,34px)}}
 @media (max-width:374px) and (max-height:600px){#st-card.letter.long{padding:44px 8px} #st-card.letter.long>div{padding:11px 14px} #st-card.letter.long p{font-size:13.2px;line-height:1.5;margin:0}}
 @media (max-height:480px){#st-box{min-height:78px;padding:12px 16px 14px} #st-text{font-size:15px;line-height:1.5} #st-card{padding:16px 90px} #st-card p,#st-card.letter p{font-size:14.5px;line-height:1.6;margin:.15em 0} #st-card>div{max-width:680px;padding:14px 20px} #st-card.letter.long{padding:12px 90px} #st-card.letter.long>div{padding:12px 20px} #st-card.letter.long p{font-size:14px;line-height:1.52}}
-@media (prefers-reduced-motion:reduce){#st-l,#st-r,#st-bg img,.fl.go .pan,.fl.wide.go .pan,#st-box.full::after{animation:none;transition:none}}
+@media (prefers-reduced-motion:reduce){#st-l,#st-r,#st-bg img,.fl.wide.go .pan,#st-box.full::after{animation:none;transition:none}}
 </style>
 <div id="story" role="dialog" aria-label="이야기" hidden>
   <div id="st-bg"><img alt=""><img alt=""></div><canvas id="st-act" hidden></canvas><canvas id="st-l" hidden></canvas><canvas id="st-r" hidden></canvas>

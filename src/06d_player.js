@@ -174,7 +174,7 @@ const filmLoading = (e, most) => !!e.want || ((e.wait || e.V.some(v => v.getAttr
 const filmBusy = () => STY.on && STY.film && FILM.L.some(e => e === FILM.cur ? filmLoading(e, 8) : FILM.cur && e.used > FILM.cur.used && filmLoading(e, 3));      // 아이폰은 틀지 않은 영상을 미리 받아 두지 않으므로 다음 컷은 3초만 기다린다
 function filmPlay(e) {
   if (!e.v.getAttribute('src')) return; for (const v of e.V) if (v.error) v.load(); const zero = () => { for (const v of e.V) try { v.currentTime = v.at ? v.at + .01 : 0; } catch (x) { } }; zero();
-  Promise.all(e.V.map(v => v.play())).then(() => { if (FILM.cur !== e) return; if (e.V[1] && Math.abs(filmPos(e.v) - filmPos(e.v2)) > .08) zero(); e.el.classList.add('live'); }, () => { });      // 못 트는 기기에서는 정지 그림이 천천히 다가온다. 둘을 섞는 컷은 함께 시작한다
+  Promise.all(e.V.map(v => v.play())).then(() => { if (FILM.cur !== e) return; if (e.V[1] && Math.abs(filmPos(e.v) - filmPos(e.v2)) > .08) zero(); e.el.classList.add('live'); }, () => { });      // 못 트는 기기에서는 정지 그림이 그대로 있다. 둘을 섞는 컷은 함께 시작한다
 }
 function filmShow(raw) {
   const m = raw.match(/^(.*?)([!*]*)$/), k = filmKey(m[1]); if (!k) { if (STY.film) storyBg(''); return; }      // 그림이 없는 컷은 대화로 나온다
@@ -182,7 +182,7 @@ function filmShow(raw) {
   const e = filmLayer(k), p = FILM.cur; e.once = m[2].includes('!'); if (e === p) return; FILM.prev = p; FILM.cur = e; FILM.t = 0; FILM.at = STY.i; e.back = 0;
   e.el.className = 'fl'; void e.el.offsetWidth; e.el.className = 'fl on go' + (e.w ? ' wide' : '') + (m[2].includes('*') ? ' mem' : '') + (FILM.hit === STY.i ? ' cut' : ''); if (p) p.el.classList.remove('on'); if (FILM.hit === STY.i) filmHit(); filmPlay(e);
 }
-function filmHit() { if (FILM.cur && G.s.opt.shake) wag(FILM.cur.el, { translate: ['1.4% -1.2%', '-1.3% 1.1%', '.9% -.7%', '-.5% .4%', '0 0'] }, 560), wag(FILM.cur.el.lastChild, { opacity: [.6, 0] }, 140); }      // 쾅 소리가 나는 컷은 겹치지 않고 바로 바뀌며 흔들린다
+function filmHit() { if (FILM.cur && G.s.opt.shake) wag(FILM.cur.el.lastChild, { opacity: [.6, 0] }, 140); }      // 쾅 소리가 나는 컷은 겹치지 않고 바로 바뀌며 번쩍인다. 영상이 나올 때는 화면을 흔들거나 천천히 확대하지 않는다: 확대하면 그림이 장마다 조금씩 떨린다
 function filmOff() {
   if (!STY.film) return; const el = $('film'); STY.film = false; $('story').classList.remove('film'); filmSub(); for (const e of FILM.L) { for (const v of e.V) v.pause(); if (e.want) e.k = e.want = ''; } FILM.cur = FILM.prev = null; if (ART_Q.on) artNext();
   FILM.out = wag(el, { opacity: [1, 0] }, 420) || null; if (FILM.out) FILM.out.onfinish = () => { if (!STY.film) el.hidden = true; }; else el.hidden = true;      // 영상이 걷히며 대화 화면이 드러난다
