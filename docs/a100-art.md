@@ -44,7 +44,7 @@ python -c "import sys,io,base64;from PIL import Image;i=Image.open(sys.argv[1]).
 - **중간 확인은 더 받지 않는다(사용자 결정, 2026-12-27).** 후보는 직접 보고 고르고, 다 넣은 뒤 전후 비교를 보여 준다.
 - **그림을 고를 때는 반드시 후보 모음 jpg를 열어서 본다.** 안 보고 번호를 정하지 않는다. 작아서 판단이 안 되면 원본 png를 연다.
 - **push는 묻지 말고 한다.** 작성자는 MKHan91 하나만 나와야 한다. 커밋 메시지에 Co-Authored-By를 넣지 않는다(`.claude/settings.json`에도 꺼 두었다).
-- **push 전에 `git pull --rebase origin main`.** 다른 대화도 이 레포에 push한다. `art/` 그림이 겹치면 덮어쓰지 말고 사용자에게 어느 쪽을 쓸지 묻는다.
+- **push 전에 `git pull --no-rebase --no-edit origin main`.** 다른 대화도 이 레포에 push한다. `art/` 그림이 겹치면 덮어쓰지 말고 사용자에게 어느 쪽을 쓸지 묻는다.
 - **지금 `art/`의 그림으로 모델을 학습하지 않는다.** Gemini로 만든 그림이고, 구글 약관이 생성물을 모델 개발에 쓰는 것을 금지한다. 입력 그림으로 넣는 것은 지금 도구가 하는 대로 한다.
 - **공용 서버일 수 있다.** `nvidia-smi`로 빈 카드를 골라 `CUDA_VISIBLE_DEVICES`로 지정한다. 남의 프로세스는 건드리지 않는다. 빈 카드가 없으면 사용자에게 알린다.
 - **그림은 모두 `tools/art-gen.py` 한 가지 방법으로 뽑는다(사용자 결정, 2026-12-27).** 순서는 직업별 1~12단 → 몬스터 → 마을 사람(NPC) → 마을이다. 섞여 나온 무기, 그림자, 빛 효과는 제외어로 막는다. 단계마다 첫 결과에서 문제가 보이면 전부 돌리기 전에 도구를 고친다.
@@ -264,11 +264,12 @@ python3 tools/art-gen.py look floor --seeds 2
 ```sh
 sh build.sh && npm test && python3 test/art-gen.py
 git add -A && git status --short      # gen 이 없는지 본다
-git commit -m "<무엇을 바꿨는지 한국어로>"
-git pull --rebase origin main && git push origin HEAD:main
+git commit -m "<무엇을 바꿨는지 한국어로> (#번호)"
+git pull --no-rebase --no-edit origin main && git push -u origin issue-번호
 ```
 
-- rebase로 새 커밋이 들어왔으면 `sh build.sh`를 다시 하고 테스트한 뒤 push한다.
+- `main`에는 바로 push하지 않는다. 이슈마다 새로 만든 가지에 올린 다음, PR, 코드 리뷰, 합치기는 `CLAUDE.md`의 순서대로 한다.
+- pull로 새 커밋이 들어왔으면 `sh build.sh`를 다시 하고 테스트한 뒤 push한다.
 - 테스트가 찍은 `test/out/`의 화면을 열어, 새 그림이 제 크기와 자리에 나오는지 본다.
 - `README.md`의 그림 설명(어떤 그림을 무엇으로 만들었는지)도 같이 고친다.
 
