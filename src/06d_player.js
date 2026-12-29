@@ -154,7 +154,7 @@ function filmLayer(k, keep) {
   if (!FILM.L.length) for (let i = 0; i < 5; i++) { const [im, v] = two(), [im2, v2] = two(), mx = h('div', { class: 'mx' }, im2, v2), el = h('div', { class: 'fl' }, h('div', { class: 'pan' }, im, v, mx), h('i')); v.onerror = v2.onerror = () => el.classList.remove('live'); $('film').append(el); FILM.L.push({ el, im, v, im2, v2, mx, V: [v], k: '', m: '', used: 0 }); }
   const m = filmMix(k); let e = FILM.L.find(x => x.k === k && x.m === m); if (e) { e.used = ++FILM.c; return e; }
   e = FILM.L.filter(x => x !== FILM.cur && x !== FILM.prev && !(keep || []).includes(x.k)).sort((a, b) => a.used - b.used)[0]; if (!e) return null;
-  const [d, x] = FILM_ART[k], w = Array.isArray(x), at = (w ? 50 : x || 50) + '% 50%'; Object.assign(e, { k, m, w, used: ++FILM.c, loop: FILM_ART[k][3] || 0, V: m ? [e.v, e.v2] : [e.v] }); e.el.className = 'fl';
+  const [d, x] = FILM_ART[k], w = Array.isArray(x), at = (w ? 50 : x || 50) + '% 50%'; Object.assign(e, { k, m, w, used: ++FILM.c, loop: FILM_ART[k][3] || 0, sec: 0, V: m ? [e.v, e.v2] : [e.v] }); e.el.className = 'fl';
   if (w) ['--a', '--b', '--t'].forEach((n, i) => e.el.style.setProperty(n, i < 2 ? -x[i] * .4375 + '%' : x[2] + 's'));      // 여럿이 늘어선 넓은 컷: 세로 화면에서는 [처음, 끝, 초] 대로 옆으로 천천히 훑는다
   picAgain(e.im, 'film/' + k + '.webp', () => { e.k = ''; }); for (const n of [e.im, e.v, e.im2, e.v2]) n.style.objectPosition = at;
   e.mx.hidden = !m; if (m) { picAgain(e.im2, 'film/' + k + 'x.webp', () => { e.k = ''; }); e.mx.style.webkitMask = e.mx.style.mask = `${m} ${at} / cover no-repeat`; }      // 가림막도 그림과 똑같이 잘리고 똑같이 놓인다
@@ -181,18 +181,18 @@ function filmPlay(e) {
 function filmShow(raw) {
   const m = raw.match(/^(.*?)([!*]*)$/), k = filmKey(m[1]); if (!k) { if (STY.film) storyBg(''); return; }      // 그림이 없는 컷은 대화로 나온다
   if (!STY.film) { STY.film = true; $('story').classList.add('film'); if (FILM.out) FILM.out.cancel(); FILM.out = null; $('film').hidden = false; for (const x of FILM.L) x.el.classList.remove('on', 'live'); ACT.L.length = ACT.q.length = 0; }
-  const e = filmLayer(k), p = FILM.cur; e.once = m[2].includes('!'); if (e === p) return; FILM.prev = p; FILM.cur = e; FILM.t = 0; FILM.at = STY.i;
-  e.el.className = 'fl'; void e.el.offsetWidth; e.el.className = 'fl on go' + (e.w ? ' wide' : '') + (m[2].includes('*') ? ' mem' : '') + (FILM.hit === STY.i ? ' cut' : ''); if (p) p.el.classList.remove('on'); if (FILM.hit === STY.i) filmHit(); filmPlay(e);
+  const e = filmLayer(k), p = FILM.cur; e.once = m[2].includes('!'); if (e === p) return; if (p) p.sec += FILM.t; const back = e.sec > 0 && !e.once && e.V.every(v => v.readyState > 1); FILM.prev = p; FILM.cur = e; FILM.t = 0; FILM.at = STY.i; e.el.style.setProperty('--d', .3 - e.sec + 's');      // back: 이 장면에서 이미 나온 컷은 멈춘 자리에서 이어서 튼다(filmTick). 같은 몸짓이 되풀이되지 않게 한다
+  e.el.className = 'fl'; void e.el.offsetWidth; e.el.className = 'fl on go' + (e.w ? ' wide' : '') + (m[2].includes('*') ? ' mem' : '') + (FILM.hit === STY.i ? ' cut' : '') + (back ? ' live' : ''); if (p) p.el.classList.remove('on'); if (FILM.hit === STY.i) filmHit(); if (!back) filmPlay(e);
 }
 function filmHit() { if (FILM.cur && G.s.opt.shake) wag(FILM.cur.el.lastChild, { opacity: [.6, 0] }, 140); }      // 쾅 소리가 나는 컷은 겹치지 않고 바로 바뀌며 번쩍인다. 영상이 나올 때는 화면을 흔들거나 천천히 확대하지 않는다: 확대하면 그림이 장마다 조금씩 떨린다
 function filmOff() {
-  if (!STY.film) return; const el = $('film'); STY.film = false; $('story').classList.remove('film'); filmSub(); for (const e of FILM.L) { for (const v of e.V) v.pause(); if (e.want) e.k = e.want = ''; } FILM.cur = FILM.prev = null; if (ART_Q.on) artNext();
+  if (!STY.film) return; const el = $('film'); STY.film = false; if (FILM.cur) FILM.cur.sec += FILM.t; $('story').classList.remove('film'); filmSub(); for (const e of FILM.L) { for (const v of e.V) v.pause(); if (e.want) e.k = e.want = ''; } FILM.cur = FILM.prev = null; if (ART_Q.on) artNext();
   FILM.out = wag(el, { opacity: [1, 0] }, 420) || null; if (FILM.out) FILM.out.onfinish = () => { if (!STY.film) el.hidden = true; }; else el.hidden = true;      // 영상이 걷히며 대화 화면이 드러난다
 }
 function filmDrop() { filmOff(); $('film').hidden = true; for (const e of FILM.L) { for (const n of [e.v, e.v2, e.im, e.im2]) { n.path = ''; n.removeAttribute('src'); } for (const v of e.V) v.load(); e.k = e.want = ''; e.job = null; e.wait = false; } }
 function filmSub(who, name, t) { const el = $('film-sub'); el.replaceChildren(name ? h('b', { style: 'color:' + (FILM_COL[who] || '#fff') }, name) : '', t ? h('span', null, t) : ''); el.hidden = !STY.film || !t; $('story').classList.toggle('sub', !el.hidden); if (t) wag(el, { opacity: [0, 1] }, 220); }
 function filmTick(dt) {
-  if (!STY.film || !FILM.cur) return; const e = FILM.cur; FILM.t += dt; for (const l of FILM.L) for (const x of l.V) if (x.len && !x.paused && filmOver(x)) x.pause();
+  if (!STY.film || !FILM.cur) return; const e = FILM.cur; FILM.t += dt; for (const l of FILM.L) for (const x of l.V) if (!x.paused && (x.len && filmOver(x) || l !== e && FILM.t > .6)) x.pause();      // 물러난 컷은 다 걷힌 뒤에 멈춰 둔다
   if (!e.el.classList.contains('live')) return;
   if (e.loop && e.V.every(filmOver)) { for (const x of e.V) x.currentTime = (x.at || 0) + e.loop + .01; }      // 말이 영상보다 길면 처음으로 되돌아가지 않는다: 뒤에 붙인 토막(처음과 끝이 같은 모습)만 되풀이하고, 토막이 없으면 마지막 모습에 머문다
   for (const x of e.V) if (x.paused && !filmOver(x)) { const p = x.play(); if (p) p.catch(() => e.el.classList.remove('live')); }      // 화면을 껐다 켜면 기기가 영상을 멈춰 둔다: 이어서 튼다

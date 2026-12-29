@@ -149,5 +149,13 @@ const { open } = require('./lib'), fs = require('fs'), path = require('path');
     });
     if (Array.isArray(r)) for (const x of r) if (x[2] !== true || x[3] !== false) throw new Error(JSON.stringify(r)); return r;
   });
+  await step('a cut that comes back in the same scene goes on from where it stopped; a new scene starts it afresh', async () => {
+    const r = await page.evaluate(async () => {
+      const K = Object.keys(FILM_ART).filter(k => FILM_ART[k][0] && !FILM_ART[k][2] && !FILM_ART[k][3]).slice(0, 2), nap = t => new Promise(ok => setTimeout(ok, t)), pos = () => +filmPos(FILM.cur.v).toFixed(2), live = () => FILM.cur.el.classList.contains('live'), play = async (a, b) => { if (STY.on) storyHide(); G.paused = 0; storyPlay({ id: 'x', title: '시험 · 영상', lines: ['~' + a, '+30', '~' + b, '+30', '~' + a, '+30', '~' + b + '!', '+30'] }, null, true); titleOff(); for (let i = 0; i < 60 && !live(); i++) await nap(100); return live(); }; if (K.length < 2) return 'no clips in this build'; while (UI.stack.length) closeModal();
+      if (!await play(...K)) { storyHide(); return 'this browser cannot play clips'; } const o = {}; await nap(1500); const first = FILM.cur, left = pos(); storyNext(); for (let i = 0; i < 60 && !live(); i++) await nap(100); await nap(1300); o.rests = first.v.paused && filmPos(first.v) < left + 1.3; const kept = +filmPos(first.v).toFixed(2);
+      storyNext(); o.same = FILM.cur === first && live(); await nap(300); o.on = !first.v.paused && pos() >= kept && pos() < kept + 1.2; first.v.currentTime = (first.v.at || 0) + filmLen(first.v) - .02; await nap(300); o.end = pos() > filmLen(first.v) - .6 && live(); storyNext(); await nap(250); o.once = pos() < 1; await play(...K); await nap(200); o.fresh = pos() < 1.5; storyHide(); G.paused = 0; return Object.assign(o, { left, kept });
+    });
+    if (typeof r === 'object') for (const k of ['rests', 'same', 'on', 'end', 'once', 'fresh']) if (r[k] !== true) throw new Error(k + ' ' + JSON.stringify(r)); return r;
+  });
   await T.done();
 })();
