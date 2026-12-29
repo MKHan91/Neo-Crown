@@ -2,7 +2,7 @@
 
 ## 순서
 
-일 하나를 이슈 하나, PR 하나, 코드 리뷰 하나, 커밋 하나로 묶는다. `main`에는 바로 push하지 않고 PR로만 넣는다.
+일 하나를 이슈 하나, PR 하나, 코드 리뷰 하나, 커밋 하나로 묶는다. `main`에는 PR을 거친 것만 넣는다.
 
 1. **pull**: `git pull`로 최신을 받는다.
 2. **코드 리뷰**: 새로 받은 변경과 이번에 손댈 코드를 읽고 버그를 찾는다.
@@ -33,8 +33,20 @@
    - `gh pr create --base main --head issue-2 --title "제목 (#2)" --body-file 본문.md`
 2. 리뷰에는 무엇을 읽었는지, 찾은 버그가 어느 파일의 몇째 줄에 있는지, 어떻게 했는지를 적는다. 찾은 것이 없으면 없다고 적는다. 읽지 않고 남기지 않는다.
    - `gh pr review 3 --comment --body-file 리뷰.md` (자기 PR은 승인할 수 없어 의견으로 남긴다)
-3. 합친 커밋의 제목 끝에도 이슈 번호를 달고, 다 쓴 가지는 지운다.
-   - `gh pr merge 3 --squash --delete-branch --subject "제목 (#2)"`
+3. 합칠 때는 가지의 커밋을 하나로 줄여 그 커밋을 그대로 `main`에 넣는다. `gh pr merge`나 웹의 합치기 단추는 커밋 작성자를 프로필 이름으로 바꾸므로 쓰지 않는다.
+
+   ```sh
+   git switch issue-2
+   git pull --no-rebase --no-edit origin main    # 빼먹으면 그사이 main에 올라온 것이 되돌려진다
+   git reset --soft origin/main && git commit -m "제목 (#2)"
+   git log -1 --format='%an, %cn'                # 둘 다 MKHan91이어야 한다
+   git push --force-with-lease origin issue-2    # PR의 커밋도 같은 것으로 맞춘다
+   git push origin issue-2:main                  # PR이 저절로 합쳐짐으로 바뀐다
+   gh pr view 3 --json state                     # MERGED인지 본 다음 가지를 지운다
+   git switch main && git pull --ff-only && git branch -D issue-2 && git push origin --delete issue-2
+   ```
+
+   `main`에 넣는 push가 거절되면 그사이 다른 것이 올라온 것이다. 강제로 올리지 말고 pull부터 다시 한다.
 
 ## `gh`가 막힐 때
 
