@@ -6,3 +6,4 @@ test/env.local.js
 gen
 build/ui.css
 __pycache__/
+page/

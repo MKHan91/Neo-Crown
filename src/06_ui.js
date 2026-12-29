@@ -712,8 +712,9 @@ function classCards(sel, onSel) {
 function sexCards(c, pick) {      // c: { cls, tier, who, sex }
   return h('div', { class: 'cards two' }, ['f', 'm'].map(x => {
     const n = c.who && talkName(c.who, x, G.s && G.s.story.square ? 2 : 1), L = n && TALK_ART[n];
+    const im = L && h('img', { class: 'talk', alt: '' }); if (im) picAgain(im, 'art/talk/' + n + '-' + (L.includes('smile') ? 'smile' : 'calm') + '.webp', () => { });
     return h('button', { class: 'card' + (x === c.sex ? ' on' : ''), 'aria-pressed': x === c.sex ? 'true' : 'false', 'data-sex': x, onclick: () => { sfx('ui'); pick(x); } },
-      L ? h('img', { class: 'talk', alt: '', src: 'art/talk/' + n + '-' + (L.includes('smile') ? 'smile' : 'calm') + '.webp' }) : null, h('div', { class: 'pic' }, unitPic(cmdSprite(c.cls, c.tier, c.who, x), 72)), h('b', null, x === 'f' ? '여자' : '남자'));
+      im, h('div', { class: 'pic' }, unitPic(cmdSprite(c.cls, c.tier, c.who, x), 72)), h('b', null, x === 'f' ? '여자' : '남자'));
   }));
 }
 function sexWin(c, after, title) {

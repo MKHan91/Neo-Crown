@@ -1,5 +1,5 @@
 // 영상 장면: 컷이 저절로 흘러가고, 말마다 읽을 시간이 있고, 그림만 있거나 영상을 못 틀어도 이어지는지. 마지막 싸움의 고비(mid_s5)와 그 뒤로 얻는 능력 「한 번 더」도 본다
-const { open } = require('./lib');
+const { open } = require('./lib'), fs = require('fs'), path = require('path');
 (async () => {
   const T = await open({ story: true }), { page, shot, step, sleep } = T;
   const ready = () => page.evaluate(() => { while (UI.stack.length) closeModal(); if (STY.on) storyHide(); G.paused = 0; dbgParty(60, ['inf', 'priest', 'pike', 'arc']); ['hero', 'girl', 'kai', 'fin'].forEach((w, i) => { G.s.cmd[i].who = w; if (i) { G.s.cmd[i].name = CAST[w].name; G.s.cmd[i].sex = i > 1 ? 'm' : 'f'; } }); for (const w of ['noa', 'leon', 'siel']) storyJoin(w, true); for (const x of STORY) G.s.story[x.id] = 1; G.s.opt.auto = 0; });
@@ -28,6 +28,16 @@ const { open } = require('./lib');
       for (let i = 0; i < 6; i++) { storyNext(); tick(2); } const o = { fast: got() }, art = Object.keys(ART_META).find(k => !ART[k]); artFetch(art); await new Promise(k => setTimeout(k, 300)); o.hold = !ART[art].im.getAttribute('src'); tick(8); o.first = got() === K[6] && FILM.cur.k === K[6]; for (let i = 0; i < 40 && FILM.cur.v.readyState < 4; i++) await new Promise(k => setTimeout(k, 100)); tick(1); o.next = got().split(',').sort().join() === [K[6], K[7]].sort().join(); o.live = FILM.cur.el.classList.contains('live'); storyEnd(); o.after = !!ART[art].im.getAttribute('src'); return o;
     });
     if (typeof r === 'object' && (r.fast || !r.first || !r.next || !r.live || !r.hold || !r.after)) throw new Error(JSON.stringify(r)); return r;
+  });
+  await step('pictures and films also play out of a sheet and a joined film (the claude.ai page), and one that broke off is fetched again', async () => {
+    await ready(); const k = await page.evaluate(() => Object.keys(FILM_ART).find(k => FILM_ART[k][0] > 4)); if (!k) return 'no clips in this build'; const n = {}, body = x => fs.readFileSync(path.join(process.env.BUILD_DIR || path.join(__dirname, '..', 'build'), 'film', k + '.' + x));
+    if (!fs.existsSync(path.join(process.env.BUILD_DIR || path.join(__dirname, '..', 'build'), 'film', k + '.mp4'))) return 'bundled build'; for (const x of ['webp', 'mp4']) await page.route('**/pack/z0.' + x, r => (n[x] = (n[x] | 0) + 1) < 2 ? r.abort() : r.fulfill({ body: body(x), contentType: x === 'mp4' ? 'video/mp4' : 'image/webp' }));
+    const r = await page.evaluate(async k => {
+      const W = 'film/' + k + '.webp', V = 'film/' + k + '.mp4', wait = async f => { for (let i = 0; i < 200 && !f(); i++) { STY.wait = 9; FILM.t = 0; await new Promise(q => setTimeout(q, 50)); } }; PACK[W] = ['z0.webp', 100, 50, 640, 360]; PACK[V] = ['z0.mp4', 2, 1.5]; filmDrop();
+      storyPlay({ id: 'x', title: 'x', lines: ['~' + k + '!', '|하나.', '|둘.'] }, null, true); titleOff(); G.s.opt.auto = 0; await wait(() => FILM.cur && FILM.cur.im.naturalWidth && FILM.cur.el.classList.contains('live')); const e = FILM.cur, v = e.v, o = { im: e.im.src.slice(0, 5) + e.im.naturalWidth, v: v.src.slice(0, 5), from: v.currentTime, live: e.el.classList.contains('live') };
+      await wait(() => v.paused); o.to = v.currentTime; await new Promise(q => setTimeout(q, 300)); o.rest = v.paused && v.currentTime === o.to; storyEnd(); filmDrop(); delete PACK[W]; delete PACK[V]; return o;
+    }, k); for (const x of ['webp', 'mp4']) await page.unroute('**/pack/z0.' + x);
+    if (r.im !== 'blob:640' || r.v !== 'blob:' || !r.live || r.from < 2 || r.from > 3.6 || r.to < 3.3 || r.to > 3.6 || !r.rest || n.webp !== 2 || n.mp4 !== 2) throw new Error(JSON.stringify([r, n])); return r;
   });
   await step('with the story films switched off (or data saver on) only the pictures are fetched', async () => {
     await ready(); const r = await page.evaluate(async () => {
