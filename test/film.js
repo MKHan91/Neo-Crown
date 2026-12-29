@@ -106,7 +106,7 @@ const { open } = require('./lib'), fs = require('fs'), path = require('path');
   });
   if (real) {
     await step('every still and clip is there, small enough, and starts from its still', async () => {
-      const r = await page.evaluate(async () => { const K = Object.keys(FILM_ART).filter(k => !(FILM_ART[k][0] === 0 && FILM_ART[k][1] === 50) || true), bad = [], big = []; let clip = 0, sum = 0; const get = async (k, x) => { const q = await fetch('film/' + k + x); if (!q.ok) { bad.push(k + x); return 0; } const n = (await q.blob()).size; sum += n; return n; }; await Promise.all(K.map(async k => { await get(k, '.webp'); if (FILM_ART[k][0]) { clip++; const n = await get(k, '.mp4'); if (n > 1.6e6) big.push(k + ' ' + Math.round(n / 1e3) + 'KB'); } })); const q = await fetch('film/meta.json'), M = q.ok ? await q.json() : {}, old = Object.keys(M).filter(k => JSON.stringify(M[k]) !== JSON.stringify(FILM_ART[k])).length; return { stills: K.length, clip, mb: Math.round(sum / 1e6), big, bad, old }; });      // old: 영상을 넣은 뒤 build.sh 를 다시 하지 않아 게임이 옛 목록을 들고 있는 컷
+      const r = await page.evaluate(async () => { const K = Object.keys(FILM_ART).filter(k => !(FILM_ART[k][0] === 0 && FILM_ART[k][1] === 50) || true), bad = [], big = []; let clip = 0, sum = 0; const get = async (k, x) => { const q = await fetch('film/' + k + x); if (!q.ok) { bad.push(k + x); return 0; } const n = (await q.blob()).size; sum += n; return n; }; await Promise.all(K.map(async k => { await get(k, '.webp'); if (FILM_ART[k][0]) { clip++; const n = await get(k, '.mp4'); if (n > 1.6e6 * (FILM_ART[k][3] ? 2 : 1)) big.push(k + ' ' + Math.round(n / 1e3) + 'KB'); } })); const q = await fetch('film/meta.json'), M = q.ok ? await q.json() : {}, old = Object.keys(M).filter(k => JSON.stringify(M[k]) !== JSON.stringify(FILM_ART[k])).length; return { stills: K.length, clip, mb: Math.round(sum / 1e6), big, bad, old }; });      // old: 영상을 넣은 뒤 build.sh 를 다시 하지 않아 게임이 옛 목록을 들고 있는 컷
       if (r.bad.length > (await page.evaluate(n => Object.keys(FILM_ART).length - n, real)) || r.big.length || r.old) throw new Error(JSON.stringify(r).slice(0, 600)); return r;
     });
     await step('a real clip plays, or its still stays when this browser cannot play it', async () => {
@@ -130,6 +130,24 @@ const { open } = require('./lib'), fs = require('fs'), path = require('path');
   await step('a clip the device has paused goes on by itself', async () => {
     const r = await page.evaluate(async () => { const k = Object.keys(FILM_ART).find(k => FILM_ART[k][0]); if (!k) return 'no clips in this build'; while (UI.stack.length) closeModal(); if (STY.on) storyHide(); G.paused = 0; storyPlay({ id: 'x', title: '시험 · 영상', lines: ['~' + k, '+30'] }, null, true); titleOff(); const v = FILM.cur.v, on = () => FILM.cur.el.classList.contains('live'); for (let i = 0; i < 40 && !on(); i++) await new Promise(ok => setTimeout(ok, 100)); if (!on()) { storyHide(); return 'this browser cannot play clips'; } v.pause(); const a = v.paused; await new Promise(ok => setTimeout(ok, 400)); const b = v.paused; storyHide(); G.paused = 0; return [a, b]; });
     if (Array.isArray(r) && r.join() !== 'true,false') throw new Error(JSON.stringify(r)); return r;
+  });
+  await step('words longer than the clip: it stays on its last picture, or goes on in the added part, and never jumps back to the start', async () => {
+    const r = await page.evaluate(async () => {
+      const K = Object.keys(FILM_ART).filter(k => FILM_ART[k][0] && !FILM_ART[k][2]), L = [K.find(k => !FILM_ART[k][3]), K.find(k => FILM_ART[k][3])].filter(Boolean), o = [], nap = t => new Promise(ok => setTimeout(ok, t)); if (!L.length) return 'no clips in this build'; while (UI.stack.length) closeModal();
+      for (const k of L) {
+        if (STY.on) storyHide(); G.paused = 0; storyPlay({ id: 'x', title: '시험 · 영상', lines: ['~' + k, '+30'] }, null, true); titleOff(); const e = FILM.cur, v = e.v, on = () => e.el.classList.contains('live'); for (let i = 0; i < 60 && !(on() && v.duration); i++) await nap(100); if (!on()) { storyHide(); return 'this browser cannot play clips'; }
+        const from = e.loop, end = filmLen(v); v.currentTime = (v.at || 0) + end - .5; let min = 99, live = true, round = 0, was = 0; await nap(150); for (let i = 0; i < 45; i++) { const t = filmPos(v); min = Math.min(min, t); if (t < was - 1) round++; was = t; live = live && on(); await nap(60); } o.push({ k, from, end, min, live, round, at: was }); }
+      storyHide(); G.paused = 0; return o;
+    });
+    if (Array.isArray(r)) for (const x of r) if (!x.live || (x.from ? x.min < x.from - .05 || x.round < 1 || x.end < x.from + 3 : x.round || x.at < x.end - .6)) throw new Error(JSON.stringify(r)); return r;
+  });
+  await step('a cut that must be seen to its end stays that long, also when the whole clip goes round', async () => {
+    const r = await page.evaluate(async () => {
+      const K = Object.keys(FILM_ART).filter(k => FILM_ART[k][0] && !FILM_ART[k][2]), L = [K.find(k => !FILM_ART[k][3]), K.find(k => FILM_ART[k][3] < 1), K.find(k => FILM_ART[k][3] > 1)].filter(Boolean), o = []; if (!L.length) return 'no clips in this build'; while (UI.stack.length) closeModal();
+      for (const k of L) { if (STY.on) storyHide(); G.paused = 0; storyPlay({ id: 'x', title: '시험 · 영상', lines: ['~' + k + '!', '+30'] }, null, true); titleOff(); const v = FILM.cur.v; for (let i = 0; i < 60 && !v.duration; i++) await new Promise(ok => setTimeout(ok, 100)); if (!v.duration) { storyHide(); return 'this browser cannot play clips'; } const at = t => { FILM.t = t; return storyStay(); }; o.push([k, FILM.cur.loop, at(4), at(6)]); }
+      storyHide(); G.paused = 0; return o;
+    });
+    if (Array.isArray(r)) for (const x of r) if (x[2] !== true || x[3] !== false) throw new Error(JSON.stringify(r)); return r;
   });
   await T.done();
 })();
