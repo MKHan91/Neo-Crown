@@ -26,9 +26,9 @@ const { open } = require('./lib');
     await page.evaluate(() => { G.s.gold = 7; openMenu('sys'); }); await sleep(250); await shot('73_slots_sys'); await page.click('[data-slot="2"] .btn'); await sleep(250); await want(['하나', '넷', '하나'], 'copy');
     await page.evaluate(() => { G.s.gold = 8; }); await page.click('[data-slot="1"] .btn.gold'); await sleep(200); await page.click('.modal-wrap:last-of-type .btn.gold'); await sleep(350);
     const r = await page.evaluate(() => [G.s.cmd[0].name, SAVE.slot, UI.stack.length, JSON.parse(localStorage.getItem(saveKey(0))).gold, JSON.parse(localStorage.getItem(saveKey(2))).gold]); if (JSON.stringify(r) !== JSON.stringify(['넷', 1, 0, 8, 7])) throw new Error('switch ' + JSON.stringify(r));
-    await page.evaluate(() => { dbgParty(10, ['inf', 'priest']);      // 이름이 한별로 바뀐다
+    await page.evaluate(() => { dbgParty(10, ['inf', 'priest']);      // 이름이 라무로 바뀐다
       go('meadow'); fight(); }); await sleep(300); await page.evaluate(() => { loadSlot(0); }); await sleep(300); const b = await page.evaluate(() => [B.on, G.s.cmd[0].name, W.map.id]); if (b[0] || b[1] !== '하나') throw new Error('from battle ' + b);
-    await page.evaluate(() => resetGame()); await sleep(200); await want([null, '한별', '하나'], 'reset keeps the others'); const n = await page.evaluate(() => ({ title: !document.getElementById('title').hidden, cont: !!document.getElementById('btn-continue') })); if (!n.title || !n.cont) throw new Error('title ' + JSON.stringify(n)); return r;
+    await page.evaluate(() => resetGame()); await sleep(200); await want([null, '라무', '하나'], 'reset keeps the others'); const n = await page.evaluate(() => ({ title: !document.getElementById('title').hidden, cont: !!document.getElementById('btn-continue') })); if (!n.title || !n.cont) throw new Error('title ' + JSON.stringify(n)); return r;
   });
   await T.done();
   const T2 = await open({ init: () => { try { if (!sessionStorage.getItem('x')) { sessionStorage.setItem('x', '1'); localStorage.setItem('dawn-commander.save.v2', JSON.stringify({ v: 6, savedAt: 5, name: '옛날', map: 'town', x: 5, y: 5, gold: 77, play: 60, cmd: [{ name: '옛날', cls: 'inf', lv: 9, exp: 3, tier: 2, sp: 0, st: { str: 9, dex: 9, int: 9, vit: 9 }, eq: {}, who: 'hero' }] })); } } catch (e) { } } });

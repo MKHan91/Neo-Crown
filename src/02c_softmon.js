@@ -204,6 +204,7 @@ const SLOOK = (() => {
     dkH: [0, A({}, dk, { head: ['hood'], hood: '#4e2140', cloth: '#3e1a34', robe: 1, weapon: 'staff', orb: '#ff4a8a', pauldron: 0, eye: '#ff5a5a', fierce: 1 })],
     dkR: [1, A({}, dk, { head: ['full'], coat: '#343044', mane: '#8a2a3a', pennant: '#8a2a3a', saddle: '#5a2a3a', heye: '#ff5a5a' })],
     dkcap: [0, A({}, dk, { head: ['full'], metal: '#77728a', plume: '#f0b541', trim: '#f0b541', cape: '#8a2a3a', weapon: 'sword', shield: '#f0b541' })],
+    rival: [0, A({}, dk, { skin: '#f3cfae', hair: '#9c2f38', hairStyle: 'short', eye: '#5a3a26', trim: '#8a5aff', cape: '#1f1b2a', weapon: 'spear' })], rivalf: [0, A({}, dk, { skin: '#f3cfae', hair: '#9c2f38', hairStyle: 'pony', eye: '#5a3a26', lash: 1, trim: '#8a5aff', cape: '#1f1b2a', weapon: 'spear' })],
     wraith: [1, { skin: '#b8d8f0', cloth: '#3a4a6a', trim: '#59d0ff', head: ['full'], metal: '#55688c', plume: '#59d0ff', dark: '#9ff0ff', pauldron: 1, coat: '#86b0d0', mane: '#d6ecff', pennant: '#59d0ff', saddle: '#2a3a5a', heye: '#9ff0ff' }, 2],
     darklord: [0, { skin: '#b8b0c0', cloth: '#2a2438', trim: '#c7343f', legs: '#1e1a2a', boots: '#15121e', head: ['full', 'horns'], metal: '#383248', plume: '#c7343f', dark: '#ff3a3a', horn: '#c7343f', pauldron: 1, cape: '#7a1f2a', weapon: 'gsword' }, 2],
   };

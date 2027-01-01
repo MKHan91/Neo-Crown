@@ -28,15 +28,15 @@ const { open } = require('./lib');
     });
     if (r.bad.length) throw new Error(JSON.stringify(r).slice(0, 500)); return r;
   });
-  await step('a portrait blinks, speaks, and changes its face softly', async () => {
+  await step('a portrait blinks, keeps its mouth still while speaking, and changes its face softly', async () => {
     const r = await page.evaluate(async () => {
       if (!TALK_ART.hero) return 'no pictures'; while (UI.stack.length) closeModal(); if (B.on) B.on = false; dbgParty(20, ['inf', 'priest']); G.s.cmd[1].who = 'girl'; const wait = ms => new Promise(r => setTimeout(r, ms));
       storyPlay({ id: 'x', title: 'x', lines: ['@temple', 'hero.calm|가나다라마바사아자차카타파하 가나다라마바사아자차카타파하 가나다라마바사.', 'hero.sad|가.', 'girl.smile|나.'] }, null, true); STY.tt = 0; $('st-title').hidden = true; await wait(900);
       const cv = $('st-l'), g = cv.getContext('2d'), sum = () => { const d = g.getImageData(0, 0, cv.width, Math.round(cv.height * .6)).data; let h = 0; for (let i = 0; i < d.length; i += 4) h = (h * 31 + d[i] + d[i + 1]) | 0; return h; }, o = { size: cv.width }, F = TALK_FACE.hero && TALK_FACE.hero.calm;
-      const b = BUST.l; cancelAnimationFrame(STY.raf); STY.on = false; b.shut = b.open = 0; bustPaint('l'); const base = sum(); b.shut = 1; bustPaint('l'); o.blink = sum() !== base; b.shut = 0; b.open = 1; bustPaint('l'); o.mouth = sum() !== base; b.open = 0; o.need = !!F; STY.on = true; STY.last = performance.now(); STY.raf = requestAnimationFrame(storyTick);
-      let open = 0, n = 0; STY.n = 0; STY.t0 = STY.t; for (let i = 0; i < 40; i++) { await wait(25); n++; if (BUST.l.open) open++; } o.talk = open > 4 && open < 36; storyNext(); if (STY.i < 2) storyNext(); o.fade = BUST.l.f < 1; await wait(400); o.done = BUST.l.f === 1 && BUST.l.ex === 'sad'; storyNext(); if (STY.i < 3) storyNext(); await wait(400); o.two = !$('st-r').hidden && $('st-r').classList.contains('on') && !$('st-l').classList.contains('on'); storyHide(); G.paused = 0; return o;
+      const b = BUST.l; cancelAnimationFrame(STY.raf); STY.on = false; b.shut = 0; bustPaint('l'); const base = sum(); b.shut = 1; bustPaint('l'); o.blink = sum() !== base; b.shut = 0; bustPaint('l'); o.need = !!F; STY.on = true; STY.last = performance.now(); STY.raf = requestAnimationFrame(storyTick);
+      let moved = 0; STY.n = 0; STY.t0 = STY.t; for (let i = 0; i < 20; i++) { await wait(40); if (!BUST.l.shut && sum() !== base) moved++; } o.still = !moved; storyNext(); if (STY.i < 2) storyNext(); o.fade = BUST.l.f < 1; await wait(400); o.done = BUST.l.f === 1 && BUST.l.ex === 'sad'; storyNext(); if (STY.i < 3) storyNext(); await wait(400); o.two = !$('st-r').hidden && $('st-r').classList.contains('on') && !$('st-l').classList.contains('on'); storyHide(); G.paused = 0; return o;
     });
-    if (r !== 'no pictures' && (r.need && !(r.blink && r.mouth && r.talk) || !r.fade || !r.done || !r.two)) throw new Error(JSON.stringify(r)); return r;
+    if (r !== 'no pictures' && (r.need && !r.blink || !r.still || !r.fade || !r.done || !r.two)) throw new Error(JSON.stringify(r)); return r;
   });
   await T.done();
 })();

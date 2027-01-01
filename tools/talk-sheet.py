@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """대화 장면의 큰 인물: 단색 배경(초록 또는 자홍)으로 뽑은 1024×1280 그림을 오려 내고 색을 맞춰 줄인다.
   python3 tools/talk-sheet.py <나갈 폴더> <이름-표정>[@배율]=<그림.png> ...   → <나갈 폴더>/<이름-표정>.webp
-색 맞추기: 새까만 선은 따뜻한 갈색으로, 진한 색은 조금 바랜 색으로, 중간 그늘에는 옅은 연보라. 필요: opencv-python-headless numpy pillow"""
+색 맞추기: 셀화의 또렷한 단색과 검은 선은 그대로 두고 아주 조금만 따뜻하게. 필요: opencv-python-headless numpy pillow"""
 import concurrent.futures, os, sys
 import cv2, numpy as np
 from PIL import Image
@@ -24,9 +24,7 @@ def key(x):      # 배경색이 얼마나 섞였나로 투명도를 정하고, �
     if green:      # 마법 빛무리: 초록 배경이 배어 청록 원판이 되므로 푸른빛으로 바꾸고 옅게 푼다
         q = (al < .97) & (al > .02) & (u > r + 45) & (g > r + 45) & (np.minimum(g, u) > 95); q = cv2.GaussianBlur(q.astype(np.float32), (0, 0), 3) * (al < .97); w = q[..., None]; y = y * (1 - w) + np.array([150, 225, 255]) * w; al = al * (1 - q) + np.clip(al, 0, 1) ** 1.8 * .75 * q
     return np.clip(y, 0, 255), al
-def tone(x):
-    x = x / 255; l = (x * [.3, .59, .11]).sum(-1, keepdims=True); x = l + (x - l) * .86; d = np.clip(1 - l / .62, 0, 1) ** 1.25; x = x + np.array([.335, .235, .25]) * d * (1 - x) * .92
-    m = np.clip(1 - np.abs(l - .55) / .3, 0, 1); return np.clip((x + np.array([0, -.006, .022]) * m) * [1, .992, .975], 0, 1) * 255
+def tone(x): return np.clip(x * [1, .992, .97], 0, 255)      # 셀화의 또렷한 단색과 검은 선은 그대로 두고 아주 조금만 따뜻하게
 def one(job):
     name, f = job; name, _, k = name.partition('@'); k = float(k or 1); x, al = key(np.asarray(Image.open(f).convert('RGB')).astype(np.float32)); x = tone(x); p = np.dstack([x * al[..., None], al * 255]).astype(np.float32); p = cv2.resize(p, (W, H), interpolation=cv2.INTER_AREA)
     if k != 1: p = cv2.warpAffine(p, np.float32([[k, 0, W * (1 - k) / 2], [0, k, H * (1 - k)]]), (W, H), flags=cv2.INTER_AREA)      # 발치를 붙인 채 인물 크기를 맞춘다

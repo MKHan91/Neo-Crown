@@ -181,7 +181,7 @@ function enterMap(id, x, y) {
   picPreload(m); setupPet(); camSnap(); hudDirty(); bgmPlay(m.def.bgm);
   if (W.mode === 'town') W.auto = false;
   for (const k in G.spr.mon) if (G.spr.mon[k] && G.spr.mon[k].drop) G.spr.mon[k].drop();      // 지난 지역의 동작 프레임은 비운다
-  ambInit();
+  ambInit(); if (id === 'forest' && duelOn()) duelPut(6);
   G.dirty = true;
 }
 function setupPet() {
@@ -623,7 +623,7 @@ function onArrive(u) {
 function usePortal(p) {
   if (p.scn) { uiScnPrompt(p.scn, false); return; }
   if (p.need && !G.s.flags[p.need]) { uiScnPrompt(p.need, true); return; }
-  if (p.tale && !G.s.story[p.tale]) { W.intent = null; if (!UI.stack.length) uiNotice(p.label, ['성채로 가기 전에 왕도에 들러야 합니다. 국왕이 용사를 기다린다고 합니다.', '안개 습지 북쪽 길을 따라가면 왕도 해마루입니다.'], '돌아간다'); return; }      // 이야기를 건너뛰고 지나가지 않게
+  if (p.tale && !G.s.story[p.tale]) { W.intent = null; if (!UI.stack.length) uiNotice(p.label, ['성채로 가기 전에 왕도에 들러야 합니다. 두루마리에 떠오른 다음 수호자가 그곳에 있습니다.', '안개 습지 북쪽 길을 따라가면 왕도 해마루입니다.'], '돌아간다'); return; }      // 이야기를 건너뛰고 지나가지 않게
   travel(p.to, p.tx, p.ty);
 }
 const homeTown = () => { const h = G.s.home; return h && ZONES[h] && ZONES[h].safe && (h === 'town' || townPic(h)) ? h : 'town'; };
@@ -840,6 +840,15 @@ function giveReward(rw, title) {
   if (rw.egg) { s.eggs[rw.egg] = (s.eggs[rw.egg] || 0) + 1; parts.push(PETS[rw.egg].egg); }
   uiBanner(title, parts.join(' · ')); sfx('quest'); hudDirty(); G.dirty = true;
 }
+
+/* ---------- 더사이더와의 대결(제2장): 「대군이 지나간다」가 끝나면 그 자리에서 싸운다. 지거나 물러나면 이길 때까지 숲에서 다시 기다리고, 이기면(battleEnd) 다음 장면이 나온다 ---------- */
+const duelOn = () => !!G.s.story.march && !G.s.flags.duel;
+function duelPut(far) {
+  const L = W.ctrl, m = W.map, old = foes().find(u => u.d.duel); if (old) return old; let p = null, bs = 1e9;
+  for (let y = L.y - 9; y <= L.y + 9; y++) for (let x = L.x - 9; x <= L.x + 9; x++) { if (!freeTile(x, y) || portalAt(x, y) || (m.reach && !m.reach[y * m.w + x])) continue; const sc = Math.abs(cheb(x, y, L.x, L.y) - far) + Math.random() * .3; if (sc < bs) { bs = sc; p = { x, y }; } }
+  if (!p) return null; const u = monUnit(storySex('leon') === 'f' ? 'rivalf' : 'rival', clamp(Math.max(...crew().map(c => c.lv)), 14, 30)); place(u, p.x, p.y); u.ai.home = p; W.units.push(u); return u;
+}
+function duelStart() { const u = W.mode === 'field' && !B.on && duelOn() && duelPut(4); if (u) battleStart(u); }
 
 /* ---------- 시나리오: 전장 전체가 한 판의 전투 ---------- */
 function startScenario(id) { fadeTo(() => scnBegin(id)); }

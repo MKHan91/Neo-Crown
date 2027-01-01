@@ -125,7 +125,7 @@ function freshCmd(name, cls, lv) {      // 능력 포인트는 나눠 두지 않
 }
 function freshSave(name, cls) {
   return {
-    v: 8, savedAt: Date.now(), play: 0, gold: 120, inv: { hp1: 5, mp1: 2 }, gear: [], cmd: [Object.assign(freshCmd(name, cls, 1), { who: 'hero' })], active: 0, story: {},
+    v: 9, savedAt: Date.now(), play: 0, gold: 120, inv: { hp1: 5, mp1: 2 }, gear: [], cmd: [Object.assign(freshCmd(name, cls, 1), { who: 'hero' })], active: 0, story: {},
     pets: [], petActive: -1, egg: null, eggs: {}, q: { i: 0, n: 0 }, flags: {}, asks: {}, seen: { town: 1 }, kills: 0, map: 'town', x: 15, y: 13,
     opt: { sfx: true, bgm: true, shake: true, flash: true, fast: false, film: !(navigator.connection || {}).saveData }, tips: {}      // 데이터 절약 모드를 켠 기기는 이야기 영상 대신 그림만 받는다
   };
@@ -156,6 +156,7 @@ const MON = {
   bat: { name: '숲박쥐', lv: 24, arm: 'N', fly: 1, hp: .75, spd: .22, int: 1.6, aggro: 5 },
   gobM: { name: '고블린 주술사', lv: 27, arm: 'M', range: 4, dtype: 'magic', proj: 'dark', hp: .8, spd: .36, int: 2.3, aggro: 5, fam: 'gob', skills: [{ k: 'blast', range: 5, mult: 1.4, type: 'magic', wind: 1.1, cd: 7, name: '불꽃 주술' }] },
   wolfking: { name: '은빛 늑대왕', lv: 29, arm: 'R', elite: 1, spd: .22, int: 1.8, aggro: 6, skills: [SK_CHARGE(4, 1.6, 6, '맹습'), { k: 'around', r: 1, mult: 1.4, wind: .9, cd: 8, name: '할퀴기' }] },
+  rival: { name: '더사이더', lv: 24, arm: 'P', range: 2, elite: 1, duel: 1, hp: .8, spd: .3, int: 2.0, aggro: 7, skills: [SK_CHARGE(4, 1.5, 6, '기사의 돌진'), { k: 'around', r: 1, mult: 1.4, wind: .9, cd: 7, name: '창 휘두르기' }] },      // 제2장의 맞수. 혼자 덤비고, 레벨은 그때의 부대에 맞춘다
   gobchief: {
     name: '고블린 족장', lv: 30, arm: 'S', boss: 1, bossHp: 11, spd: .34, int: 2.0, aggro: 7, skills: [
       { k: 'summon', mon: 'gobS', n: 2, hpBelow: .7, once: 'a', wind: 1, name: '부하 소집' },
@@ -229,6 +230,7 @@ const MON = {
   },
   abcap: { name: '심연 근위대장', lv: 108, arm: 'S', elite: 1, spd: .28, int: 1.8, aggro: 6, look: 'dkcap', tint: '#8a6cff', skills: [{ k: 'around', r: 1, mult: 1.6, wind: .9, cd: 6, name: '회전 참격' }, { k: 'cross', r: 4, mult: 1.7, type: 'magic', wind: 1.2, cd: 8, name: '심연의 십자' }] },
 };
+MON.rivalf = Object.assign({}, MON.rival);      // 더사이더가 여자일 때의 모습
 function monStats(d, lv) {      // 턴제 기준: 같은 레벨이면 대여섯 번 때려야 쓰러지고, 한 대에 앞줄 체력의 1할쯤을 깎는다
   lv = lv || d.lv;
   const late = 1 + clamp((lv - 30) / 80, 0, 1) * .14;      // 뒤로 갈수록 주운 장비가 좋아지는 만큼 몬스터도 조금 더 세다
@@ -275,7 +277,7 @@ const ZONES = {
   scn2: { name: '망령의 갱도', theme: 'mine', w: 21, h: 19, scn: 1, bgm: 'boss', seed: 6202, dark: 1 },
   scn3: { name: '군주의 늪', theme: 'marsh', w: 21, h: 19, scn: 1, bgm: 'boss', seed: 6303 },
   scn4: { name: '검은 옥좌', theme: 'citadel', w: 21, h: 19, scn: 1, bgm: 'boss', seed: 6404, dark: 1 },
-  scn5: { name: '봉인의 방', theme: 'abyss', w: 21, h: 19, scn: 1, bgm: 'boss', seed: 6505, dark: 1 },
+  scn5: { name: '돌문 안쪽', theme: 'abyss', w: 21, h: 19, scn: 1, bgm: 'boss', seed: 6505, dark: 1 },
 };
 const FIELD_ORDER = ['meadow', 'forest', 'mine', 'marsh', 'citadel', 'abyss'];
 // 지역 사이 연결: [from, x, y] -> [to, 도착 x, y], need = 선행 시나리오
@@ -317,7 +319,7 @@ const SCN = {
     name: '마왕', ch: 6, map: 'scn5', rec: 106, boss: 'nox',
     intro: '백 년 동안 닫혀 있던 돌문 안에, 마왕이 있다. 몇 번을 쓰러지더라도, 한 번 더 일어나면 된다.',
     packs: [[['abS', 2], ['abP', 2], ['abA', 1]], [['abcap', 1], ['abH', 1], ['abR', 1]]], guards: [['abG', 2]],
-    reward: { gold: 90000, expK: 1, gear: 'c_str_11' }, open: '심연에 백 년 만의 아침이 왔습니다. 해오름 마을로 돌아가 보세요.'
+    reward: { gold: 90000, expK: 1, gear: 'c_str_11' }, open: '심연에 백 년 만의 아침이 왔습니다. 왕도 해마루로 돌아가 보세요.'
   },
 };
 const SCN_ORDER = ['s0', 's1', 's2', 's3', 's4', 's5'];
@@ -343,7 +345,7 @@ const QUESTS = [
   { t: '그랜드마스터', d: '레벨 86에 10단으로 성장하기', type: 'tier', n: 10, rw: { gold: 20000, items: { hp3: 10, mp2: 10 } } },
   { t: '심연의 회랑', d: '검은 성채 북동쪽 문 너머 심연의 회랑에서 몬스터 처치', type: 'kill', zone: 'abyss', n: 40, rw: { gold: 30000, items: { hp3: 10, fruit: 3 } } },
   { t: '돌문 앞에서', d: '시나리오 「마왕」 클리어 (심연의 회랑 북쪽 끝)', type: 'scn', id: 's5', rw: { gold: 60000 } },
-  { t: '하늘에 열린 문', d: '해오름 마을로 돌아가기', type: 'tale', id: 'evening', rw: { gold: 60000 } },
+  { t: '새로운 군주', d: '왕도 해마루로 돌아가기', type: 'tale', id: 'evening', rw: { gold: 60000 } },
   { t: '챌린저기사단', d: '레벨 106에 12단으로 성장하기', type: 'tier', n: 12, rw: { gold: 100000 } },
 ];
 

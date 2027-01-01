@@ -132,9 +132,10 @@ function migrate(s) {
   if ((s.v | 0) < 4 && (s.seen.forest || s.flags.s1)) { s.flags.s0 = 1; s.story.pre_s0 = s.story.post_s0 = 1; }      // 이미 숲에 다니던 사람은 초원 보스에게 막히지 않게
   if ((s.v | 0) < 4 && s.cmd.length > 2 + s.cmd.filter(c => c.who === 'kai').length) s.hired = 1;
   for (const c of s.cmd) { if (!Array.isArray(c.web)) c.web = []; webClean(c, s); }
-  if ((s.v | 0) < 8) { const i = s.q.i; if (i > 16) s.q.i += 2; else if (i > 12 || i === 12 && s.seen.citadel) s.q.i++;      // 퀘스트 둘(왕도의 부름, 하늘에 열린 문)이 사이에 끼었다
-    storySkip(s); s.fresh8 = 1; }      // 이야기가 새로 쓰였다: 이미 지나온 곳의 장면은 본 것으로 두고 다시 보기에 넣는다
-  s.v = 8;
+  if ((s.v | 0) < 8) { const i = s.q.i; if (i > 16) s.q.i += 2; else if (i > 12 || i === 12 && s.seen.citadel) s.q.i++;      // 퀘스트 둘(왕도의 부름, 새로운 군주)이 사이에 끼었다
+  }
+  if ((s.v | 0) < 9) { storySkip(s); s.fresh8 = 1; if (s.story.duel) s.flags.duel = 1; }      // 이야기가 새로 쓰였다: 이미 지나온 곳의 장면은 본 것으로 두고 다시 보기에 넣는다
+  s.v = 9;
   return s;
 }
 function serialize() {

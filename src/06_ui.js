@@ -495,8 +495,8 @@ function npcMark(n) {      // 머리 위의 표시: 할 말이 있으면 !, 부�
 function npcChief() {
   const q0 = curQuest(), first = q0 && q0.type === 'talk'; if (first) questEvent('talk', 'chief');
   const q = curQuest(), s = G.s, lines = [];
-  if (first) lines.push('신전의 아이가 정말로 용사를 데려왔구먼. 떨고 있나? 괜찮네. 처음이라는 건 원래 떨리는 법이야. 우선 가까운 초원부터 천천히 둘러보게.');
-  else lines.push(s.flags.s5 ? '하늘이 참 맑구먼. 자네들이 지켜 준 하늘일세.' : '봉인이 풀리면서 마물이 부쩍 늘었네. 서두르지 말고, 한 턴 한 턴 틱을 아껴 쓰며 나아가게.');
+  if (first) lines.push('레이나와 함께 온 친구로구먼. 빵은 먹었나? 든든히 먹고, 우선 가까운 초원부터 천천히 둘러보게.');
+  else lines.push(s.flags.s5 ? '하늘이 참 맑구먼. 자네들이 지켜 준 하늘일세.' : '검은 성채에서 번진 어둠을 마시고 마물이 부쩍 사나워졌네. 서두르지 말고, 한 턴 한 턴 틱을 아껴 쓰며 나아가게.');
   lines.push(q ? questNote(q) : '자네에게 더 맡길 일은 없네. 고맙네.');
   uiNotice(NPCS.chief.name, lines, '알겠습니다');
 }
@@ -821,7 +821,7 @@ function uiScnResult(win, sn, first, gold, exp, got) {
   });
 }
 function uiEnding() {
-  uiNotice('1부 · 이어지는 역사 끝', ['마왕은 사라졌고, 겁 많던 소년은 새로운 군주가 되었습니다. 함께해 주셔서 고맙습니다.',
+  uiNotice('1부 · 이어지는 역사 끝', ['마왕은 사라졌고, 게임만 잘하던 소년은 새로운 군주가 되었습니다. 함께해 주셔서 고맙습니다.',
     h('div', { class: 'note small' }, '플레이 ' + fmtTime(G.s.play) + ' · 처치 ' + fmt(G.s.kills) + ' · 「여명의 문장」을 얻었습니다. 모험은 계속할 수 있습니다.')], '계속 모험하기');
 }
 function npcWay(id) {
@@ -915,9 +915,9 @@ function openCreate(slot) {
   const st = UI.cr;
   openModal({
     title: '주인공 정하기', body: M => h('div', null,
-      h('div', { class: 'field' }, h('label', { for: 'cmd-name' }, '이름 (성은 빼고)'), h('input', { id: 'cmd-name', type: 'text', maxlength: '8', placeholder: '한별', autocomplete: 'off', value: st.name, oninput: e => { st.name = e.target.value; } })),
-      h('p', { class: 'small muted' }, '열일곱 살, 고등학교 2학년. 겁이 많고 목소리가 작은 소년입니다.'), h('h3', null, '이세계에서 쥐게 될 무기'), classCards(st.cls, k => { st.cls = k; M.refresh(); }), classNote(st.cls),
+      h('div', { class: 'field' }, h('label', { for: 'cmd-name' }, '이름 (성은 빼고)'), h('input', { id: 'cmd-name', type: 'text', maxlength: '8', placeholder: '라무', autocomplete: 'off', value: st.name, oninput: e => { st.name = e.target.value; } })),
+      h('p', { class: 'small muted' }, '열일곱 살, 고등학생. 공부도 운동도 보통이지만 게임만은 져 본 적이 없는 소년입니다.'), h('h3', null, '이세계에서 쥐게 될 무기'), classCards(st.cls, k => { st.cls = k; M.refresh(); }), classNote(st.cls),
       h('p', { class: 'small muted' }, '이야기마다 동료가 한 명씩 합류하고, 한 명은 직접 골라 영입할 수 있습니다. 새 동료는 모두 레벨 1에서 시작합니다.'),
-      h('div', { class: 'm-foot' }, h('button', { class: 'btn gold', id: 'btn-start', onclick: () => { const nm = (st.name || '').trim().slice(0, 8) || '한별'; closeModal(); newGame(nm, st.cls, slot); } }, '모험 시작')))
+      h('div', { class: 'm-foot' }, h('button', { class: 'btn gold', id: 'btn-start', onclick: () => { const nm = (st.name || '').trim().slice(0, 8) || '라무'; closeModal(); newGame(nm, st.cls, slot); } }, '모험 시작')))
   });
 }

@@ -65,7 +65,7 @@ function battleStart(sym, o) {
   const s = G.s, lead = W.ctrl, m = W.map;
   W.intent = null; setTarget(null); s.battles = (s.battles | 0) + 1;
   const alive = crew().filter(c => c.hp > 0).length, top = Math.max(...crew().map(c => c.lv));
-  const want = !sym ? 0 : sym.d.elite ? Math.max(2, alive) : (alive === 1 ? (top < 4 ? 1 : ri(1, 2)) : clamp(alive + ri(0, alive >= 3 ? 2 : 1), 2, 6));
+  const duel = !!sym && !!sym.d.duel, want = !sym ? 0 : duel ? 1 : sym.d.elite ? Math.max(2, alive) : (alive === 1 ? (top < 4 ? 1 : ri(1, 2)) : clamp(alive + ri(0, alive >= 3 ? 2 : 1), 2, 6));
   const spot = o.rect || !sym ? null : fieldFor(lead, sym, alive, want), rect = o.rect || (spot ? spot.r : arenaRect(Math.round((lead.x + sym.x) / 2), Math.round((lead.y + sym.y) / 2), 9, 9));
   Object.assign(B, { on: true, phase: 'intro', t: 0, turn: 0, rect, sel: null, mode: '', sk: null, ski: -1, skT: null, skTiles: null, reach: null, hl: null, q: [], wait: 0, cur: null, sym: sym || null, scn: !!o.scn, ambush: !!o.ambush, undo: null, endKey: '', endMax: 0, endLeft: 0, fallen: [], again: 0, threat: null, dirty: false, win: false, sum: { exp: 0, gold: 0, kills: 0, items: [] } });
   B.focus = o.scn ? { x: lead.x + .5, y: lead.y - 2 } : null;
@@ -104,7 +104,7 @@ function battleStart(sym, o) {
   if (A && (F || o.scn)) { takePlaces(A); if (F) takePlaces(F); } else for (const u of ours.concat(theirs)) if (u !== lead && u !== sym) fxPuff(u.x, u.y, '#ffe9a0');      // 터가 너무 좁으면 부딪친 자리 둘레에 선 그대로
   if (ref) { ours.forEach(u => faceTo(u, ref)); theirs.forEach(u => faceTo(u, lead)); }
   setupPet(); uiBattle(true);
-  uiTurnBanner(o.title || (o.ambush ? '기습!' : '전투 개시'), o.sub || (sym.name + ' 무리 · Lv.' + sym.lv), 'start');
+  uiTurnBanner(o.title || (duel ? '한판 승부!' : o.ambush ? '기습!' : '전투 개시'), o.sub || (sym.name + (duel ? '' : ' 무리') + ' · Lv.' + sym.lv), 'start');
   FEEL.punch = 1; if (sym) sfx(sym.d.elite ? 'boss' : 'engage');
   if (!s.tips.srpg) { s.tips.srpg = 1; uiLog('내 차례: 지휘관을 고르고 파란 칸으로 이동, 적을 눌러 공격합니다.', 'tip'); uiLog('행동마다 틱이 줍니다. 더 할 일이 없으면 차례가 저절로 적에게 넘어갑니다.', 'tip'); }
 }
@@ -222,7 +222,7 @@ function battleEnd(win, fled) {
   s.cmd.forEach(c => { if (c.hp <= 0) c.hp = 1; });      // 쓰러졌던 지휘관은 숨만 붙여 일으킨다
   W.ctrl = lead; s.active = lead.ci; lead.buffs = {}; lead.cd = {}; lead.tick = lead.maxTick; lead.done = false; lead.route = null;
   B.on = false; B.sel = null; W.grace = fled ? 4 : 2.5; setupPet(); uiBattle(false);
-  if (win) { uiVictory(sum); sfx('coin'); } else uiLog('전투에서 물러났습니다.', 'tip');
+  if (win && B.sym && B.sym.d.duel) s.flags.duel = 1; if (win) { uiVictory(sum); sfx('coin'); } else uiLog('전투에서 물러났습니다.', 'tip');
   G.dirty = true; saveGame(false, true);
 }
 function bFlee() {

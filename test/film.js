@@ -7,12 +7,12 @@ const { open } = require('./lib'), fs = require('fs'), path = require('path');
   await page.evaluate(() => {      // 그림 없는 빌드에서도 흐름을 본다: 컷마다 정지 그림이 있는 척만 한다
     for (const S of STORY) for (const l of S.lines) if (/^~\w/.test(l)) { const m = l.match(/^~(\w+)(?:\{\w+\?(\w*):(\w*)\})?[!*]*$/); if (!m) throw new Error('컷 이름 ' + l); if (!FILM_ART[m[1]]) FILM_ART[m[1]] = [0, 50]; }
   });
-  await step('films are long enough: every line has time to be read, the wedding stays long', async () => {
+  await step('only the prologue, the meetings, the wedding and the last scene are films; every line has time to be read, the wedding stays long', async () => {
     await ready(); const r = await page.evaluate(() => {
       const o = {}, bad = [], cuts = new Set(); let all = 0; for (const S of STORY) { let film = false, sec = 0, n = 0, cut = 0; const stay = () => { if (cut) sec += Math.max(cut, S.slow ? 4.9 : 3.1); cut = 0; }; for (const l of S.lines.concat('@')) { if (/^[~@]/.test(l)) stay(); if (l[0] === '~') { film = l.length > 1; if (film) { n++; cut = .01; cuts.add(l.replace(/[!*]+$/, '')); } } else if (l[0] === '@') film = false; else if (film && l.includes('|') && l[0] !== '#') { const t = storyText(l.slice(l.indexOf('|') + 1)), d = filmTime(t) * (S.slow || 1); cut += d; if (t.length / d > 11 || t.length > 95) bad.push(S.id + ' ' + t.length + '자 ' + t.slice(0, 20)); } else if (film && l[0] === '+') cut += +l.slice(1); } if (n) o[S.id] = [n, Math.round(sec)]; all += sec; }
-      return { wed: o.wed, mid: o.mid_s5, scenes: Object.keys(o).length, uses: Object.values(o).reduce((a, x) => a + x[0], 0), cuts: cuts.size, min: Math.round(all / 60), bad };
+      return { wed: o.wed, scenes: Object.keys(o).join(), uses: Object.values(o).reduce((a, x) => a + x[0], 0), cuts: cuts.size, min: Math.round(all / 60), bad };
     });
-    if (r.bad.length || r.wed[0] < 28 || r.wed[1] < 150 || r.scenes < 38 || r.cuts < 280) throw new Error(JSON.stringify(r)); return r;
+    if (r.bad.length || r.wed[0] < 28 || r.wed[1] < 150 || r.cuts < 150 || r.scenes !== 'pro,arrive,blank,kai,march,fin,noa,leon,siel,night100,wed,evening') throw new Error(JSON.stringify(r)); return r;
   });
   await step('it runs by itself, a tap goes to the next words, skip ends it', async () => {
     await ready(); await page.evaluate(() => { delete G.s.story.wed; storyPlay(STORY.find(x => x.id === 'wed')); }); await sleep(500); const t0 = await page.evaluate(() => $('st-title').textContent); await page.touchscreen.tap(195, 300); await sleep(700);
@@ -48,7 +48,7 @@ const { open } = require('./lib'), fs = require('fs'), path = require('path');
   });
   await step('left alone, a film scene goes from its first words into the talk that follows', async () => {
     await ready(); const r = await page.evaluate(async () => {
-      storyPlay({ id: 'x', title: '시험 · 흐름', lines: ['~s1room', '|하나.', 'hero.sad|둘.', '~s1stand', '|셋.', '@temple', 'girl.calm|넷.', 'hero.calm|다섯.'] }, null, true); cancelAnimationFrame(STY.raf); titleOff(); const seen = []; let now = performance.now(), t = 0;
+      storyPlay({ id: 'x', title: '시험 · 흐름', lines: ['~s1door', '|하나.', 'hero.sad|둘.', '~p1win', '|셋.', '@temple', 'girl.calm|넷.', 'hero.calm|다섯.'] }, null, true); cancelAnimationFrame(STY.raf); titleOff(); const seen = []; let now = performance.now(), t = 0;
       while (t < 40 && STY.on && STY.i < 7) { now += 50; t += .05; STY.last = now - 50; storyTick(now); cancelAnimationFrame(STY.raf); if (seen[seen.length - 1] !== STY.txt) seen.push(STY.txt); }
       const stay = [STY.i, STY.film, $('st-box').hidden]; G.s.opt.auto = 1; for (let k = 0; k < 400 && STY.on; k++) { now += 50; STY.last = now - 50; storyTick(now); cancelAnimationFrame(STY.raf); } const end = STY.on; if (STY.on) storyHide(); G.paused = 0; G.s.opt.auto = 0; return { seen, stay, end, t: +t.toFixed(1) };
     });
@@ -60,22 +60,22 @@ const { open } = require('./lib'), fs = require('fs'), path = require('path');
   });
   await step('a cut with several companions swaps only those whose gender differs from the picture', async () => {
     await ready(); const r = await page.evaluate(() => {
-      const keep = [FILM_ART.s1room, FILM_ART.s1roomx], of = w => G.s.cmd.find(c => c.who === w), o = {}; filmDrop(); FILM_ART.s1room = [0, 30, { kai: ['m', [10, 10, 20, 40]], fin: ['m', [60, 10, 70, 40], [62, 40, 68, 60]] }]; FILM_ART.s1roomx = [0, 30];
-      const at = (k, f) => { of('kai').sex = k; of('fin').sex = f; const n = filmKey('s1room'), e = filmLayer(n), m = decodeURIComponent(e.m); return [n, e.mx.hidden ? 'whole' : 'mixed', (m.match(/<rect /g) || []).length, (m.match(/x="(\d+)"/) || [])[1] || '', e.im.getAttribute('src'), e.mx.hidden ? '' : e.im2.getAttribute('src'), e.V.length].join(); };
-      o.none = at('m', 'm'); o.all = at('f', 'f'); o.kai = at('f', 'm'); o.fin = at('m', 'f'); o.back = at('m', 'm'); o.layers = FILM.L.filter(e => e.k).length; delete FILM_ART.s1roomx; o.lost = at('f', 'm'); of('kai').sex = of('fin').sex = 'm'; [FILM_ART.s1room, FILM_ART.s1roomx] = keep; if (!keep[1]) delete FILM_ART.s1roomx; filmDrop(); return o;
+      const keep = [FILM_ART.s1door, FILM_ART.s1doorx], of = w => G.s.cmd.find(c => c.who === w), o = {}; filmDrop(); FILM_ART.s1door = [0, 30, { kai: ['m', [10, 10, 20, 40]], fin: ['m', [60, 10, 70, 40], [62, 40, 68, 60]] }]; FILM_ART.s1doorx = [0, 30];
+      const at = (k, f) => { of('kai').sex = k; of('fin').sex = f; const n = filmKey('s1door'), e = filmLayer(n), m = decodeURIComponent(e.m); return [n, e.mx.hidden ? 'whole' : 'mixed', (m.match(/<rect /g) || []).length, (m.match(/x="(\d+)"/) || [])[1] || '', e.im.getAttribute('src'), e.mx.hidden ? '' : e.im2.getAttribute('src'), e.V.length].join(); };
+      o.none = at('m', 'm'); o.all = at('f', 'f'); o.kai = at('f', 'm'); o.fin = at('m', 'f'); o.back = at('m', 'm'); o.layers = FILM.L.filter(e => e.k).length; delete FILM_ART.s1doorx; o.lost = at('f', 'm'); of('kai').sex = of('fin').sex = 'm'; [FILM_ART.s1door, FILM_ART.s1doorx] = keep; if (!keep[1]) delete FILM_ART.s1doorx; filmDrop(); return o;
     });
-    const base = 's1room,whole,0,,film/s1room.webp,,1'; if (r.none !== base || r.back !== base || r.lost !== base || r.all !== 's1roomx,whole,0,,film/s1roomx.webp,,1' || r.kai !== 's1room,mixed,1,128,film/s1room.webp,film/s1roomx.webp,2' || r.fin !== 's1room,mixed,2,768,film/s1room.webp,film/s1roomx.webp,2' || r.layers !== 4) throw new Error(JSON.stringify(r)); return r;
+    const base = 's1door,whole,0,,film/s1door.webp,,1'; if (r.none !== base || r.back !== base || r.lost !== base || r.all !== 's1doorx,whole,0,,film/s1doorx.webp,,1' || r.kai !== 's1door,mixed,1,128,film/s1door.webp,film/s1doorx.webp,2' || r.fin !== 's1door,mixed,2,768,film/s1door.webp,film/s1doorx.webp,2' || r.layers !== 4) throw new Error(JSON.stringify(r)); return r;
   });
   await step('the picture stands still while a film plays: no zoom, no shake on a bang', async () => {
     await ready(); const r = await page.evaluate(async () => {
-      G.s.opt.shake = 1; storyPlay({ id: 'x', title: 'x', lines: ['~s1stand', '|하나.', '!boom', '~s2land', '|둘.'] }, null, true); titleOff(); const o = { moved: 0, flash: 0, n: 0 }, look = () => { const p = FILM.cur.el.querySelector('.pan'), a = p.getBoundingClientRect(), b = $('film').getBoundingClientRect(); return [a.left - b.left, a.top - b.top, a.width, a.height].map(v => v.toFixed(2)).join(); };
+      G.s.opt.shake = 1; storyPlay({ id: 'x', title: 'x', lines: ['~p1win', '|하나.', '!boom', '~p2land', '|둘.'] }, null, true); titleOff(); const o = { moved: 0, flash: 0, n: 0 }, look = () => { const p = FILM.cur.el.querySelector('.pan'), a = p.getBoundingClientRect(), b = $('film').getBoundingClientRect(); return [a.left - b.left, a.top - b.top, a.width, a.height].map(v => v.toFixed(2)).join(); };
       const was = look(); for (let i = 0; i < 40; i++) { if (i === 12) storyNext(); STY.wait = 9; FILM.t = 0; o.n++; if (look() !== was) o.moved++; if (+getComputedStyle(FILM.cur.el.lastChild).opacity > .05) o.flash++; await new Promise(q => requestAnimationFrame(q)); } o.cut = FILM.cur.k; storyHide(); G.paused = 0; filmDrop(); return o;
-    }); if (r.moved || !r.flash || r.cut !== 's2land') throw new Error(JSON.stringify(r)); return r;
+    }); if (r.moved || !r.flash || r.cut !== 'p2land') throw new Error(JSON.stringify(r)); return r;
   });
   await step('on a tall screen a wide cut slides across so that everybody is seen once', async () => {
     await ready(); const r = await page.evaluate(() => {
-      const keep = FILM_ART.s1room; filmDrop(); FILM_ART.s1room = [0, [0, 90, 3]]; storyPlay({ id: 'x', title: 'x', lines: ['~s1stand', '|하나.', '~s1room', '|둘.', '~s1stand', '|셋.'] }, null, true); titleOff(); const o = { plain: FILM.cur.el.className }; storyNext(); const el = FILM.cur.el, pan = el.querySelector('.pan'), a = pan.getAnimations()[0];
-      const at = t => { a.currentTime = t; const p = pan.getBoundingClientRect(), f = el.getBoundingClientRect(); return [(p.width / f.width).toFixed(2), Math.round((f.left - p.left) / (p.width - f.width) * 100)].join(); }; a.pause(); o.cls = el.className; o.from = at(0); o.mid = at(1800); o.to = at(3300); o.tall = innerHeight > innerWidth; storyNext(); o.after = el.className; storyHide(); G.paused = 0; FILM_ART.s1room = keep; filmDrop(); return o;
+      const keep = FILM_ART.s1door; filmDrop(); FILM_ART.s1door = [0, [0, 90, 3]]; storyPlay({ id: 'x', title: 'x', lines: ['~p1win', '|하나.', '~s1door', '|둘.', '~p1win', '|셋.'] }, null, true); titleOff(); const o = { plain: FILM.cur.el.className }; storyNext(); const el = FILM.cur.el, pan = el.querySelector('.pan'), a = pan.getAnimations()[0];
+      const at = t => { a.currentTime = t; const p = pan.getBoundingClientRect(), f = el.getBoundingClientRect(); return [(p.width / f.width).toFixed(2), Math.round((f.left - p.left) / (p.width - f.width) * 100)].join(); }; a.pause(); o.cls = el.className; o.from = at(0); o.mid = at(1800); o.to = at(3300); o.tall = innerHeight > innerWidth; storyNext(); o.after = el.className; storyHide(); G.paused = 0; FILM_ART.s1door = keep; filmDrop(); return o;
     });
     if (/wide/.test(r.plain) || !/on go wide/.test(r.cls) || /\bon\b/.test(r.after) || !/wide/.test(r.after) || (r.tall && [r.from, r.mid, r.to].join('|') !== '1.78,0|1.78,45|1.78,90')) throw new Error(JSON.stringify(r)); return r;
   });

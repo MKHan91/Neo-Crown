@@ -29,9 +29,9 @@ async function open(opts) {
     window.seenAll = s => { s.story = Object.fromEntries(STORY.map(x => [x.id, 1])); return s; };
     if (!keepStory) { const f = freshSave; freshSave = (n, c) => seenAll(f(n, c)); }      // 이야기를 보는 테스트가 아니면 이미 본 것으로 친다
     window.dbgParty = (lv, classes, extra) => {
-      const s = freshSave('한별', classes[0]);
+      const s = freshSave('라무', classes[0]);
       s.cmd = classes.map((c, i) => {
-        const cm = freshCmd(['한별', '도윤', '서아', '지호'][i], c, lv); autoAlloc(cm); if (!(extra && extra.raw)) skAuto(cm);      // 스킬도 추천대로 찍은 부대
+        const cm = freshCmd(['라무', '도윤', '서아', '지호'][i], c, lv); autoAlloc(cm); if (!(extra && extra.raw)) skAuto(cm);      // 스킬도 추천대로 찍은 부대
         const st = calcStats(cm); cm.hp = st.maxHp; cm.mp = st.maxMp; return cm;
       });
       s.gold = 50000; s.inv = { hp1: 30, hp2: 30, hp3: 30, mp1: 30, mp2: 30, scroll: 3, fruit: 3 };

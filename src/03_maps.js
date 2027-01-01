@@ -219,7 +219,7 @@ function buildCitadel(m, rng) {
   // 깃발 달린 벽
   for (let y = 1; y < h - 1; y++) for (let x = 3; x < w - 3; x += 4) { const i = y * w + x; if (m.tiles[i] === T_WALL && m.tiles[i + w] !== T_WALL && tileAt(m, x, y + 1) >= 0) m.wallVar[i] = 2; }
   for (let y = 0; y < h; y++) for (const ob of m.objs[y]) if (ob.k === 'kwall') ob.v = m.wallVar[y * w + ob.x];
-  if (m.id === 'abyss') { setPortal(m, { x: 20, y: 33, to: 'citadel', tx: 33, ty: 5, label: '검은 성채' }); setPortal(m, { x: 20, y: 3, scn: 's5', label: '봉인의 돌문', red: 1 }); }
+  if (m.id === 'abyss') { setPortal(m, { x: 20, y: 33, to: 'citadel', tx: 33, ty: 5, label: '검은 성채' }); setPortal(m, { x: 20, y: 3, scn: 's5', label: '심연의 돌문', red: 1 }); }
   else {
     setPortal(m, { x: 20, y: 33, to: 'marsh', tx: 43, ty: 20, label: '안개 습지' });
     setPortal(m, { x: 20, y: 3, scn: 's4', label: '옥좌의 문', red: 1 });

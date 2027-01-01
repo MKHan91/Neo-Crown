@@ -196,7 +196,7 @@ const path = require('path');
   for (const [name, vp] of [['48_landscape', { viewport: { width: 800, height: 370 }, deviceScaleFactor: 2 }], ['49_desktop', { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, isMobile: false, hasTouch: false }]]) {
     const a = await mk(null, vp);
     await a.pg.screenshot({ path: path.join(__dirname, 'out', name + '_title.png') });
-    await a.pg.evaluate(() => { const s = freshSave('한별', 'inf'); s.cmd = ['inf', 'mage', 'arc', 'cav'].map((c, i) => freshCmd(['한별', '도윤', '서아', '지호'][i], c, 9)); s.tips = { battle: 1, srpg: 1, auto: 1, forest: 1 }; s.seen = { town: 1, forest: 1 }; G.s = s; startGame(false); enterMap('forest'); const u = W.ctrl, m = W.units.filter(v => v.kind === 'mon').sort((a, b) => cheb(a.x, a.y, u.x, u.y) - cheb(b.x, b.y, u.x, u.y))[0], p = nearFree(m.x - 2, m.y, 3); freeOcc(u); place(u, p.x, p.y); camSnap(); battleStart(m, {}); });
+    await a.pg.evaluate(() => { const s = freshSave('라무', 'inf'); s.cmd = ['inf', 'mage', 'arc', 'cav'].map((c, i) => freshCmd(['라무', '도윤', '서아', '지호'][i], c, 9)); s.tips = { battle: 1, srpg: 1, auto: 1, forest: 1 }; s.seen = { town: 1, forest: 1 }; G.s = s; startGame(false); enterMap('forest'); const u = W.ctrl, m = W.units.filter(v => v.kind === 'mon').sort((a, b) => cheb(a.x, a.y, u.x, u.y) - cheb(b.x, b.y, u.x, u.y))[0], p = nearFree(m.x - 2, m.y, 3); freeOcc(u); place(u, p.x, p.y); camSnap(); battleStart(m, {}); });
     await sleep(2800); await a.pg.screenshot({ path: path.join(__dirname, 'out', name + '_play.png') });
     if (a.errs.length) process.exitCode = 1; console.log(a.errs.length ? 'FAIL ' + name + ' ' + a.errs.join('|') : 'ok   ' + name); await a.browser.close();
   }
