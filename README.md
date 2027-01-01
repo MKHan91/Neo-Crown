@@ -109,6 +109,7 @@ sh build.sh
 | `tools/art-gen.py` | GPU 서버에서 동작 그림과 몬스터·마을·바닥 디자인 뽑기(Qwen-Image-Edit-2511), 후보 고르기 |
 | `tools/art-ref.js` `tools/ref/` | 코드로 그린 몬스터·건물·바닥을 크게 뽑은 밑그림(`art-gen.py look`이 씀)과 뽑는 도구 |
 | `docs/a100-art.md` | GPU 서버의 Claude Code에게 주는 그림 작업 지시서 |
+| `docs/story/` | 새 대본 43장면: 읽는 대본 `script.md`와 같은 내용의 게임 형식 `06b_story.js`. 게임에는 아직 들어가지 않음 |
 | `art/title/` | 첫 화면 풍경 두 장: 세로 `port`, 가로 `land` (Qwen-Image-Edit-2511로 글만 주고 새로 그림) |
 | `art-candidates/` | A100에서 처음 뽑은 마법사 후보 12장(보기용, 게임은 읽지 않음) |
 | `src/06b_story.js` | 이야기: 42장면의 대본과 나오는 때, 동료의 합류 |
