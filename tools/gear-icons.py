@@ -185,7 +185,8 @@ def w_sword(t):
     return under(I, d)
 def w_spear(t):
     if t == 12: I, v = head('pike12', (5.5, 15.3), 146.1, 31, [(-5, 0, 12.4, 31)], 4.7, -1, v0=-13)
-    else: lo = {1: 2, 2: 1.9, 3: 1, 4: 1.1, 5: .2, 7: .5, 9: 1.5}.get(t, 1.6); I, v = head(f'pike{t}', (-5.5, 22), 147, 12, [(-.75, .75, lo, 2.4), (-5, -.75, max(lo, 0), 2.4) if t in (5, 7) else (-.75, .75, lo, 2.4), (-5, 5, 2.2, 12)], {3: 6.6, 4: 6.6, 5: 6, 7: 6.6}.get(t, 7.6), v0={3: -3, 4: -4, 5: -3, 7: -7, 9: -10}.get(t, -12))
+    else:      # 오른쪽 아래는 머리카락에 가린다. 좌우가 같은 도끼와 갈래창은 왼쪽 반을 뒤집어 붙이고, 나머지는 머리카락이 닿지 않는 데까지만 자른다
+        lo = {1: 2, 2: 1.9, 3: 1, 4: 1.1, 5: .2, 7: .5, 9: 1.5}.get(t, 1.6); two = t in (3, 4, 5, 7, 11); I, v = head(f'pike{t}', (-5.5, 22), 147, 12, [(-.75, .75, lo, 2.4), (-5, 0 if two else 1.9, max(lo, 0) if t in (5, 7) else 2.2, 12)] + ([] if two else [(0, 5, 3.9, 12)]), {3: 6.6, 4: 6.6, 5: 6, 7: 6.6}.get(t, 7.6), -1 if two else 0, v0={3: -3, 4: -4, 5: -3, 7: -7, 9: -10}.get(t, -12))
     if t == 1: tone(I, .84, '9a7650', .35)
     st, g = [('dleather', 'iron'), ('dleather', 'iron'), ('leather', 'steel'), ('dleather', 'silver'), ('dleather', 'gold'), ('teal', 'silver'), ('dleather', 'gold'), ('dark', 'gun'), ('dleather', 'gold'), ('gold', 'wine'), ('gold', 'dark'), ('navy', 'gold')][t - 1]
     def d(b): rod(b, v - 5, 103, st); ring(b, 84, g); cap(b, 101, g); t == 2 and b.part('M44 80 L52 80 C55 88 53 96 48 102 C43 96 41 88 44 80 Z', 'crimson', R=5)
@@ -207,7 +208,7 @@ def w_staff(t):
     return under(I, d)
 def w_mace(t):
     if t == 12: I, v = head('priest12', (9.6, 14), 81, 24.6, [(-1, 1, 7, 11.8), (-4, 6.4, 11.8, 14.2), (-6.6, 6.6, 14.2, 24.6)], 4.7, v0=-13)
-    else: s = {5: .06, 6: .12, 7: .02}.get(t); I, v = head(f'priest{t}', (5.7 + (s or 0), 14.4), 83.5, 6.8, [(-.8, .8, -.4, .6), (-.8 if s is None else 0, .8, .6, 2.2), ({4: -1.6, 8: -1.5}.get(t, -1.72) if s is None else 0, .55 if t == 9 else 3.9, 1.4, {2: 4.85, 3: 5, 4: 5.15, 8: 4.95, 9: 5.75}.get(t, 5.4)), (0, 3.6, 1.4, 4.25)], {1: 9.6, 2: 8.6, 6: 9}.get(t, 10), 1 if s is not None else 0, v0={2: -1, 5: -4, 6: -1, 4: -9}.get(t, -11))
+    else: s = {5: .06, 6: .12, 7: .02}.get(t); I, v = head(f'priest{t}', (5.7 + (s or 0), 14.4), 83.5, 6.8, [(-.8, .8, -.4, .6), (-.8 if s is None else 0, .8, .6, 2.2), (-.45 if t in (2, 3, 4, 9) else -1.5 if t == 8 else -1.72 if s is None else 0, .55 if t == 9 else 3.9, 1.4, {2: 4.85, 3: 5, 4: 5.15, 8: 4.95, 9: 5.75}.get(t, 5.4)), (-1.72 if t == 9 else -1.5, 0, 1.4, 3.2 if t in (2, 3, 4, 9) else 1.4), (-1.5, 0, 1.4, {2: 4.3, 3: 4.85, 4: 4.85, 9: 4.85}.get(t, 1.4)), (0, 3.6, 1.4, 4.25)], {1: 9.6, 2: 8.6, 6: 9}.get(t, 10), 1 if s is not None else 0, v0={2: -1, 5: -4, 6: -1, 4: -9}.get(t, -11))
     g, w, st = [('gold', 'leather', 'wood'), ('steel', 'dleather', 'dleather'), ('silver', 'blue', 'silver'), ('gold', 'crimson', 'wood'), ('gold', 'leather', 'gold'), ('gold', 'wine', 'gold'), ('gold', 'crimson', 'wood'), ('silver', 'navy', 'silver'), ('gold', 'crimson', 'gold'), ('gold', 'wine', 'gold'), ('gold', 'dark', 'gold'), ('gold', 'sky', 'gun')][t - 1]
     def d(b): rod(b, v - 5, 80, st); ring(b, 70, g); wrap(b, 74, 98, w); cap(b, 100, g, 5.2)
     return under(I, d)
